@@ -219,33 +219,35 @@ export const getSalesStats = async (req: Request, res: Response) => {
 export const getCashiers = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
-    const canSeeAllSales = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
-    
-    if (!canSeeAllSales) {
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
       return res.status(403).json({ message: 'Access denied. Admin role required.' });
     }
     
+    // Stable query using positional ordering for Render compatibility
     const cashiersQuery = `
-      SELECT DISTINCT
+      SELECT 
         u.id,
         COALESCE(st.first_name || ' ' || st.last_name, u.email) as name,
         u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      INNER JOIN pos_sales s ON s.created_by = u.id
-      ORDER BY name ASC
+      WHERE u.id IN (SELECT DISTINCT created_by FROM pos_sales)
+      ORDER BY 2 ASC
     `;
     
     const result = await pool.query(cashiersQuery);
     
-    res.json(result.rows.map(row => ({
+    return res.json(result.rows.map(row => ({
       id: row.id,
       name: row.name,
-      email: row.email,
+      email: row.email
     })));
   } catch (error: any) {
     console.error('Error fetching cashiers:', error);
-    res.status(500).json({ message: 'Failed to fetch cashiers', error: error.message });
+    return res.status(500).json({ 
+      message: 'Failed to fetch cashiers', 
+      error: error.message 
+    });
   }
 };
 
