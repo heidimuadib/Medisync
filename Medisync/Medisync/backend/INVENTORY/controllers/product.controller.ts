@@ -192,5 +192,50 @@ export const toggleActive = async (req: Request, res: Response) => {
   }
 };
 
+export const proxyMedicineImage = async (req: Request, res: Response) => {
+  const { query } = req.query;
+  if (!query) {
+    return res.status(400).json({ message: 'Medicine name is required' });
+  }
 
+  try {
+    // 1. Search for RxCUI using the drug name (NIH RxNav)
+    const searchRes = await fetch(`https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=${encodeURIComponent(query as string)}&maxEntries=1`);
+    const searchData: any = await searchRes.json();
+    
+    const rxcui = searchData?.approximateGroup?.candidate?.[0]?.rxcui;
+    
+    if (!rxcui) {
+      return res.status(404).json({ message: 'Medicine not found in medical database (RxNorm)' });
+    }
 
+    // 2. Locate the DailyMed SPL (Structured Product Label) for this drug
+    const splRes = await fetch(`https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?rxcui=${rxcui}`);
+    const splData: any = await splRes.json();
+    
+    const setId = splData?.data?.[0]?.setid;
+    
+    if (!setId) {
+      return res.status(404).json({ message: 'Drug metadata found, but no Structured Product Label (SPL) exists' });
+    }
+
+    // 3. Fetch Media (Images) for the SPL Set ID
+    const mediaRes = await fetch(`https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/${setId}/media.json`);
+    const mediaData: any = await mediaRes.json();
+    
+    const images = mediaData?.data?.filter((m: any) => m.mime_type.startsWith('image/')) || [];
+    
+    if (images.length > 0) {
+      const bestImage = images.find((i: any) => i.name?.toLowerCase().includes('pill') || i.name?.toLowerCase().includes('clinical')) || images[0];
+      
+      if (bestImage.url) {
+        return res.json({ imageUrl: bestImage.url });
+      }
+    }
+
+    res.status(404).json({ message: 'Medicine identified, but no official pharmaceutical images were found' });
+  } catch (error: any) {
+    console.error('Error fetching drug image proxy:', error);
+    res.status(500).json({ message: 'Failed to connect to NIH/DailyMed servers', error: error.message });
+  }
+};
