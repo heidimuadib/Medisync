@@ -7,7 +7,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
     // Get user role and ID from authenticated request
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
-    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN' || userRole === 'POS_ADMIN' || userRole === 'INVENTORY_ADMIN';
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
     // Filters
     const startDate = req.query.startDate as string;
@@ -219,28 +219,22 @@ export const getSalesStats = async (req: Request, res: Response) => {
 export const getCashiers = async (req: Request, res: Response) => {
   try {
     const userRole = (req as any).user?.role;
-    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN' || userRole === 'POS_ADMIN' || userRole === 'INVENTORY_ADMIN';
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
-    // Temporary removal of role check for debugging
-    /*
     if (!canSeeAllSales) {
       return res.status(403).json({ message: 'Access denied. Admin role required.' });
     }
-    */
     
     const cashiersQuery = `
       SELECT DISTINCT
         u.id,
-        COALESCE(
-          NULLIF(TRIM(CONCAT_WS(' ', st.first_name, st.last_name)), ''),
-          NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email,
-          'User ' || SUBSTRING(u.id::text, 1, 8)
-        ) as name,
-        u.email,
-        u.role
+        COALESCE(st.first_name || ' ' || st.last_name, u.email) as name,
+        u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
+      WHERE EXISTS (
+        SELECT 1 FROM pos_sales s WHERE s.created_by = u.id
+      )
       ORDER BY name, u.email
     `;
     
@@ -250,7 +244,6 @@ export const getCashiers = async (req: Request, res: Response) => {
       id: row.id,
       name: row.name,
       email: row.email,
-      role: row.role,
     })));
   } catch (error: any) {
     console.error('Error fetching cashiers:', error);

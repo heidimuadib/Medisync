@@ -106,7 +106,7 @@ type HourlyReport = {
 
 export default function POSReports() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'POS_ADMIN' || user?.role === 'INVENTORY_ADMIN';
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
 
   const [loading, setLoading] = useState(false);
   const [startDate, setStartDate] = useState('');
