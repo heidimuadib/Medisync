@@ -705,7 +705,7 @@ router.get('/dashboard', protect, async (req, res) => {
             WHERE p.is_active = true AND p.brand_name IS NOT NULL AND p.brand_name != '' AND p.brand_name NOT ILIKE 'baw'
           ) as current_total_value,
           (
-            SELECT COALESCE(SUM(p.selling_price * si.quantity_on_hand), 0) 
+            SELECT COALESCE(SUM(p.sell_price * si.quantity_on_hand), 0) 
             FROM inventory_products p 
             JOIN inventory_stock_items si ON p.id = si.product_id 
             WHERE p.is_active = true AND p.brand_name IS NOT NULL AND p.brand_name != '' AND p.brand_name NOT ILIKE 'baw'
