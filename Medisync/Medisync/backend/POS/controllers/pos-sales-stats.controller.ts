@@ -218,8 +218,8 @@ export const getSalesStats = async (req: Request, res: Response) => {
 // Get list of all cashiers (for ADMIN/SUPERADMIN filter dropdown)
 export const getCashiers = async (req: Request, res: Response) => {
   try {
-    const userRole = (req as any).user?.role;
-    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+    const user = (req as any).user;
+    const canSeeAllSales = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
     
     if (!canSeeAllSales) {
       return res.status(403).json({ message: 'Access denied. Admin role required.' });
@@ -232,7 +232,7 @@ export const getCashiers = async (req: Request, res: Response) => {
         u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      WHERE u.id IN (SELECT created_by FROM pos_sales)
+      INNER JOIN pos_sales s ON s.created_by = u.id
       ORDER BY name ASC
     `;
     
