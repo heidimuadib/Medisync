@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Paper,
@@ -102,6 +102,7 @@ type Cashier = {
   id: string;
   name: string;
   email: string;
+  role?: string;
 };
 
 export default function POSSales() {
@@ -126,7 +127,7 @@ export default function POSSales() {
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
   const [trends, setTrends] = useState<Array<{ date: string; sales: number }>>([]);
 
-  const fetchSales = async () => {
+  const fetchSales = useCallback(async () => {
     // Check if user is authenticated
     if (!user) {
       console.warn('User not authenticated, skipping fetch');
@@ -164,9 +165,9 @@ export default function POSSales() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, page, rowsPerPage, searchTerm, startDate, endDate, isAdmin, selectedCashier, selectedPaymentType]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     // Check if user is authenticated
     if (!user) {
       console.warn('User not authenticated, skipping stats fetch');
@@ -187,18 +188,19 @@ export default function POSSales() {
     } finally {
       setStatsLoading(false);
     }
-  };
+  }, [user, startDate, endDate]);
 
-  const fetchCashiers = async () => {
+  const fetchCashiers = useCallback(async () => {
     if (!isAdmin || !user) return;
     try {
+      console.log('Fetching cashiers list for role:', user.role);
       const response = await api.get('/pos/sales/cashiers');
+      console.log('Cashiers received:', response.data);
       setCashiers(response.data || []);
     } catch (error: any) {
       console.error('Error fetching cashiers:', error);
-      // Don't show alert if it's a 401 - the interceptor will handle redirect
     }
-  };
+  }, [isAdmin, user]);
 
 
   useEffect(() => {
@@ -224,7 +226,7 @@ export default function POSSales() {
       }, 400); // 400ms debounce for typing and smooth selection
       return () => clearTimeout(timeoutId);
     }
-  }, [startDate, endDate, selectedCashier, selectedPaymentType, searchTerm, user, page, rowsPerPage, isAdmin]);
+  }, [user, isAdmin, fetchCashiers, fetchSales, fetchStats]);
 
   const handleSearch = () => {
     setPage(0);
@@ -551,7 +553,7 @@ export default function POSSales() {
                   <MenuItem value="">All Cashiers</MenuItem>
                   {cashiers.map((cashier) => (
                     <MenuItem key={cashier.id} value={cashier.id}>
-                      {cashier.name}
+                      {cashier.name} {cashier.role ? `(${cashier.role})` : ''}
                     </MenuItem>
                   ))}
                 </Select>
