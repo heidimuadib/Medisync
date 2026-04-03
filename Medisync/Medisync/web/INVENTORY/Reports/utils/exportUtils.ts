@@ -518,6 +518,134 @@ export const exportOperationalReportToPDF = (data: OperationalReportExportData) 
   doc.save(`Operational_Report_${new Date().toISOString().split('T')[0]}.pdf`);
 };
 
+export const exportAdminMISReportToPDF = (data: any, dateFrom: string, dateTo: string) => {
+  const doc = new jsPDF();
+  
+  // Header
+  doc.setFontSize(22);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  doc.text('GSY Pharma - Inventory Executive MIS', 14, 22);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Period: ${dateFrom} to ${dateTo}`, 14, 30);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 35);
+
+  doc.setDrawColor(226, 232, 240);
+  doc.line(14, 40, 196, 40);
+
+  // 1. Financial Valuation
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  doc.text('FINANCIAL VALUATION', 14, 52);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  const potentialProfit = data.stats.total_retail_value - data.stats.total_cost_value;
+  doc.text(`Cost Value: ₱${Number(data.stats.total_cost_value).toLocaleString()}`, 14, 60);
+  doc.text(`Retail Value: ₱${Number(data.stats.total_retail_value).toLocaleString()}`, 14, 66);
+  doc.text(`Potential Profit: ₱${Number(potentialProfit).toLocaleString()}`, 14, 72);
+
+  // 2. Stock Movement
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('NET STOCK MOVEMENT', 14, 85);
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Units Received: +${data.movement.stock_in}`, 14, 93);
+  doc.text(`Units Sold: -${data.movement.stock_out}`, 14, 99);
+  doc.text(`Net Movement: ${data.movement.stock_in - data.movement.stock_out}`, 14, 105);
+
+  // 3. Strategic Trends (Table format for PDF)
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Strategic Insights', 14, 120);
+
+  autoTable(doc, {
+    startY: 125,
+    head: [['Strategic Metric', 'Details']],
+    body: [
+      ['Fast-Moving Products', data.top_moving.map((p: any) => p.brand_name).join(', ')],
+      ['Dead Stock Items', data.dead_stock.length > 0 ? data.dead_stock.map((p: any) => p.brand_name).join(', ') : 'None detected'],
+      ['Category Mix', data.categories.map((c: any) => `${c.category} (${c.count})`).join(', ')],
+    ],
+    theme: 'striped',
+    styles: { fontSize: 8 },
+  });
+
+  // 4. Detailed Risk Tables
+  let y = (doc as any).lastAutoTable.finalY + 15;
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Risk Alerts (Low Stock & Expiry)', 14, y);
+
+  autoTable(doc, {
+    startY: y + 4,
+    head: [['Product', 'Issue Type', 'Stock/Qty', 'Risk level']],
+    body: [
+      ...data.low_stock.map((item: any) => [item.brand_name, 'LOW STOCK', item.stock, 'HIGH']),
+      ...data.expiring.map((item: any) => [item.brand_name, 'EXPIRING', item.quantity, 'CRITICAL'])
+    ].slice(0, 15), // keep it clean
+    theme: 'grid',
+    styles: { fontSize: 8 },
+  });
+
+  // Footer - Page numbers
+  const pageCount = (doc as any).internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width / 2, doc.internal.pageSize.height - 10, { align: 'center' });
+    doc.text('Strictly Confidential - GSY Pharma MIS', 14, doc.internal.pageSize.height - 10);
+  }
+
+  doc.save(`Admin_MIS_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+};
+
+export const exportAdminMISReportToCSV = (data: any) => {
+  let csvRows = ["section,type,field_1,field_2,field_3,field_4,field_5"];
+  
+  // Financials
+  csvRows.push(`FINANCIAL,valuation,total_cost,${data.stats.total_cost_value},,,`);
+  csvRows.push(`FINANCIAL,valuation,total_retail,${data.stats.total_retail_value},,,`);
+  csvRows.push(`FINANCIAL,valuation,potential_profit,${data.stats.total_retail_value - data.stats.total_cost_value},,,`);
+
+  // Movement
+  csvRows.push(`MOVEMENT,units,stock_in,${data.movement.stock_in},,,`);
+  csvRows.push(`MOVEMENT,units,stock_out,${data.movement.stock_out},,,`);
+
+  // Fast Moving
+  data.top_moving.forEach((p: any) => {
+    csvRows.push(`FAST_MOVING,item,${p.brand_name},${p.units_sold},${p.current_stock},,`);
+  });
+
+  // Dead Stock
+  data.dead_stock.forEach((p: any) => {
+    csvRows.push(`DEAD_STOCK,item,${p.brand_name},${p.current_stock},,,`);
+  });
+
+  // Expiry
+  data.expiring.forEach((p: any) => {
+    csvRows.push(`EXPIRY,risk,${p.brand_name},${p.expiry_date},${p.quantity},,`);
+  });
+
+  const csvContent = csvRows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const fileName = `Admin_MIS_Data_${new Date().toISOString().split('T')[0]}.csv`;
+  
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.setAttribute("href", url);
+  link.setAttribute("download", fileName);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 export const exportOperationalReportToCSV = (data: OperationalReportExportData) => {
   // Helpers for normalization
   const formatDate = (dateStr: string) => {

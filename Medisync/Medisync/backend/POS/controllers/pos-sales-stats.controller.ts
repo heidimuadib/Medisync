@@ -7,7 +7,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
     // Get user role and ID from authenticated request
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
-    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN' || userRole === 'POS_ADMIN' || userRole === 'INVENTORY_ADMIN';
     
     // Filters
     const startDate = req.query.startDate as string;
@@ -219,7 +219,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
 export const getCashiers = async (req: Request, res: Response) => {
   try {
     const userRole = (req as any).user?.role;
-    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN' || userRole === 'POS_ADMIN' || userRole === 'INVENTORY_ADMIN';
     
     if (!canSeeAllSales) {
       return res.status(403).json({ message: 'Access denied. Admin role required.' });
@@ -232,9 +232,7 @@ export const getCashiers = async (req: Request, res: Response) => {
         u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      WHERE EXISTS (
-        SELECT 1 FROM pos_sales s WHERE s.created_by = u.id
-      )
+      WHERE u.role IN ('ADMIN', 'SUPERADMIN', 'POS_ADMIN', 'INVENTORY_ADMIN', 'STAFF')
       ORDER BY name, u.email
     `;
     

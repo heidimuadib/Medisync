@@ -11,7 +11,7 @@ export const getSalesHistory = async (req: Request, res: Response) => {
     // Get user role and ID from authenticated request
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
-    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN' || userRole === 'POS_ADMIN' || userRole === 'INVENTORY_ADMIN';
     
     // Filters
     const startDate = req.query.startDate as string;

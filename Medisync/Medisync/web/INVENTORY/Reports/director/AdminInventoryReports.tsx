@@ -28,9 +28,11 @@ import {
   Assignment,
   BarChart,
   Analytics,
+  PictureAsPdf,
 } from '@mui/icons-material';
 import { useAdminReports } from '../brain/useAdminReports';
 import { BarChart as ReChartsBar, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RT, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { exportAdminMISReportToPDF, exportAdminMISReportToCSV } from '../utils/exportUtils';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
@@ -43,8 +45,9 @@ export default function AdminInventoryReports() {
 
   if (loading && !data) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
-        <CircularProgress />
+      <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '80vh', gap: 2 }}>
+        <CircularProgress size={60} thickness={5} sx={{ color: '#3b82f6' }} />
+        <Typography sx={{ color: '#64748b', fontWeight: 600 }}>Analyzing Clinic Data...</Typography>
       </Box>
     );
   }
@@ -64,40 +67,213 @@ export default function AdminInventoryReports() {
   const potentialProfit = stats.total_retail_value - stats.total_cost_value;
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+     if (!dateStr) return 'N/A';
+     return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
-  return (
-    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh', pb: 10 }}>
-      {/* Executive Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 900, color: '#1e293b', letterSpacing: '-0.02em' }}>
-            Inventory Executive MIS
-          </Typography>
-          <Typography variant="body1" sx={{ color: '#64748b', fontWeight: 500 }}>
-            Strategic insights and financial valuation of clinic assets.
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 2 }}>
-          <Button
-            variant="contained"
-            disableElevation
-            startIcon={<Refresh />}
-            onClick={fetchReport}
-            sx={{ borderRadius: 2, bgcolor: '#3b82f6', '&:hover': { bgcolor: '#2563eb' } }}
-          >
-            Refresh Data
-          </Button>
-        </Box>
-      </Box>
+  const viewModeLabel = `Period: ${formatDate(dateFrom)} - ${formatDate(dateTo)}`;
 
-      {/* SECTION 1: Financial Valuation (Core Admin Insight) */}
+  return (
+    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh', pb: 10, position: 'relative' }}>
+      {/* Loading Overlay for re-fetching */}
+      {loading && (
+        <Box sx={{ 
+          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, 
+          zIndex: 50, bgcolor: 'rgba(248, 250, 252, 0.4)', backdropFilter: 'blur(4px)',
+          display: 'flex', justifyContent: 'center', alignItems: 'center'
+        }}>
+          <CircularProgress />
+        </Box>
+      )}
+      {/* Executive Header Container */}
+      <Paper 
+        sx={{ 
+          p: 3, 
+          mb: 4, 
+          borderRadius: '24px',
+          background: 'rgba(255, 255, 255, 0.7)',
+          backdropFilter: 'blur(20px) saturate(180%)',
+          border: '1px solid rgba(255, 255, 255, 0.5)',
+          boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
+          <Box 
+            sx={{ 
+              p: 2, 
+              borderRadius: 4, 
+              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+              boxShadow: '0 8px 16px rgba(59, 130, 246, 0.2)',
+              color: '#fff',
+              display: 'flex'
+            }}
+          >
+            <BarChart sx={{ fontSize: 32 }} />
+          </Box>
+          <Box>
+            <Typography variant="h4" sx={{ fontWeight: 900, color: '#1e293b', letterSpacing: '-0.02em', mb: 0.2 }}>
+              Inventory Executive MIS
+            </Typography>
+            <Typography variant="body1" sx={{ color: '#64748b', fontWeight: 600 }}>
+              Strategic insights and financial valuation of clinic assets.
+            </Typography>
+          </Box>
+        </Box>
+
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          {/* Preset Time Period Select */}
+          <Box>
+            <Typography variant="caption" sx={{ fontWeight: 800, color: '#94a3b8', ml: 1 }}>TIME PERIOD</Typography>
+            <Paper 
+              variant="outlined" 
+              sx={{ 
+                px: 1, 
+                py: 0.5, 
+                borderRadius: 2, 
+                borderColor: '#e2e8f0',
+                display: 'flex',
+                alignItems: 'center',
+                bgcolor: '#fff'
+              }}
+            >
+              <select 
+                value={(() => {
+                  const today = new Date().toISOString().split('T')[0];
+                  if (dateFrom === today) return 'today';
+                  // Simple check for other periods can be added here or via state
+                  return 'custom';
+                })()}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const now = new Date();
+                  let from = new Date();
+                  
+                  if (val === 'today') {
+                    from = now;
+                  } else if (val === 'week') {
+                    from.setDate(now.getDate() - 7);
+                  } else if (val === 'month') {
+                    from.setMonth(now.getMonth() - 1);
+                  } else if (val === '3months') {
+                    from.setMonth(now.getMonth() - 3);
+                  } else if (val === 'all') {
+                    from = new Date(2020, 0, 1);
+                  }
+                  
+                  setDateFrom(from.toISOString().split('T')[0]);
+                  setDateTo(now.toISOString().split('T')[0]);
+                }}
+                style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: '0.875rem', fontWeight: 600, color: '#475569', cursor: 'pointer', padding: '2px 8px' }}
+              >
+                <option value="today">Today</option>
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+                <option value="3months">Last 3 Months</option>
+                <option value="all">All Time</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </Paper>
+          </Box>
+
+          {/* Date Filters integrated into header */}
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 800, color: '#94a3b8', ml: 1 }}>FROM</Typography>
+              <Paper variant="outlined" sx={{ px: 1.5, py: 0.5, borderRadius: 2, borderColor: '#e2e8f0' }}>
+                <input 
+                  type="date" 
+                  value={dateFrom} 
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: '0.875rem', fontWeight: 600, color: '#475569', cursor: 'pointer' }} 
+                />
+              </Paper>
+            </Box>
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 800, color: '#94a3b8', ml: 1 }}>TO</Typography>
+              <Paper variant="outlined" sx={{ px: 1.5, py: 0.5, borderRadius: 2, borderColor: '#e2e8f0' }}>
+                <input 
+                  type="date" 
+                  value={dateTo} 
+                  onChange={(e) => setDateTo(e.target.value)}
+                  style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: '0.875rem', fontWeight: 600, color: '#475569', cursor: 'pointer' }} 
+                />
+              </Paper>
+            </Box>
+          </Box>
+
+          <Box sx={{ display: 'flex', gap: 1, ml: 1 }}>
+            <Tooltip title="Refresh Analysis">
+              <Button
+                variant="outlined"
+                onClick={fetchReport}
+                disabled={loading}
+                sx={{ 
+                  minWidth: 48,
+                  width: 48,
+                  height: 48,
+                  borderRadius: 3, 
+                  borderColor: '#e2e8f0',
+                  color: '#64748b',
+                  '&:hover': { bgcolor: '#f8fafc', borderColor: '#cbd5e1' } 
+                }}
+              >
+                <Refresh />
+              </Button>
+            </Tooltip>
+
+            <Tooltip title="Export PDF Report">
+              <Button
+                variant="contained"
+                disableElevation
+                onClick={() => exportAdminMISReportToPDF(data, dateFrom, dateTo)}
+                disabled={loading || !data}
+                sx={{ 
+                  minWidth: 48,
+                  width: 48,
+                  height: 48,
+                  borderRadius: 3, 
+                  bgcolor: '#ef4444', 
+                  '&:hover': { bgcolor: '#dc2626' } 
+                }}
+              >
+                <PictureAsPdf />
+              </Button>
+            </Tooltip>
+            
+            <Tooltip title="Export CSV Data">
+              <Button
+                variant="contained"
+                disableElevation
+                onClick={() => exportAdminMISReportToCSV(data)}
+                disabled={loading || !data}
+                sx={{ 
+                  minWidth: 48,
+                  width: 48,
+                  height: 48,
+                  borderRadius: 3, 
+                  bgcolor: '#3b82f6', 
+                  '&:hover': { bgcolor: '#2563eb' } 
+                }}
+              >
+                <Download />
+              </Button>
+            </Tooltip>
+          </Box>
+        </Box>
+      </Paper>
+
+      {/* SECTION 1: Financial Valuation (Live Snapshot) */}
+      <Box sx={{ mb: 2, px: 1 }}>
+         <Typography variant="overline" sx={{ fontWeight: 800, color: '#94a3b8', letterSpacing: '0.1em' }}>LIVE INVENTORY SNAPSHOT (AS OF NOW)</Typography>
+      </Box>
       <Grid container spacing={3} sx={{ mb: 4 }}>
         {[
-          { label: 'Inventory Cost Value', value: stats.total_cost_value, icon: <Inventory />, color: '#3b82f6', sub: 'Asset Purchase Cost' },
-          { label: 'Total Retail Value', value: stats.total_retail_value, icon: <TrendingUp />, color: '#10b981', sub: 'Estimated Market Value' },
-          { label: 'Potential Gross Profit', value: potentialProfit, icon: <Analytics />, color: '#8b5cf6', sub: 'Asset Markup Margin' },
+          { label: 'Inventory Cost Value', value: stats.total_cost_value, icon: <Inventory />, color: '#3b82f6', sub: 'Calculated from Purchase Price' },
+          { label: 'Total Retail Value', value: stats.total_retail_value, icon: <TrendingUp />, color: '#10b981', sub: 'Expected Return on Sales' },
+          { label: 'Potential Gross Profit', value: potentialProfit, icon: <Analytics />, color: '#8b5cf6', sub: 'Total Asset Profit Margin' },
         ].map((kpi, index) => (
           <Grid item xs={12} md={4} key={index}>
             <Paper sx={{ p: 3, borderRadius: 4, background: 'rgba(255,255,255,0.7)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.5)', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
@@ -122,7 +298,7 @@ export default function AdminInventoryReports() {
           <Paper sx={{ p: 3, borderRadius: 4, height: '100%' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
               <Typography variant="h6" sx={{ fontWeight: 800 }}>Units Sold vs Expiry Trends</Typography>
-              <Chip label="Last 6 Months" size="small" variant="outlined" />
+              <Chip label={`Period: ${formatDate(dateFrom)} - ${formatDate(dateTo)}`} size="small" variant="outlined" />
             </Box>
             <ResponsiveContainer width="100%" height={300}>
               <ReChartsBar data={trend}>
@@ -176,7 +352,7 @@ export default function AdminInventoryReports() {
         <Grid item xs={12} md={4}>
           <Paper sx={{ p: 3, borderRadius: 4, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
             <Typography variant="h6" sx={{ fontWeight: 800, mb: 1, alignSelf: 'flex-start' }}>Net Stock Movement</Typography>
-            <Typography variant="caption" sx={{ mb: 3, color: '#64748b', alignSelf: 'flex-start' }}>Flow of units through the pharmacy (Last 30 Days)</Typography>
+            <Typography variant="caption" sx={{ mb: 3, color: '#64748b', alignSelf: 'flex-start' }}>Flow of units through the pharmacy (Selected Period)</Typography>
             
             <Box sx={{ textAlign: 'center' }}>
               <Typography variant="h2" sx={{ fontWeight: 900, color: movement.stock_in - movement.stock_out >= 0 ? '#10b981' : '#ef4444' }}>
@@ -224,14 +400,17 @@ export default function AdminInventoryReports() {
         </Grid>
       </Grid>
 
-      {/* SECTION 4: Strategic Tables */}
+      {/* SECTION 4: Strategic Tables (Period Performance) */}
+      <Box sx={{ mb: 2, px: 1 }}>
+         <Typography variant="overline" sx={{ fontWeight: 800, color: '#94a3b8', letterSpacing: '0.1em' }}>PERIOD PERFORMANCE ANALYSIS (FILTERED)</Typography>
+      </Box>
       <Grid container spacing={3}>
         {/* Dead Stock */}
         <Grid item xs={12} md={4}>
           <Paper sx={{ p: 3, borderRadius: 4, height: '100%' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="h6" sx={{ fontWeight: 800 }}>Dead Stock</Typography>
-              <Chip label="30 Days Idle" color="error" size="small" variant="outlined" />
+              <Chip label="No Sales in Period" color="error" size="small" variant="outlined" />
             </Box>
             <TableContainer>
               <Table size="small">

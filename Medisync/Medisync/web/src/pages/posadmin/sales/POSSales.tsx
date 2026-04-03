@@ -106,7 +106,7 @@ type Cashier = {
 
 export default function POSSales() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'POS_ADMIN' || user?.role === 'INVENTORY_ADMIN';
 
   const [sales, setSales] = useState<Sale[]>([]);
   const [stats, setStats] = useState<SalesStats | null>(null);
@@ -217,13 +217,14 @@ export default function POSSales() {
   useEffect(() => {
     // Refresh when filters change - Dynamic and Working
     if (user) {
+      if (isAdmin) fetchCashiers();
       const timeoutId = setTimeout(() => {
         fetchSales();
         fetchStats();
       }, 400); // 400ms debounce for typing and smooth selection
       return () => clearTimeout(timeoutId);
     }
-  }, [startDate, endDate, selectedCashier, selectedPaymentType, searchTerm, user, page, rowsPerPage]);
+  }, [startDate, endDate, selectedCashier, selectedPaymentType, searchTerm, user, page, rowsPerPage, isAdmin]);
 
   const handleSearch = () => {
     setPage(0);

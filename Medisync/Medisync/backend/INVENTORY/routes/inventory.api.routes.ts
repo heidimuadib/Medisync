@@ -1070,7 +1070,7 @@ router.get('/reports/admin', protect, async (req, res) => {
         JOIN inventory_products p ON psi.product_id = p.id
         JOIN pos_sales ps ON psi.sale_id = ps.id
         LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
-        WHERE ps.sale_date >= CURRENT_DATE - INTERVAL '30 days' AND p.brand_name NOT ILIKE 'baw'
+        WHERE ps.sale_date >= $1 AND ps.sale_date <= $2 AND p.brand_name NOT ILIKE 'baw'
         GROUP BY p.brand_name, si.q
         ORDER BY units_sold DESC
         LIMIT 5
@@ -1081,18 +1081,18 @@ router.get('/reports/admin', protect, async (req, res) => {
         LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
         WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw'
         AND NOT EXISTS (
-          SELECT 1 FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE psi.product_id = p.id AND ps.sale_date >= CURRENT_DATE - INTERVAL '30 days'
+          SELECT 1 FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE psi.product_id = p.id AND ps.sale_date >= $1 AND ps.sale_date <= $2
         )
         ORDER BY current_stock DESC
         LIMIT 5
       ),
       monthly_trend AS (
         SELECT 
-          TO_CHAR(d.month, 'Mon') as label,
-          (SELECT COALESCE(SUM(psi.quantity), 0)::int FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE DATE_TRUNC('month', ps.sale_date) = d.month) as units_sold,
-          (SELECT COUNT(*)::int FROM inventory_stock_items si WHERE DATE_TRUNC('month', si.next_expiry) = d.month AND si.next_expiry < CURRENT_DATE) as expired
-        FROM (SELECT DATE_TRUNC('month', CURRENT_DATE - (i || ' month')::interval) as month FROM generate_series(0, 5) i) d
-        ORDER BY d.month ASC
+          TO_CHAR(month_series, 'Mon') as label,
+          (SELECT COALESCE(SUM(psi.quantity), 0)::int FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE DATE_TRUNC('month', ps.sale_date) = month_series) as units_sold,
+          (SELECT COUNT(*)::int FROM inventory_stock_items si WHERE DATE_TRUNC('month', si.next_expiry) = month_series AND si.next_expiry < CURRENT_DATE) as expired
+        FROM generate_series(DATE_TRUNC('month', $1::date), DATE_TRUNC('month', $2::date), '1 month'::interval) as month_series
+        ORDER BY month_series ASC
       ),
       low_stock_items AS (
         SELECT p.brand_name, p.category, COALESCE(si.q, 0)::int as stock, p.reorder_point
