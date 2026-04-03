@@ -231,13 +231,13 @@ export const getCashiers = async (req: Request, res: Response) => {
         COALESCE(
           NULLIF(TRIM(CONCAT_WS(' ', st.first_name, st.last_name)), ''),
           NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email
+          u.email,
+          'User ' || SUBSTRING(u.id::text, 1, 8)
         ) as name,
         u.email,
         u.role
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      WHERE u.role != 'PATIENT'
       ORDER BY name, u.email
     `;
     
