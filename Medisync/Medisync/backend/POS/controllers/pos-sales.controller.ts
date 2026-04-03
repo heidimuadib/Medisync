@@ -99,7 +99,18 @@ export const getSalesHistory = async (req: Request, res: Response) => {
         s.created_by,
         s.status,
         COALESCE(st.first_name || ' ' || st.last_name, u.email) as cashier_name,
-        u.email as cashier_email
+        u.email as cashier_email,
+        (
+          SELECT json_agg(json_build_object(
+            'productName', COALESCE(p.brand_name, 'Unknown Product'),
+            'genericName', p.generic_name,
+            'quantity', si.quantity,
+            'sellPrice', si.sell_price
+          ))
+          FROM pos_sales_items si
+          LEFT JOIN inventory_products p ON si.product_id = p.id
+          WHERE si.sale_id = s.id
+        ) as items
       FROM pos_sales s
       JOIN users u ON s.created_by = u.id
       LEFT JOIN staff st ON u.id = st.user_id
@@ -121,6 +132,7 @@ export const getSalesHistory = async (req: Request, res: Response) => {
       cashierId: row.created_by,
       cashierName: row.cashier_name,
       cashierEmail: row.cashier_email,
+      items: row.items || []
     }));
     
     res.json({

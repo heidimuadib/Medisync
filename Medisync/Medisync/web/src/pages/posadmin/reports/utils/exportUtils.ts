@@ -12,6 +12,12 @@ export interface SaleRecord {
   cashierId: string;
   cashierName: string;
   cashierEmail: string;
+  items?: Array<{
+    productName: string;
+    genericName?: string;
+    quantity: number;
+    sellPrice: number;
+  }>;
 }
 
 interface SalesHistoryExportData {
@@ -406,6 +412,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
     { header: 'Date & Time', dataKey: 'saleDate' },
     { header: 'Sale ID', dataKey: 'id' },
     { header: 'Cashier', dataKey: 'cashierName' },
+    { header: 'Items Sold', dataKey: 'items' },
     { header: 'Type', dataKey: 'paymentType' },
     { header: 'Amount', dataKey: 'totalAmount' },
   ];
@@ -414,6 +421,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
     saleDate: new Date(s.saleDate).toLocaleString(),
     id: s.id.substring(0, 8),
     cashierName: s.cashierName,
+    items: s.items?.map(item => `${item.productName} (${item.quantity})`).join(', ') || 'N/A',
     paymentType: s.paymentType.toUpperCase(),
     totalAmount: `₱${s.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   }));
@@ -441,13 +449,14 @@ export const exportSalesHistoryToExcel = (data: SalesHistoryExportData) => {
     [data.cashierName ? `Cashier: ${data.cashierName}` : 'All Cashiers'],
     [`Generated: ${new Date().toLocaleString()}`],
     [],
-    ['Date & Time', 'Sale ID', 'Cashier', 'Payment Type', 'Total Amount', 'Cash Received', 'Change Given']
+    ['Date & Time', 'Sale ID', 'Cashier', 'Items', 'Payment Type', 'Total Amount', 'Cash Received', 'Change Given']
   ];
   
   const rows = data.sales.map(s => [
     new Date(s.saleDate).toLocaleString(),
     s.id,
     s.cashierName,
+    s.items?.map(item => `${item.productName}${item.genericName ? ` (${item.genericName})` : ''} x${item.quantity}`).join('; ') || '',
     s.paymentType.toUpperCase(),
     s.totalAmount,
     s.cashReceived,
@@ -459,6 +468,7 @@ export const exportSalesHistoryToExcel = (data: SalesHistoryExportData) => {
     { wch: 22 }, // Date
     { wch: 15 }, // ID
     { wch: 20 }, // Cashier
+    { wch: 40 }, // Items
     { wch: 12 }, // Type
     { wch: 15 }, // Amount
     { wch: 15 }, // Cash
@@ -477,9 +487,10 @@ export const exportSalesHistoryToCSV = (data: SalesHistoryExportData) => {
   }
   csv += `Period,${data.startDate || 'All Time'} to ${data.endDate || 'Present'}\n`;
   
-  csv += 'Date,Sale ID,Cashier,Payment Type,Total Amount\n';
+  csv += 'Date,Sale ID,Cashier,Items,Payment Type,Total Amount\n';
   data.sales.forEach(s => {
-    csv += `"${new Date(s.saleDate).toLocaleString()}","${s.id}","${s.cashierName}","${s.paymentType.toUpperCase()}",${s.totalAmount}\n`;
+    const itemsStr = s.items?.map(item => `${item.productName} (x${item.quantity})`).join('|') || '';
+    csv += `"${new Date(s.saleDate).toLocaleString()}","${s.id}","${s.cashierName}","${itemsStr}","${s.paymentType.toUpperCase()}",${s.totalAmount}\n`;
   });
   
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

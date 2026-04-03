@@ -58,6 +58,12 @@ type Sale = {
   cashierId: string;
   cashierName: string;
   cashierEmail: string;
+  items?: Array<{
+    productName: string;
+    genericName?: string;
+    quantity: number;
+    sellPrice: number;
+  }>;
 };
 
 type SalesStats = {
