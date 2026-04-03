@@ -63,6 +63,7 @@ interface ExportData {
   startDate?: string;
   endDate?: string;
   timePeriod?: string;
+  isAdmin?: boolean;
 }
 
 export const exportToPDF = (data: ExportData) => {
@@ -95,10 +96,14 @@ export const exportToPDF = (data: ExportData) => {
   doc.setFont('helvetica', 'normal');
   startY += 6;
   doc.text(`Total Sales: ₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
-  startY += 5;
-  doc.text(`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
-  startY += 5;
-  doc.text(`Overall Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`, 14, startY);
+  
+  if (data.isAdmin) {
+    startY += 5;
+    doc.text(`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
+    startY += 5;
+    doc.text(`Overall Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`, 14, startY);
+  }
+  
   startY += 5;
   doc.text(`Total Transactions: ${data.summaryStats.totalTransactions.toLocaleString()}`, 14, startY);
   startY += 5;
@@ -119,8 +124,11 @@ export const exportToPDF = (data: ExportData) => {
     { header: 'Times Sold', dataKey: 'timesSold' },
     { header: 'Quantity', dataKey: 'totalQuantity' },
     { header: 'Revenue', dataKey: 'totalRevenue' },
-    { header: 'Profit', dataKey: 'totalProfit' },
   ];
+
+  if (data.isAdmin) {
+    productColumns.push({ header: 'Profit', dataKey: 'totalProfit' });
+  }
   
   const productData = data.products.map(p => ({
     productName: p.productName,
@@ -220,27 +228,37 @@ export const exportToExcel = (data: ExportData) => {
   // Add summary
   headerRows.push(['Summary']);
   headerRows.push([`Total Sales: ₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
-  headerRows.push([`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
-  headerRows.push([`Gross Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`]);
+  
+  if (data.isAdmin) {
+    headerRows.push([`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+    headerRows.push([`Gross Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`]);
+  }
+  
   headerRows.push([`Total Transactions: ${data.summaryStats.totalTransactions.toLocaleString()}`]);
   headerRows.push([`Items Sold: ${data.summaryStats.totalQuantity.toLocaleString()}`]);
   headerRows.push([`Average Ticket: ₱${data.summaryStats.avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
   headerRows.push([]);
   
   // Add products section
-  headerRows.push(['Top Products by Revenue']);
-  headerRows.push(['Product', 'Generic Name', 'Category', 'Times Sold', 'Quantity', 'Revenue', 'Profit', 'Avg Price']);
+  const productHeader = ['Product', 'Generic Name', 'Category', 'Times Sold', 'Quantity', 'Revenue'];
+  if (data.isAdmin) productHeader.push('Profit');
+  productHeader.push('Avg Price');
   
-  const productRows = data.products.map(p => [
-    p.productName,
-    p.genericName || '',
-    p.category,
-    p.timesSold,
-    p.totalQuantity,
-    p.totalRevenue,
-    p.totalProfit,
-    p.avgSellPrice,
-  ]);
+  headerRows.push(productHeader);
+  
+  const productRows = data.products.map(p => {
+    const row = [
+      p.productName,
+      p.genericName || '',
+      p.category,
+      p.timesSold,
+      p.totalQuantity,
+      p.totalRevenue,
+    ];
+    if (data.isAdmin) row.push(p.totalProfit);
+    row.push(p.avgSellPrice);
+    return row;
+  });
   
   const allRows = [...headerRows, ...productRows];
   
@@ -302,16 +320,27 @@ export const exportToCSV = (data: ExportData) => {
   
   csv += 'Summary\n';
   csv += `Total Sales,₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n`;
-  csv += `Gross Profit,₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n`;
-  csv += `Gross Margin,${data.summaryStats.profitMargin.toFixed(1)}%\n`;
+  
+  if (data.isAdmin) {
+    csv += `Gross Profit,₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n`;
+    csv += `Gross Margin,${data.summaryStats.profitMargin.toFixed(1)}%\n`;
+  }
+  
   csv += `Total Transactions,${data.summaryStats.totalTransactions.toLocaleString()}\n`;
   csv += `Items Sold,${data.summaryStats.totalQuantity.toLocaleString()}\n`;
   csv += `Average Ticket,₱${data.summaryStats.avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n\n`;
   
   csv += 'Top Products by Revenue\n';
-  csv += 'Product,Generic Name,Category,Times Sold,Quantity,Revenue,Avg Price\n';
+  let productHeader = 'Product,Generic Name,Category,Times Sold,Quantity,Revenue';
+  if (data.isAdmin) productHeader += ',Profit';
+  productHeader += ',Avg Price\n';
+  csv += productHeader;
+  
   data.products.forEach(p => {
-    csv += `"${p.productName}","${p.genericName || ''}","${p.category}",${p.timesSold},${p.totalQuantity},${p.totalRevenue.toFixed(2)},${p.avgSellPrice.toFixed(2)}\n`;
+    let row = `"${p.productName}","${p.genericName || ''}","${p.category}",${p.timesSold},${p.totalQuantity},${p.totalRevenue.toFixed(2)}`;
+    if (data.isAdmin) row += `,${p.totalProfit.toFixed(2)}`;
+    row += `,${p.avgSellPrice.toFixed(2)}\n`;
+    csv += row;
   });
   
   if (data.timePeriods.length > 0) {

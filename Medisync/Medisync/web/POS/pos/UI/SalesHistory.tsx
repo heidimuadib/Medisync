@@ -34,6 +34,12 @@ import {
 import api from '../../../src/services/api';
 import { useSocket } from '../../../src/context/SocketContext';
 import SaleDetailsModal from './SaleDetailsModal';
+import { 
+  exportSalesHistoryToPDF, 
+  exportSalesHistoryToExcel, 
+  exportSalesHistoryToCSV,
+  SaleRecord
+} from '../../../src/pages/posadmin/reports/utils/exportUtils';
 
 type Sale = {
   id: string;
@@ -118,13 +124,27 @@ export default function SalesHistory() {
   };
 
   const handleExportExcel = () => {
-    // TODO: Implement Excel export
-    alert('Excel export feature coming soon!');
+    exportSalesHistoryToExcel({
+      sales: sales.map(s => ({ ...s, cashierEmail: s.cashierEmail || '' })),
+      startDate,
+      endDate
+    });
   };
 
   const handleExportPDF = () => {
-    // TODO: Implement PDF export
-    alert('PDF export feature coming soon!');
+    exportSalesHistoryToPDF({
+      sales: sales.map(s => ({ ...s, cashierEmail: s.cashierEmail || '' })),
+      startDate,
+      endDate
+    });
+  };
+
+  const handleExportCSV = () => {
+    exportSalesHistoryToCSV({
+      sales: sales.map(s => ({ ...s, cashierEmail: s.cashierEmail || '' })),
+      startDate,
+      endDate
+    });
   };
 
   const formatDate = (dateString: string) => {
@@ -364,23 +384,23 @@ export default function SalesHistory() {
             >
               <MenuItem 
                 onClick={() => {
-                  handleExportExcel();
-                  setExportAnchor(null);
-                }} 
-                sx={{ color: '#1e293b', fontWeight: 600 }}
-              >
-                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
-                Export to Excel
-              </MenuItem>
-              <MenuItem 
-                onClick={() => {
                   handleExportPDF();
                   setExportAnchor(null);
                 }} 
                 sx={{ color: '#1e293b', fontWeight: 600 }}
               >
-                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
+                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#ef4444' }} />
                 Export to PDF
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  handleExportCSV();
+                  setExportAnchor(null);
+                }}
+                sx={{ color: '#10b981', fontWeight: 600 }}
+              >
+                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#059669' }} />
+                Export to CSV
               </MenuItem>
             </Menu>
           </Box>

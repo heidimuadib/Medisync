@@ -291,6 +291,7 @@ export default function POSReports() {
       startDate,
       endDate,
       timePeriod,
+      isAdmin,
     };
 
     try {
@@ -418,21 +419,6 @@ export default function POSReports() {
                 </ListItemIcon>
                 <ListItemText 
                   primary="Export as PDF" 
-                  primaryTypographyProps={{ fontWeight: 600 }}
-                />
-              </MenuItem>
-              <MenuItem 
-                onClick={() => { 
-                  handleExport('excel'); 
-                  setExportAnchor(null); 
-                }}
-                sx={{ py: 1.5, px: 2 }}
-              >
-                <ListItemIcon>
-                  <DownloadIcon sx={{ color: '#10b981' }} />
-                </ListItemIcon>
-                <ListItemText 
-                  primary="Export as Excel" 
                   primaryTypographyProps={{ fontWeight: 600 }}
                 />
               </MenuItem>

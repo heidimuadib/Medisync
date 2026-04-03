@@ -596,16 +596,6 @@ export default function POSSales() {
             >
               <MenuItem
                 onClick={() => {
-                  handleExportExcel();
-                  setExportAnchor(null);
-                }}
-                sx={{ color: '#1e293b', fontWeight: 600 }}
-              >
-                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
-                Export to Excel
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
                   handleExportPDF();
                   setExportAnchor(null);
                 }}
