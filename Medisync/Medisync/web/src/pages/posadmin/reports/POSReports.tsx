@@ -199,32 +199,39 @@ export default function POSReports() {
   };
 
   const updateDatesFromPeriod = (period: string) => {
-    const now = new Date();
+    const d_now = new Date();
+    const formatDate = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
     let start = '';
-    let end = now.toISOString().split('T')[0];
+    let end = formatDate(d_now);
 
     switch (period) {
       case 'today':
         start = end;
         break;
       case 'this-week': {
-        const d = new Date(now);
+        const d = new Date(d_now);
         const day = d.getDay();
         const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust to Monday
         d.setDate(diff);
-        start = d.toISOString().split('T')[0];
+        start = formatDate(d);
         break;
       }
       case 'this-month':
-        start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+        start = formatDate(new Date(d_now.getFullYear(), d_now.getMonth(), 1));
         break;
       case 'this-quarter': {
-        const quarter = Math.floor(now.getMonth() / 3);
-        start = new Date(now.getFullYear(), quarter * 3, 1).toISOString().split('T')[0];
+        const quarter = Math.floor(d_now.getMonth() / 3);
+        start = formatDate(new Date(d_now.getFullYear(), quarter * 3, 1));
         break;
       }
       case 'this-year':
-        start = new Date(now.getFullYear(), 0, 1).toISOString().split('T')[0];
+        start = formatDate(new Date(d_now.getFullYear(), 0, 1));
         break;
       case 'all-time':
         start = '';

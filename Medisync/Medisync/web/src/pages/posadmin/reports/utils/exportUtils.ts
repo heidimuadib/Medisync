@@ -361,6 +361,7 @@ export const exportToCSV = (data: ExportData) => {
   link.style.visibility = 'hidden';
   
   document.body.appendChild(link);
+  link.click();
   document.body.removeChild(link);
 };
 
