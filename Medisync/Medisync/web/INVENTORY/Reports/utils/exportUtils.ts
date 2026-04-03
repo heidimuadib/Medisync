@@ -11,6 +11,23 @@ interface ExportData {
   kpiData?: any;
 }
 
+export interface OperationalReportExportData {
+  stats: {
+    total_products: number;
+    low_stock_count: number;
+    stockout_count: number;
+    expired_count: number;
+    expiring_30_days: number;
+    expiring_60_days: number;
+  };
+  low_stock: any[];
+  expiring: any[];
+  activity: any[];
+  top_moving: any[];
+  dateFrom: string;
+  dateTo: string;
+}
+
 const getReportTitle = (reportType: ReportType): string => {
   const titles: Record<ReportType, string> = {
     inventoryValue: 'Inventory Value Report',
@@ -317,6 +334,268 @@ export const exportToCSV = ({ reportType, data }: ExportData) => {
   link.setAttribute('download', `${reportType}_report_${new Date().toISOString().split('T')[0]}.csv`);
   link.style.visibility = 'hidden';
   
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+export const exportOperationalReportToPDF = (data: OperationalReportExportData) => {
+  const doc = new jsPDF();
+  
+  // Formatters
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'N/A';
+    return new Date(dateStr).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+  };
+
+  const formatDateTime = (date: Date) => {
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  const cleanCategory = (text: string) => {
+    if (!text) return 'N/A';
+    if (text.toLowerCase().includes('prescription') || text.toLowerCase().includes('(rx)')) return 'Rx';
+    if (text.toLowerCase().includes('otc') || text.toLowerCase().includes('over-the-counter')) return 'OTC';
+    return text;
+  };
+
+  // 1. Header Section
+  doc.setFontSize(22);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59); // slate-800
+  doc.text('GSY Pharma - Operational Inventory Report', 14, 22);
+  
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105); // slate-600
+  doc.text(`Period: ${formatDate(data.dateFrom)} to ${formatDate(data.dateTo)}`, 14, 30);
+  doc.text(`Generated: ${formatDateTime(new Date())}`, 14, 35);
+
+  doc.setDrawColor(226, 232, 240); // slate-200
+  doc.line(14, 40, 196, 40);
+
+  // 2. Summary Section (Snapshot)
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  doc.text('CURRENT STATUS SNAPSHOT', 14, 52);
+  
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  const stats = [
+    { label: 'Total Products', value: data.stats.total_products },
+    { label: 'Low Stock', value: data.stats.low_stock_count },
+    { label: 'Out of Stock', value: data.stats.stockout_count },
+    { label: 'Expiring (30 days)', value: data.stats.expiring_30_days },
+    { label: 'Expiring (60 days)', value: data.stats.expiring_60_days },
+    { label: 'Expired', value: data.stats.expired_count }
+  ];
+
+  let currentY = 62;
+  stats.forEach((s, i) => {
+    const xPos = 14 + (i % 2) * 90;
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${s.label}:`, xPos, currentY);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${s.value}`, xPos + 40, currentY);
+    if (i % 2 === 1) currentY += 7;
+  });
+
+  currentY += 10;
+
+  // 3. LOW / OUT OF STOCK Section
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('LOW / OUT OF STOCK ITEMS', 14, currentY);
+
+  autoTable(doc, {
+    startY: currentY + 4,
+    head: [['Product Name', 'Category', 'Stock', 'Reorder', 'Status']],
+    body: data.low_stock && data.low_stock.length > 0 
+      ? data.low_stock.map(item => [
+          item.brand_name,
+          cleanCategory(item.category),
+          item.stock,
+          item.reorder_point,
+          item.status
+        ])
+      : [['No low or out-of-stock items found.', '', '', '', '']],
+    theme: 'grid',
+    headStyles: { fillColor: [245, 158, 11], textColor: 255 },
+    styles: { fontSize: 8, cellPadding: 3 },
+    columnStyles: {
+      0: { cellWidth: 70 },
+      1: { cellWidth: 30 },
+      2: { cellWidth: 20, halign: 'right' },
+      3: { cellWidth: 25, halign: 'right' },
+      4: { cellWidth: 35, halign: 'center' }
+    }
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 15;
+
+  // 4. EXPIRING Section
+  if (currentY > 230) { doc.addPage(); currentY = 20; }
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('EXPIRING MEDICINES', 14, currentY);
+
+  autoTable(doc, {
+    startY: currentY + 4,
+    head: [['Product Name', 'Expiry Date', 'Days Left', 'Risk Level']],
+    body: data.expiring && data.expiring.length > 0
+      ? data.expiring.map(item => [
+          item.brand_name,
+          formatDate(item.expiry_date),
+          item.days_to_expiry,
+          item.risk_level
+        ])
+      : [['No items expiring within the next 90 days.', '', '', '']],
+    theme: 'grid',
+    headStyles: { fillColor: [239, 68, 68], textColor: 255 },
+    styles: { fontSize: 8, cellPadding: 3 },
+    columnStyles: {
+      0: { cellWidth: 80 },
+      1: { cellWidth: 40 },
+      2: { cellWidth: 30, halign: 'right' },
+      3: { cellWidth: 30, halign: 'center' }
+    }
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 15;
+
+  // 5. RECENT ACTIVITY Section
+  if (currentY > 230) { doc.addPage(); currentY = 20; }
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('RECENT STOCK ACTIVITY', 14, currentY);
+
+  autoTable(doc, {
+    startY: currentY + 4,
+    head: [['Date', 'Product / Reference', 'Type', 'Qty', 'Supplier']],
+    body: data.activity && data.activity.length > 0
+      ? data.activity.map(item => [
+          formatDate(item.date),
+          item.activity,
+          item.type,
+          item.quantity,
+          item.supplier || 'N/A'
+        ])
+      : [['No stock activity recorded for this period.', '', '', '', '']],
+    theme: 'grid',
+    headStyles: { fillColor: [59, 130, 246], textColor: 255 },
+    styles: { fontSize: 8, cellPadding: 3 },
+    columnStyles: {
+      0: { cellWidth: 30 },
+      1: { cellWidth: 70 },
+      2: { cellWidth: 25, halign: 'center' },
+      3: { cellWidth: 20, halign: 'right' },
+      4: { cellWidth: 35 }
+    }
+  });
+
+  // Footer
+  const pageCount = (doc as any).internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184); // slate-400
+    doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width / 2, doc.internal.pageSize.height - 10, { align: 'center' });
+    doc.text('GSY Pharma Inventory System | Strictly Confidential', 14, doc.internal.pageSize.height - 10);
+  }
+
+  doc.save(`Operational_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+};
+
+export const exportOperationalReportToCSV = (data: OperationalReportExportData) => {
+  // Helpers for normalization
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'N/A';
+    try {
+      return new Date(dateStr).toISOString().split('T')[0]; // YYYY-MM-DD
+    } catch {
+      return 'N/A';
+    }
+  };
+
+  const cleanText = (text: any) => {
+    if (text === null || text === undefined || text === '') return 'N/A';
+    // Shorten categories (Prescription Medicines (Rx) -> Rx)
+    let cleaned = String(text);
+    if (cleaned.toLowerCase().includes('prescription') || cleaned.toLowerCase().includes('(rx)')) return 'Rx';
+    if (cleaned.toLowerCase().includes('otc') || cleaned.toLowerCase().includes('over-the-counter')) return 'OTC';
+    
+    // Escaping for CSV
+    if (cleaned.includes(',') || cleaned.includes('"')) {
+      return `"${cleaned.replace(/"/g, '""')}"`;
+    }
+    return cleaned;
+  };
+
+  // Header for normalized structure
+  let rows = ["section,type,field_1,field_2,field_3,field_4,field_5"];
+
+  // 1. SUMMARY SECTION
+  rows.push(`SUMMARY,kpi,total_products,${data.stats.total_products || 0},,,`);
+  rows.push(`SUMMARY,kpi,low_stock_count,${data.stats.low_stock_count || 0},,,`);
+  rows.push(`SUMMARY,kpi,stockout_count,${data.stats.stockout_count || 0},,,`);
+  rows.push(`SUMMARY,kpi,expiring_30_days,${data.stats.expiring_30_days || 0},,,`);
+  rows.push(`SUMMARY,kpi,expiring_60_days,${data.stats.expiring_60_days || 0},,,`);
+  rows.push(`SUMMARY,kpi,expired_count,${data.stats.expired_count || 0},,,`);
+
+  // 2. LOW_OUT_OF_STOCK SECTION
+  if (data.low_stock && data.low_stock.length > 0) {
+    data.low_stock.forEach(item => {
+      rows.push(`LOW_OUT_OF_STOCK,item,${cleanText(item.brand_name)},${cleanText(item.category)},${item.stock || 0},${item.reorder_point || 0},${cleanText(item.status)}`);
+    });
+  } else {
+    rows.push(`LOW_OUT_OF_STOCK,fallback,No data,N/A,N/A,N/A,N/A`);
+  }
+
+  // 3. EXPIRING SECTION
+  if (data.expiring && data.expiring.length > 0) {
+    data.expiring.forEach(item => {
+      rows.push(`EXPIRING,item,${cleanText(item.brand_name)},${formatDate(item.expiry_date)},${item.days_to_expiry || 0},${cleanText(item.risk_level)},`);
+    });
+  } else {
+    rows.push(`EXPIRING,fallback,No items expiring soon,N/A,N/A,N/A,`);
+  }
+
+  // 4. RECENT_ACTIVITY SECTION
+  if (data.activity && data.activity.length > 0) {
+    data.activity.forEach(item => {
+      rows.push(`RECENT_ACTIVITY,record,${formatDate(item.date)},${cleanText(item.activity)},${cleanText(item.type)},${item.quantity || 0},${cleanText(item.supplier)}`);
+    });
+  } else {
+    rows.push(`RECENT_ACTIVITY,fallback,No activity for selected period,N/A,N/A,N/A,N/A`);
+  }
+
+  // 5. TOP_FAST_MOVING SECTION
+  if (data.top_moving && data.top_moving.length > 0) {
+    data.top_moving.forEach(item => {
+      rows.push(`TOP_MOVING,item,${cleanText(item.brand_name)},${item.sold || 0},${item.current_stock || 0},,`);
+    });
+  }
+
+  const csvContent = rows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const fileName = `Operational_Report_${formatDate(new Date().toISOString())}.csv`;
+  
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.setAttribute("href", url);
+  link.setAttribute("download", fileName);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

@@ -1006,6 +1006,127 @@ router.get('/reports/operational', protect, async (req, res) => {
   }
 });
 
+router.get('/reports/admin', protect, async (req, res) => {
+  const role = (req as any).user?.role;
+  if (role !== 'SUPERADMIN' && role !== 'ADMIN') {
+    return res.status(403).json({ message: 'Forbidden: access restricted to administrators.' });
+  }
+
+  try {
+    const { date_from, date_to } = req.query as { date_from?: string; date_to?: string };
+    const dateFrom = date_from || new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split('T')[0];
+    const dateTo = date_to || new Date().toISOString().split('T')[0];
+
+    const adminQuery = `
+      WITH current_stats AS (
+        SELECT 
+          (SELECT COUNT(*)::int FROM inventory_products WHERE is_active = true AND brand_name NOT ILIKE 'baw') as total_products,
+          (
+            SELECT COALESCE(SUM(p.cost_price * si.quantity_on_hand), 0)::numeric
+            FROM inventory_products p JOIN inventory_stock_items si ON p.id = si.product_id WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as total_cost_value,
+          (
+            SELECT COALESCE(SUM(p.sell_price * si.quantity_on_hand), 0)::numeric
+            FROM inventory_products p JOIN inventory_stock_items si ON p.id = si.product_id WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as total_retail_value,
+          (
+            SELECT COUNT(*)::int FROM inventory_products p
+            LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+            WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND COALESCE(si.q, 0) > 0 AND COALESCE(si.q, 0) <= p.reorder_point
+          ) as low_stock_count,
+          (
+            SELECT COUNT(*)::int FROM inventory_products p
+            LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+            WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND COALESCE(si.q, 0) = 0
+          ) as stockout_count,
+          (
+            SELECT COUNT(*)::int FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry >= CURRENT_DATE AND si.next_expiry <= CURRENT_DATE + INTERVAL '30 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expiring_30_days,
+          (
+            SELECT COUNT(*)::int FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry < CURRENT_DATE AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expired_count
+      ),
+      stock_movement AS (
+        SELECT 
+          (SELECT COALESCE(SUM(rsi.quantity), 0)::int FROM inventory_receive_stock_items rsi JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id WHERE rs.receive_date >= $1 AND rs.receive_date <= $2) as stock_in,
+          (SELECT COALESCE(SUM(psi.quantity), 0)::int FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE ps.sale_date >= $1 AND ps.sale_date <= $2) as stock_out
+      ),
+      category_dist AS (
+        SELECT category, COUNT(*)::int as count, SUM(COALESCE(si.val, 0))::numeric as value
+        FROM inventory_products p
+        LEFT JOIN (
+          SELECT product_id, SUM(quantity_on_hand * cost_price) as val FROM inventory_stock_items GROUP BY product_id
+        ) si ON p.id = si.product_id
+        WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+        GROUP BY category
+      ),
+      top_moving AS (
+        SELECT p.brand_name, SUM(psi.quantity)::int as units_sold, COALESCE(si.q, 0)::int as current_stock
+        FROM pos_sales_items psi
+        JOIN inventory_products p ON psi.product_id = p.id
+        JOIN pos_sales ps ON psi.sale_id = ps.id
+        LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+        WHERE ps.sale_date >= CURRENT_DATE - INTERVAL '30 days' AND p.brand_name NOT ILIKE 'baw'
+        GROUP BY p.brand_name, si.q
+        ORDER BY units_sold DESC
+        LIMIT 5
+      ),
+      dead_stock AS (
+        SELECT p.brand_name, COALESCE(si.q, 0)::int as current_stock
+        FROM inventory_products p
+        LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+        WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+        AND NOT EXISTS (
+          SELECT 1 FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE psi.product_id = p.id AND ps.sale_date >= CURRENT_DATE - INTERVAL '30 days'
+        )
+        ORDER BY current_stock DESC
+        LIMIT 5
+      ),
+      monthly_trend AS (
+        SELECT 
+          TO_CHAR(d.month, 'Mon') as label,
+          (SELECT COALESCE(SUM(psi.quantity), 0)::int FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE DATE_TRUNC('month', ps.sale_date) = d.month) as units_sold,
+          (SELECT COUNT(*)::int FROM inventory_stock_items si WHERE DATE_TRUNC('month', si.next_expiry) = d.month AND si.next_expiry < CURRENT_DATE) as expired
+        FROM (SELECT DATE_TRUNC('month', CURRENT_DATE - (i || ' month')::interval) as month FROM generate_series(0, 5) i) d
+        ORDER BY d.month ASC
+      ),
+      low_stock_items AS (
+        SELECT p.brand_name, p.category, COALESCE(si.q, 0)::int as stock, p.reorder_point
+        FROM inventory_products p
+        LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+        WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND COALESCE(si.q, 0) <= p.reorder_point
+        ORDER BY stock ASC
+      ),
+      expiring_items AS (
+        SELECT p.brand_name, si.next_expiry as expiry_date, si.quantity_on_hand as quantity
+        FROM inventory_stock_items si
+        JOIN inventory_products p ON si.product_id = p.id
+        WHERE si.next_expiry >= CURRENT_DATE AND si.next_expiry <= CURRENT_DATE + INTERVAL '90 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+        ORDER BY expiry_date ASC
+      )
+      SELECT 
+        (SELECT row_to_json(current_stats) FROM current_stats) as stats,
+        (SELECT row_to_json(stock_movement) FROM stock_movement) as movement,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM category_dist) t) as categories,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM top_moving) t) as top_moving,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM dead_stock) t) as dead_stock,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM monthly_trend) t) as trend,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM low_stock_items) t) as low_stock,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM expiring_items) t) as expiring
+    `;
+
+    const { rows } = await pool.query(adminQuery, [dateFrom, dateTo]);
+    res.json(rows[0]);
+  } catch (error: any) {
+    console.error('Admin MIS Report Error:', error);
+    res.status(500).json({ message: 'Failed to fetch administrator MIS data', error: error.message });
+  }
+});
+
 export default router;
 
 

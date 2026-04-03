@@ -30,8 +30,10 @@ import {
   Download,
   Refresh,
   Assignment,
+  PictureAsPdf,
 } from '@mui/icons-material';
 import { useStaffReports } from '../brain/useStaffReports';
+import { exportOperationalReportToPDF, exportOperationalReportToCSV } from '../utils/exportUtils';
 
 export default function StaffInventoryReports() {
   const {
@@ -45,24 +47,20 @@ export default function StaffInventoryReports() {
     fetchReport
   } = useStaffReports();
 
-  const handleExport = () => {
-    // Basic CSV export functionality
+  const handleExport = (format: 'pdf' | 'csv') => {
     if (!data) return;
-    
-    let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Category,Product,Stock,Reorder Point,Status\n";
-    
-    data.low_stock.forEach(item => {
-      csvContent += `${item.category},${item.brand_name},${item.stock},${item.reorder_point},${item.status}\n`;
-    });
-    
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `inventory_report_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+
+    const exportData = {
+      ...data,
+      dateFrom,
+      dateTo
+    };
+
+    if (format === 'pdf') {
+      exportOperationalReportToPDF(exportData);
+    } else {
+      exportOperationalReportToCSV(exportData);
+    }
   };
 
   return (
@@ -120,8 +118,23 @@ export default function StaffInventoryReports() {
             <Box sx={{ display: 'flex', gap: 1.5 }}>
               <Button
                 variant="outlined"
+                startIcon={<PictureAsPdf />}
+                onClick={() => handleExport('pdf')}
+                disabled={loading || !data}
+                sx={{
+                  borderRadius: 2,
+                  fontWeight: 600,
+                  borderColor: '#fee2e2',
+                  color: '#ef4444',
+                  '&:hover': { borderColor: '#fca5a5', bgcolor: 'rgba(239, 68, 68, 0.05)' }
+                }}
+              >
+                Export PDF
+              </Button>
+              <Button
+                variant="outlined"
                 startIcon={<Download />}
-                onClick={handleExport}
+                onClick={() => handleExport('csv')}
                 disabled={loading || !data}
                 sx={{
                   borderRadius: 2,

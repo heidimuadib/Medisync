@@ -104,4 +104,16 @@ export const reportsService = {
     );
     return response.data;
   },
+
+  async getAdminMISReport(filters: { dateFrom?: string; dateTo?: string }) {
+    const params = new URLSearchParams();
+    if (filters.dateFrom) params.append('date_from', filters.dateFrom);
+    if (filters.dateTo) params.append('date_to', filters.dateTo);
+
+    const response = await axios.get(
+      `${API_BASE_URL}/inventory/reports/admin?${params.toString()}`,
+      getAuthHeaders()
+    );
+    return response.data;
+  }
 };

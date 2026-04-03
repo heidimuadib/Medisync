@@ -37,6 +37,7 @@ import ReportTable from '../UI/ReportTable';
 import { useReports } from '../brain/useReports';
 import { useAuth } from '../../../src/context/AuthContext';
 import StaffInventoryReports from './StaffInventoryReports';
+import AdminInventoryReports from './AdminInventoryReports';
 import { exportToPDF, exportToExcel, exportToCSV } from '../utils/exportUtils';
 
 export default function Reports() {
@@ -116,9 +117,38 @@ export default function Reports() {
             }}
             startIcon={<Analytics />}
           >
-            Switch to Analytics
+            Switch to Admin MIS
           </Button>
         )}
+      </Box>
+    );
+  }
+
+  // Handle Admin MIS View or Legacy Analytics dependening on requirements, 
+  // but based on user prompt, superadmin should see the powerful new MIS first.
+  if (isSuperadmin && viewMode === 'analytics') {
+    return (
+      <Box sx={{ position: 'relative' }}>
+        <AdminInventoryReports />
+        <Button 
+          onClick={() => setViewMode('operational')}
+          sx={{ 
+            position: 'fixed', 
+            bottom: 24, 
+            right: 24, 
+            zIndex: 100,
+            bgcolor: 'white',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+            borderRadius: 3,
+            px: 3,
+            fontWeight: 700,
+            color: '#3b82f6',
+            '&:hover': { bgcolor: '#f8fafc' }
+          }}
+          startIcon={<Assignment />}
+        >
+          Switch to Operational View
+        </Button>
       </Box>
     );
   }
