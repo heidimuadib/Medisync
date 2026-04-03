@@ -3,6 +3,7 @@ import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Grid, TextFi
 import { Product } from '../brain/useProductList';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
+import api from '../../../src/services/api';
 
 export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage, submitting }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; submitting?: boolean; }) => {
   const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
@@ -78,26 +79,21 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
     
     setFetching(true);
     try {
-      // Use our backend proxy to avoid CORS issues
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_URL}/api/inventory/products/fetch-medicine-image?query=${encodeURIComponent(query)}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+      // Use our backend proxy via standardized api instance to handle auth and CORS
+      const { data } = await api.get('/inventory/product/fetch-medicine-image', {
+        params: { query }
       });
       
-      const data = await response.json();
-      
-      if (response.ok && data.imageUrl) {
+      if (data.imageUrl) {
         setImagePreview(data.imageUrl);
         set('image_url', data.imageUrl);
         setImageFile(null);
       } else {
-        alert(data.message || 'Could not find medicine photo in database.');
+        alert('Could not find medicine photo in database.');
       }
     } catch (error: any) {
       console.error('Error fetching drug image:', error);
-      alert('Failed to connect to the medicine image service.');
+      alert(error.response?.data?.message || 'Failed to connect to the medicine image service.');
     } finally {
       setFetching(false);
     }

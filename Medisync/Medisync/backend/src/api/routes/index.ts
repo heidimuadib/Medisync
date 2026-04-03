@@ -13,6 +13,7 @@ import notificationsRoutes from './notifications.routes.js';
 import staffRoutes from './staff.routes.js';
 import inventoryApiRoutes from '../../../INVENTORY/routes/inventory.api.routes.js';
 import productRoutes from '../../../INVENTORY/routes/product.routes.js';
+import * as inventoryProductController from '../../../INVENTORY/controllers/product.controller.js';
 import supplierRoutes from '../../../INVENTORY/routes/supplier.routes.js';
 import inventoryReportsRoutes from '../../../INVENTORY/routes/reports.routes.js';
 import posRoutes from '../../../POS/routes/pos.routes.js';
@@ -503,6 +504,10 @@ router.get('/conversations', protect, async (req, res) => {
     });
   }
 });
+
+// Unified entry point for medicine metadata to avoid nested router 404s
+router.get('/inventory/product/fetch-medicine-image', protect, inventoryProductController.proxyMedicineImage);
+
 router.use('/inventory', (req, res, next) => {
   console.log('[Routes Debug] /inventory hit:', req.method, req.path, 'user:', (req as any).user?.role);
   next();
