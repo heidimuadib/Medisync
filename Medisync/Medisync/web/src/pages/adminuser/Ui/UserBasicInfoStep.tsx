@@ -124,7 +124,7 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
         </Grid>
         <Grid item xs={12} md={4}>
           <TextField
-            label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Middle Name (optional)' : 'Middle Name'}
+            label={['DOCTOR', 'STAFF', 'ADMIN', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) ? 'Middle Name (optional)' : 'Middle Name'}
             value={formData.middle_name}
             onChange={onChange('middle_name')}
             fullWidth
@@ -175,7 +175,7 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
         </Grid>
         <Grid item xs={12} md={6}>
           <TextField
-            label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Phone (optional)' : 'Phone'}
+            label={['DOCTOR', 'STAFF', 'ADMIN', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) ? 'Phone (optional)' : 'Phone'}
             value={formData.phone}
             onChange={onChange('phone')}
             type="tel"
@@ -222,11 +222,11 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
             }}
           >
             <InputLabel sx={{ fontWeight: 600 }}>
-              {formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Gender (optional)' : 'Gender'}
+              {['DOCTOR', 'STAFF', 'ADMIN', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) ? 'Gender (optional)' : 'Gender'}
             </InputLabel>
             <Select
               value={formData.gender}
-              label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Gender (optional)' : 'Gender'}
+              label={['DOCTOR', 'STAFF', 'ADMIN', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) ? 'Gender (optional)' : 'Gender'}
               onChange={onChange('gender')}
             >
               <MenuItem value="MALE">Male</MenuItem>
@@ -240,7 +240,7 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
           justifyContent: 'center'
         }}>
           <TextField
-            label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Birth Date (optional)' : 'Birth Date'}
+            label={['DOCTOR', 'STAFF', 'ADMIN', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) ? 'Birth Date (optional)' : 'Birth Date'}
             value={formatDobForDisplay(formData.date_of_birth)}
             onClick={() => setDobModalOpen(true)}
             InputLabelProps={{ shrink: true }}

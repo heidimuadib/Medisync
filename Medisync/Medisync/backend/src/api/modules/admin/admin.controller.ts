@@ -373,7 +373,7 @@ export const getRecentUsers = async (req: Request, res: Response) => {
           CASE 
             WHEN u.role = 'DOCTOR' THEN d.first_name || ' ' || d.last_name
             WHEN u.role = 'PATIENT' THEN p.first_name || ' ' || p.last_name
-            WHEN u.role = 'STAFF' THEN s.first_name || ' ' || s.last_name
+            WHEN u.role IN ('STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN') THEN s.first_name || ' ' || s.last_name
             ELSE u.email
           END, 
           u.email
@@ -503,13 +503,13 @@ export const getUserById = async (req: Request, res: Response) => {
           CASE 
             WHEN u.role = 'DOCTOR' THEN d.first_name || ' ' || d.last_name
             WHEN u.role = 'PATIENT' THEN p.first_name || ' ' || p.last_name
-            WHEN u.role = 'STAFF' THEN s.first_name || ' ' || s.last_name
+            WHEN u.role IN ('STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN') THEN s.first_name || ' ' || s.last_name
             ELSE u.email
           END, 
           u.email
         ) as full_name,
         d.first_name as doctor_first, d.middle_name as doctor_mid, d.last_name as doctor_last, d.phone_number as doctor_phone, d.specialization as doctor_specialization, d.license_number as doctor_license, d.ptr, d.gender as doctor_gender, d.date_of_birth as doctor_dob, d.address as doctor_address, d.clinic as doctor_clinic, d.consultation_fee as doctor_fee, d.bio as doctor_bio, d.education as doctor_edu,
-        s.first_name as staff_first, s.middle_name as staff_mid, s.last_name as staff_last, s.phone_number as staff_phone, s.employee_id, s.department, s.job_title, s.hire_date, s.salary
+        s.first_name as staff_first, s.middle_name as staff_mid, s.last_name as staff_last, s.phone_number as staff_phone, s.employee_id, s.department, s.job_title, s.hire_date, s.salary, s.gender as staff_gender, s.date_of_birth as staff_dob, s.address as staff_address
       FROM users u
       LEFT JOIN doctors d ON u.id = d.user_id
       LEFT JOIN patients p ON u.id = p.user_id
@@ -529,12 +529,12 @@ export const getUserById = async (req: Request, res: Response) => {
       id: user.id,
       email: user.email,
       first_name: user.full_name.split(' ')[0] || '',
-      last_name: user.role === 'DOCTOR' ? (user.doctor_last || '') : user.role === 'STAFF' ? (user.staff_last || '') : (user.full_name.split(' ').slice(1).join(' ') || ''),
-      middle_name: user.role === 'DOCTOR' ? (user.doctor_mid || '') : user.role === 'STAFF' ? (user.staff_mid || '') : null,
-      phone: user.role === 'DOCTOR' ? (user.doctor_phone || '') : user.role === 'STAFF' ? (user.staff_phone || '') : null,
-      gender: user.role === 'DOCTOR' ? (user.doctor_gender || '') : user.role === 'STAFF' ? (user.staff_gender || '') : null,
-      date_of_birth: user.role === 'DOCTOR' ? (user.doctor_dob || '') : null,
-      address: user.role === 'DOCTOR' ? (user.doctor_address || '') : null,
+      last_name: user.role === 'DOCTOR' ? (user.doctor_last || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_last || '') : (user.full_name.split(' ').slice(1).join(' ') || ''),
+      middle_name: user.role === 'DOCTOR' ? (user.doctor_mid || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_mid || '') : null,
+      phone: user.role === 'DOCTOR' ? (user.doctor_phone || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_phone || '') : null,
+      gender: user.role === 'DOCTOR' ? (user.doctor_gender || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_gender || '') : null,
+      date_of_birth: user.role === 'DOCTOR' ? (user.doctor_dob || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_dob || null) : null,
+      address: user.role === 'DOCTOR' ? (user.doctor_address || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_address || null) : null,
       specialization: user.doctor_specialization || user.specialization || null,
       license_number: user.doctor_license || user.license_number || null,
       ptr: user.ptr || null,
@@ -619,7 +619,7 @@ export const createUser = async (req: Request, res: Response) => {
           'INSERT INTO patients (user_id, first_name, last_name) VALUES ($1, $2, $3)',
           [user.id, first_name, last_name],
         );
-      } else if (role === 'STAFF') {
+      } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(role)) {
         const employeeId = (req.body as any).employee_id || `EMP-${Date.now()}`;
         const hireDate = (req.body as any).hire_date || new Date().toISOString().split('T')[0];
         await client.query(
@@ -715,7 +715,7 @@ export const createUser = async (req: Request, res: Response) => {
           const sql = `UPDATE patients SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
           await pool.query(sql, [...values, createdUserId]);
         }
-      } else if (role === 'STAFF') {
+      } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(role)) {
         const sets: string[] = [];
         const values: any[] = [];
         let i = 1;
@@ -858,7 +858,7 @@ export const updateUser = async (req: Request, res: Response) => {
           const sql = `UPDATE patients SET ${sets.join(', ')} WHERE user_id = $${i} AND relationship_to_user = 'SELF'`;
           await client.query(sql, [...values, id]);
         }
-      } else if (role === 'STAFF') {
+      } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(role)) {
         const sets: string[] = [];
         const values: any[] = [];
         let i = 1;
