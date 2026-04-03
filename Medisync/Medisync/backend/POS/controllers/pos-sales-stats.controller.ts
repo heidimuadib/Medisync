@@ -228,14 +228,12 @@ export const getCashiers = async (req: Request, res: Response) => {
     const cashiersQuery = `
       SELECT DISTINCT
         u.id,
-        COALESCE(st.first_name || ' ' || st.last_name, u.email) as name,
+        COALESCE(NULLIF(TRIM(st.first_name || ' ' || st.last_name), ''), u.email) as name,
         u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      WHERE EXISTS (
-        SELECT 1 FROM pos_sales s WHERE s.created_by = u.id
-      )
-      ORDER BY name, u.email
+      INNER JOIN pos_sales s ON s.created_by = u.id
+      ORDER BY name ASC
     `;
     
     const result = await pool.query(cashiersQuery);
