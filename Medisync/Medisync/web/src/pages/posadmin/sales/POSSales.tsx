@@ -251,7 +251,9 @@ export default function POSSales() {
       sales,
       startDate,
       endDate,
-      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined
+      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email
     });
   };
 
@@ -260,7 +262,9 @@ export default function POSSales() {
       sales,
       startDate,
       endDate,
-      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined
+      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email
     });
   };
 
@@ -269,7 +273,9 @@ export default function POSSales() {
       sales,
       startDate,
       endDate,
-      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined
+      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email
     });
   };
 

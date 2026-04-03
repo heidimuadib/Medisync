@@ -19,6 +19,8 @@ interface SalesHistoryExportData {
   startDate?: string;
   endDate?: string;
   cashierName?: string;
+  generatedByName?: string;
+  generatedByEmail?: string;
 }
 
 interface ProductReport {
@@ -64,6 +66,8 @@ interface ExportData {
   endDate?: string;
   timePeriod?: string;
   isAdmin?: boolean;
+  generatedByName?: string;
+  generatedByEmail?: string;
 }
 
 export const exportToPDF = (data: ExportData) => {
@@ -82,12 +86,15 @@ export const exportToPDF = (data: ExportData) => {
     doc.text(dateRange, 14, 28);
   }
   
-  // Add generation date
+  // Add generation date & by
   doc.setFontSize(9);
   doc.text(`Generated: ${new Date().toLocaleString()}`, 14, data.startDate || data.endDate ? 34 : 28);
+  if (data.generatedByName) {
+    doc.text(`By: ${data.generatedByName} (${data.generatedByEmail || ''})`, 14, data.startDate || data.endDate ? 40 : 34);
+  }
   
   // Add summary section
-  let startY = data.startDate || data.endDate ? 42 : 36;
+  let startY = 48; // Adjusted start position
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
   doc.text('Summary', 14, startY);
@@ -316,6 +323,9 @@ export const exportToExcel = (data: ExportData) => {
 export const exportToCSV = (data: ExportData) => {
   let csv = 'POS Sales Report\n\n';
   csv += `Generated: ${new Date().toLocaleString()}\n`;
+  if (data.generatedByName) {
+    csv += `By: ${data.generatedByName} (${data.generatedByEmail || ''})\n`;
+  }
   csv += `Period: ${data.startDate || 'All'} to ${data.endDate || 'All'}\n\n`;
   
   csv += 'Summary\n';
@@ -382,9 +392,15 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
   }
   
   doc.setFontSize(9);
-  doc.text(`Generated: ${new Date().toLocaleString()}`, 14, data.cashierName ? 40 : 34);
+  let currentY = data.cashierName ? 40 : 34;
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 14, currentY);
   
-  const startY = data.cashierName ? 48 : 42;
+  if (data.generatedByName) {
+    currentY += 6;
+    doc.text(`By: ${data.generatedByName} (${data.generatedByEmail || ''})`, 14, currentY);
+  }
+  
+  const finalStartY = currentY + 8;
   
   const columns = [
     { header: 'Date & Time', dataKey: 'saleDate' },
@@ -403,7 +419,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
   }));
   
   autoTable(doc, {
-    startY: startY,
+    startY: finalStartY,
     head: [columns.map(col => col.header)],
     body: tableData.map(row => columns.map(col => row[col.dataKey as keyof typeof row])),
     styles: { fontSize: 8, cellPadding: 2 },
@@ -455,9 +471,11 @@ export const exportSalesHistoryToExcel = (data: SalesHistoryExportData) => {
 
 export const exportSalesHistoryToCSV = (data: SalesHistoryExportData) => {
   let csv = 'POS Sales History\n';
+  csv += `Generated,${new Date().toLocaleString()}\n`;
+  if (data.generatedByName) {
+    csv += `By,"${data.generatedByName} (${data.generatedByEmail || ''})"\n`;
+  }
   csv += `Period,${data.startDate || 'All Time'} to ${data.endDate || 'Present'}\n`;
-  csv += `Cashier,${data.cashierName || 'All Cashiers'}\n`;
-  csv += `Generated,${new Date().toLocaleString()}\n\n`;
   
   csv += 'Date,Sale ID,Cashier,Payment Type,Total Amount\n';
   data.sales.forEach(s => {

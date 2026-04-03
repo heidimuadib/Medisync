@@ -299,6 +299,8 @@ export default function POSReports() {
       endDate,
       timePeriod,
       isAdmin,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email,
     };
 
     try {

@@ -314,7 +314,7 @@ export default function UserForm({
       // Address is required for doctors
       const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
       if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for doctors.');
-    } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role)) {
+    } else if (formData.role === 'STAFF') {
       // Staff-related validation will be in step 2
     }
     
@@ -392,8 +392,8 @@ export default function UserForm({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Only submit if we're on the final step or not a doctor/staff/admin
-    if (['DOCTOR', 'STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role)) {
+    // Only submit if we're on the final step or not a doctor/staff
+    if (formData.role === 'DOCTOR' || formData.role === 'STAFF') {
       if (activeStep === 1) {
         handleSubmit(e);
       }
@@ -443,7 +443,7 @@ export default function UserForm({
                   <StepLabel>Doctor Details</StepLabel>
                 </Step>
               )}
-              {(formData.role === 'STAFF' || formData.role === 'POS_ADMIN' || formData.role === 'INVENTORY_ADMIN') && (
+               {formData.role === 'STAFF' && (
                 <Step>
                   <StepLabel>Staff Details</StepLabel>
                 </Step>
@@ -486,7 +486,7 @@ export default function UserForm({
             </Box>
 
             {/* Step 2 - Staff Details (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && (formData.role === 'STAFF' || formData.role === 'POS_ADMIN' || formData.role === 'INVENTORY_ADMIN') ? 'block' : 'none' }}>
+            <Box sx={{ display: activeStep === 1 && formData.role === 'STAFF' ? 'block' : 'none' }}>
               <Box sx={{ 
                 p: 2.5, 
                 bgcolor: '#f8fafc', 
@@ -502,7 +502,7 @@ export default function UserForm({
             </Box>
 
             {/* Step 2 - Finish for other roles (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && !['DOCTOR', 'STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) ? 'block' : 'none' }}>
+            <Box sx={{ display: activeStep === 1 && formData.role !== 'DOCTOR' && formData.role !== 'STAFF' ? 'block' : 'none' }}>
               <Box sx={{ 
                 p: 2.5, 
                 bgcolor: '#f8fafc', 
@@ -550,7 +550,7 @@ export default function UserForm({
           >
             Cancel
           </Button>
-          {(['DOCTOR', 'STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role)) && activeStep === 0 ? (
+          {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 0 ? (
             <Button 
               type="button" 
               onClick={(e) => handleNext(e)} 

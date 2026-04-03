@@ -33,6 +33,7 @@ import {
 } from '@mui/icons-material';
 import api from '../../../src/services/api';
 import { useSocket } from '../../../src/context/SocketContext';
+import { useAuth } from '../../../src/context/AuthContext';
 import SaleDetailsModal from './SaleDetailsModal';
 import { 
   exportSalesHistoryToPDF, 
@@ -55,6 +56,7 @@ type Sale = {
 };
 
 export default function SalesHistory() {
+  const { user } = useAuth();
   const [sales, setSales] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -127,7 +129,9 @@ export default function SalesHistory() {
     exportSalesHistoryToExcel({
       sales: sales.map(s => ({ ...s, cashierEmail: s.cashierEmail || '' })),
       startDate,
-      endDate
+      endDate,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email
     });
   };
 
@@ -135,7 +139,9 @@ export default function SalesHistory() {
     exportSalesHistoryToPDF({
       sales: sales.map(s => ({ ...s, cashierEmail: s.cashierEmail || '' })),
       startDate,
-      endDate
+      endDate,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email
     });
   };
 
@@ -143,7 +149,9 @@ export default function SalesHistory() {
     exportSalesHistoryToCSV({
       sales: sales.map(s => ({ ...s, cashierEmail: s.cashierEmail || '' })),
       startDate,
-      endDate
+      endDate,
+      generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
+      generatedByEmail: user?.email
     });
   };
 
