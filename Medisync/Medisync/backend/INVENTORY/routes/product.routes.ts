@@ -5,9 +5,6 @@ import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 
-// Product metadata routes (External APIs)
-router.get('/fetch-medicine-image', protect, productController.proxyMedicineImage);
-
 // Product CRUD routes
 router.post('/', protect, productController.createProduct);
 router.get('/', protect, productController.listProducts);

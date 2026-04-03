@@ -97,7 +97,6 @@ export const getSalesHistory = async (req: Request, res: Response) => {
         s.cash_received,
         s.change_given,
         s.created_by,
-        s.status,
         COALESCE(st.first_name || ' ' || st.last_name, u.email) as cashier_name,
         u.email as cashier_email,
         (

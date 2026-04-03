@@ -3,13 +3,11 @@ import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Grid, TextFi
 import { Product } from '../brain/useProductList';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
-import api from '../../../src/services/api';
 
 export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage, submitting }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; submitting?: boolean; }) => {
   const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
-  const [fetching, setFetching] = useState(false);
 
   const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '');
 
@@ -70,32 +68,6 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         console.error('Error deleting image:', error);
         // Still clear the UI even if server deletion fails
       }
-    }
-  };
-
-  const fetchDrugImage = async () => {
-    const query = form.brand_name || form.generic_name;
-    if (!query) return;
-    
-    setFetching(true);
-    try {
-      // Use our backend proxy via standardized api instance to handle auth and CORS
-      const { data } = await api.get('/inventory/product/fetch-medicine-image', {
-        params: { query }
-      });
-      
-      if (data.imageUrl) {
-        setImagePreview(data.imageUrl);
-        set('image_url', data.imageUrl);
-        setImageFile(null);
-      } else {
-        alert('Could not find medicine photo in database.');
-      }
-    } catch (error: any) {
-      console.error('Error fetching drug image:', error);
-      alert(error.response?.data?.message || 'Failed to connect to the medicine image service.');
-    } finally {
-      setFetching(false);
     }
   };
 
@@ -209,62 +181,43 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
           </Grid>
 
           <Grid item xs={12} sm={6}>
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              <TextField
-                fullWidth
-                label="Generic Name"
-                value={form.generic_name}
-                onChange={e => set('generic_name', e.target.value)}
-                required
-                variant="outlined"
-                InputProps={{
-                  sx: {
-                    borderRadius: 2.5,
-                    bgcolor: '#ffffff',
-                    fontSize: '0.95rem',
-                    fontWeight: 500,
-                  }
-                }}
-                InputLabelProps={{
-                  sx: {
-                    fontWeight: 600,
-                    color: '#64748b',
-                  }
-                }}
-                sx={{
-                  flex: 1,
-                  '& .MuiOutlinedInput-root': {
-                    '& fieldset': {
-                      borderColor: 'rgba(0, 0, 0, 0.12)',
-                      borderWidth: '1.5px',
-                    },
-                    '&:hover fieldset': {
-                      borderColor: '#3b82f6',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#3b82f6',
-                      borderWidth: '2px',
-                    },
-                  },
-                }}
-              />
-              <Button
-                variant="contained"
-                onClick={fetchDrugImage}
-                disabled={fetching || (!form.brand_name && !form.generic_name)}
-                startIcon={fetching ? <CircularProgress size={16} color="inherit" /> : <CloudUploadIcon />}
-                sx={{
-                  minWidth: 120,
+            <TextField
+              fullWidth
+              label="Generic Name"
+              value={form.generic_name}
+              onChange={e => set('generic_name', e.target.value)}
+              required
+              variant="outlined"
+              InputProps={{
+                sx: {
                   borderRadius: 2.5,
-                  textTransform: 'none',
-                  fontWeight: 700,
-                  bgcolor: '#3b82f6',
-                  boxShadow: '0 4px 12px rgba(59, 130, 246, 0.2)',
-                }}
-              >
-                {fetching ? 'Fetching...' : 'Fetch Photo'}
-              </Button>
-            </Box>
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 500,
+                }
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontWeight: 600,
+                  color: '#64748b',
+                }
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(0, 0, 0, 0.12)',
+                    borderWidth: '1.5px',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#3b82f6',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#3b82f6',
+                    borderWidth: '2px',
+                  },
+                },
+              }}
+            />
           </Grid>
 
           <Grid item xs={12} sm={6}>

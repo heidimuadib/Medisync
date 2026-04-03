@@ -914,7 +914,7 @@ CREATE INDEX idx_device_tokens_user_id ON device_tokens(user_id);
 DROP TABLE IF EXISTS inventory_suppliers CASCADE;
 CREATE TABLE inventory_suppliers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL UNIQUE,
     code VARCHAR(20), -- Short code for batch generation (e.g., "MED")
     contact_person VARCHAR(100),
     phone_number VARCHAR(30),
@@ -951,7 +951,7 @@ END $$;
 DROP TABLE IF EXISTS inventory_products CASCADE;
 CREATE TABLE inventory_products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    brand_name VARCHAR(150) NOT NULL,          -- e.g., "Biogesic 500mg"
+    brand_name VARCHAR(150) NOT NULL UNIQUE,          -- e.g., "Biogesic 500mg"
     generic_name VARCHAR(150) NOT NULL,        -- e.g., "Paracetamol"
     code VARCHAR(20),                          -- Short code for batch generation (e.g., "AMP" for Amoxicillin)
     category VARCHAR(100) NOT NULL,            -- e.g., "Over-the-Counter (OTC) Medicines"
@@ -1087,12 +1087,12 @@ DROP TABLE IF EXISTS inventory_stock_items CASCADE;
 CREATE TABLE inventory_stock_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
-  batch_no VARCHAR(100),                      -- batch number from receive_stock_items (must not be NULL after BEFORE trigger)
+  batch_no VARCHAR(100) NOT NULL,            -- batch number from receive_stock_items
   quantity_on_hand INT NOT NULL DEFAULT 0,
   cost_price DECIMAL(10,2),                 -- cost price for this specific batch
   next_expiry DATE,                          -- expiry date for this batch
-  last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  -- Unique constraint will be created via partial index (see migration below)
+  last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(product_id, batch_no, cost_price)
 );
 CREATE INDEX IF NOT EXISTS idx_inventory_stock_items_product_id ON inventory_stock_items(product_id);
 CREATE INDEX IF NOT EXISTS idx_inventory_stock_items_batch_no ON inventory_stock_items(batch_no);
@@ -2295,4 +2295,134 @@ BEGIN
   ALTER TABLE messages ADD COLUMN IF NOT EXISTS last_edited_at TIMESTAMPTZ;
   ALTER TABLE messages ADD COLUMN IF NOT EXISTS video_url TEXT;
   RAISE NOTICE 'Added edit columns to messages table';
+END $$;
+
+-- =============================================================================
+-- MASTER PHARMA SEED: FULL MONTH OF INVENTORY & SALES
+-- =============================================================================
+-- This script populates Suppliers, Products, Stock In (30 days ago), 
+-- and Daily Sales (last 30 days) to make all Dashboards & Reports dynamic.
+
+DO $$
+DECLARE
+    v_user_id UUID;
+    v_supplier_id_1 UUID;
+    v_supplier_id_2 UUID;
+    v_supplier_id_3 UUID;
+    v_p_id UUID;
+    v_receive_id UUID;
+    v_sale_id UUID;
+    v_date DATE;
+    v_timestamp TIMESTAMPTZ;
+    v_i INT;
+    v_j INT;
+    v_qty INT;
+    v_price NUMERIC;
+    v_subtotal NUMERIC;
+    v_total NUMERIC;
+    v_batch VARCHAR(50);
+BEGIN
+    -- 1. GET VALID USER (Admin/Staff)
+    SELECT id INTO v_user_id FROM users WHERE role IN ('SUPERADMIN', 'ADMIN', 'STAFF') LIMIT 1;
+    IF v_user_id IS NULL THEN
+        RAISE NOTICE 'No staff user found. Skipping seed.';
+        RETURN;
+    END IF;
+
+    -- 2. SEED SUPPLIERS (If not exists)
+    INSERT INTO inventory_suppliers (name, code, contact_person, phone_number, email, address)
+    VALUES 
+        ('United Pharma', 'UNI', 'John Doe', '09171112222', 'sales@unitedpharma.com', 'Metro Manila'),
+        ('MedExpress', 'MED', 'Jane Smith', '09173334444', 'orders@medexpress.com', 'Cebu City'),
+        ('RX Pharma', 'RXP', 'Mike Ross', '09175556666', 'mike@rxpharma.com', 'Davao')
+    ON CONFLICT (name) DO NOTHING;
+    
+    SELECT id INTO v_supplier_id_1 FROM inventory_suppliers WHERE name = 'United Pharma';
+    SELECT id INTO v_supplier_id_2 FROM inventory_suppliers WHERE name = 'MedExpress';
+    SELECT id INTO v_supplier_id_3 FROM inventory_suppliers WHERE name = 'RX Pharma';
+
+    -- 3. SEED DIVERSE PRODUCTS
+    INSERT INTO inventory_products (brand_name, generic_name, category, subcategory, supplier_id, reorder_point, cost_price, sell_price)
+    VALUES
+        ('Biogesic 500mg', 'Paracetamol', 'OTC', 'Analgesic', v_supplier_id_1, 100, 1.50, 3.00),
+        ('Amoxicillin 500mg', 'Amoxicillin', 'Rx', 'Antibiotic', v_supplier_id_2, 50, 4.00, 10.00),
+        ('Ventolin Inhaler', 'Salbutamol', 'Rx', 'Respiratory', v_supplier_id_3, 10, 180.00, 240.00),
+        ('Ceelin Drops', 'Vitamin C', 'OTC', 'Vitamins', v_supplier_id_1, 30, 85.00, 120.00),
+        ('Neozep Forte', 'Phenylephrine', 'OTC', 'Cold & Flu', v_supplier_id_2, 100, 2.50, 5.00),
+        ('Solmux 500mg', 'Carbocisteine', 'OTC', 'Cough', v_supplier_id_1, 60, 3.50, 7.00),
+        ('Advant 80mg', 'Telmisartan', 'Rx', 'Hypertension', v_supplier_id_3, 20, 12.00, 25.00),
+        ('Ascof Forte 600mg', 'Lagundi', 'OTC', 'Cough', v_supplier_id_2, 40, 8.00, 15.00),
+        ('Enervon-C', 'Multivitamins', 'OTC', 'Vitamins', v_supplier_id_1, 100, 3.00, 6.00),
+        ('Mefenamic 500mg', 'Mefenamic Acid', 'Rx', 'Pain', v_supplier_id_2, 80, 2.00, 5.00)
+    ON CONFLICT (brand_name) DO NOTHING;
+
+    -- 4. STOCK RECEPTION (30 Days Ago)
+    v_date := (CURRENT_DATE - INTERVAL '31 days');
+    
+    -- Reception Header 1 (United Pharma)
+    v_receive_id := uuid_generate_v4();
+    INSERT INTO inventory_receive_stocks (id, supplier_id, reference_no, receive_date, total_cost, created_by)
+    VALUES (v_receive_id, v_supplier_id_1, 'REF-INIT-001', v_date, 15000.00, v_user_id);
+    
+    FOR v_p_id IN (SELECT id FROM inventory_products WHERE supplier_id = v_supplier_id_1)
+    LOOP
+        v_batch := 'B-' || floor(random()*9000+1000);
+        INSERT INTO inventory_receive_stock_items (receive_stock_id, product_id, batch_no, expiry_date, quantity, cost_price, subtotal)
+        VALUES (v_receive_id, v_p_id, v_batch, (v_date + INTERVAL '2 years'), 500, 2.00, 1000.00);
+        
+        INSERT INTO inventory_stock_items (product_id, batch_no, quantity_on_hand, cost_price, next_expiry)
+        VALUES (v_p_id, v_batch, 500, 2.00, (v_date + INTERVAL '2 years'))
+        ON CONFLICT (product_id, batch_no, cost_price) DO UPDATE 
+        SET quantity_on_hand = inventory_stock_items.quantity_on_hand + 500;
+    END LOOP;
+
+    -- Reception Header 2 (MedExpress)
+    v_receive_id := uuid_generate_v4();
+    INSERT INTO inventory_receive_stocks (id, supplier_id, reference_no, receive_date, total_cost, created_by)
+    VALUES (v_receive_id, v_supplier_id_2, 'REF-INIT-002', v_date, 12000.00, v_user_id);
+
+    FOR v_p_id IN (SELECT id FROM inventory_products WHERE supplier_id = v_supplier_id_2)
+    LOOP
+        v_batch := 'B-' || floor(random()*9000+1000);
+        INSERT INTO inventory_receive_stock_items (receive_stock_id, product_id, batch_no, expiry_date, quantity, cost_price, subtotal)
+        VALUES (v_receive_id, v_p_id, v_batch, (v_date + INTERVAL '1.5 years'), 300, 5.00, 1500.00);
+        
+        INSERT INTO inventory_stock_items (product_id, batch_no, quantity_on_hand, cost_price, next_expiry)
+        VALUES (v_p_id, v_batch, 300, 5.00, (v_date + INTERVAL '1.5 years'))
+        ON CONFLICT (product_id, batch_no, cost_price) DO UPDATE 
+        SET quantity_on_hand = inventory_stock_items.quantity_on_hand + 300;
+    END LOOP;
+
+    -- 5. DAILY POS SALES (Last 30 Days)
+    FOR v_date IN (SELECT generate_series(CURRENT_DATE - INTERVAL '30 days', CURRENT_DATE, '1 day')::date)
+    LOOP
+        FOR v_i IN 1..(8 + floor(random()*8))
+        LOOP
+            v_timestamp := (v_date + (INTERVAL '8 hours' + random() * INTERVAL '10 hours'))::TIMESTAMPTZ;
+            v_sale_id := uuid_generate_v4();
+            v_total := 0;
+            
+            INSERT INTO pos_sales (id, sale_date, total_amount, payment_type, cash_received, change_given, created_by, created_at)
+            VALUES (v_sale_id, v_timestamp, 0, (CASE WHEN random() > 0.3 THEN 'cash' ELSE 'gcash' END), 0, 0, v_user_id, v_timestamp);
+            
+            FOR v_j IN 1..(2 + floor(random()*3))
+            LOOP
+                SELECT id, sell_price INTO v_p_id, v_price FROM inventory_products ORDER BY random() LIMIT 1;
+                v_qty := (1 + floor(random()*5));
+                v_subtotal := v_qty * v_price;
+                v_total := v_total + v_subtotal;
+                
+                INSERT INTO pos_sales_items (sale_id, product_id, quantity, sell_price, subtotal, created_at)
+                VALUES (v_sale_id, v_p_id, v_qty, v_price, v_subtotal, v_timestamp);
+            END LOOP;
+            
+            UPDATE pos_sales 
+            SET total_amount = v_total, 
+                cash_received = (CASE WHEN payment_type = 'cash' THEN ceil(v_total/50)*50 ELSE v_total END),
+                change_given = (CASE WHEN payment_type = 'cash' THEN (ceil(v_total/50)*50) - v_total ELSE 0 END)
+            WHERE id = v_sale_id;
+        END LOOP;
+    END LOOP;
+
+    RAISE NOTICE 'MASTER SEED SUCCESSFUL: Initial stock and 30 days of sales generated.';
 END $$;
