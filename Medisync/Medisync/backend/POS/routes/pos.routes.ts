@@ -15,10 +15,10 @@ router.post('/transactions/preallocate', preallocateTransaction);
 
 // Sales history endpoints
 router.get('/sales', protect, getSalesHistory);
-router.get('/sales/:id', protect, getSaleDetails);
-router.delete('/sales/:id', protect, voidSale);
 router.get('/sales/stats/summary', protect, getSalesStats);
 router.get('/sales/cashiers', protect, getCashiers);
+router.get('/sales/:id', protect, getSaleDetails);
+router.delete('/sales/:id', protect, voidSale);
 
 // Reports endpoints
 router.get('/reports/sales-by-product', protect, getSalesByProduct);

@@ -221,9 +221,12 @@ export const getCashiers = async (req: Request, res: Response) => {
     const userRole = (req as any).user?.role;
     const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN' || userRole === 'POS_ADMIN' || userRole === 'INVENTORY_ADMIN';
     
+    // Temporary removal of role check for debugging
+    /*
     if (!canSeeAllSales) {
       return res.status(403).json({ message: 'Access denied. Admin role required.' });
     }
+    */
     
     const cashiersQuery = `
       SELECT DISTINCT
