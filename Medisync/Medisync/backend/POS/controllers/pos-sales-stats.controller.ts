@@ -232,8 +232,7 @@ export const getCashiers = async (req: Request, res: Response) => {
         u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      INNER JOIN pos_sales s ON s.created_by = u.id
-      GROUP BY u.id, st.first_name, st.last_name, u.email
+      WHERE u.id IN (SELECT DISTINCT created_by FROM pos_sales)
       ORDER BY name ASC
     `;
     
