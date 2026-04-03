@@ -119,10 +119,10 @@ export default function POSSales() {
   const [searchTerm, setSearchTerm] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [timePeriod, setTimePeriod] = useState('all-time');
   const [selectedCashier, setSelectedCashier] = useState<string>('');
   const [selectedPaymentType, setSelectedPaymentType] = useState<string>('');
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
-  const [filterAnchor, setFilterAnchor] = useState<null | HTMLElement>(null);
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
   const [trends, setTrends] = useState<Array<{ date: string; sales: number }>>([]);
 
@@ -200,15 +200,6 @@ export default function POSSales() {
     }
   };
 
-  useEffect(() => {
-    if (user) {
-      fetchSales();
-      fetchStats();
-      if (isAdmin) {
-        fetchCashiers();
-      }
-    }
-  }, [page, rowsPerPage, user]);
 
   useEffect(() => {
     const fetchTrends = async () => {
@@ -224,15 +215,15 @@ export default function POSSales() {
   }, [user]);
 
   useEffect(() => {
-    // Refresh when filters change
+    // Refresh when filters change - Dynamic and Working
     if (user) {
       const timeoutId = setTimeout(() => {
         fetchSales();
         fetchStats();
-      }, 300);
+      }, 400); // 400ms debounce for typing and smooth selection
       return () => clearTimeout(timeoutId);
     }
-  }, [startDate, endDate, selectedCashier, selectedPaymentType, user]);
+  }, [startDate, endDate, selectedCashier, selectedPaymentType, searchTerm, user, page, rowsPerPage]);
 
   const handleSearch = () => {
     setPage(0);
@@ -244,12 +235,67 @@ export default function POSSales() {
     setSearchTerm('');
     setStartDate('');
     setEndDate('');
+    setTimePeriod('all-time');
     setSelectedCashier('');
     setPage(0);
     setTimeout(() => {
       fetchSales();
       fetchStats();
     }, 100);
+  };
+
+  const updateDatesFromPeriod = (period: string) => {
+    const d_now = new Date();
+    const formatDate = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    let start = '';
+    let end = formatDate(d_now);
+
+    switch (period) {
+      case 'today':
+        start = end;
+        break;
+      case 'yesterday': {
+        const d = new Date(d_now);
+        d.setDate(d.getDate() - 1);
+        start = formatDate(d);
+        end = start;
+        break;
+      }
+      case 'this-week': {
+        const d = new Date(d_now);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust to Monday
+        d.setDate(diff);
+        start = formatDate(d);
+        break;
+      }
+      case 'this-month':
+        start = formatDate(new Date(d_now.getFullYear(), d_now.getMonth(), 1));
+        break;
+      case 'this-quarter': {
+        const quarter = Math.floor(d_now.getMonth() / 3);
+        start = formatDate(new Date(d_now.getFullYear(), quarter * 3, 1));
+        break;
+      }
+      case 'this-year':
+        start = formatDate(new Date(d_now.getFullYear(), 0, 1));
+        break;
+      case 'all-time':
+        start = '';
+        end = '';
+        break;
+      default:
+        return;
+    }
+    setStartDate(start);
+    setEndDate(end);
+    setTimePeriod(period);
   };
 
   const handleExportExcel = () => {
@@ -259,7 +305,8 @@ export default function POSSales() {
       endDate,
       cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined,
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
-      generatedByEmail: user?.email
+      generatedByEmail: user?.email,
+      generatedByRole: user?.role
     });
   };
 
@@ -270,7 +317,8 @@ export default function POSSales() {
       endDate,
       cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined,
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
-      generatedByEmail: user?.email
+      generatedByEmail: user?.email,
+      generatedByRole: user?.role
     });
   };
 
@@ -281,7 +329,8 @@ export default function POSSales() {
       endDate,
       cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined,
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
-      generatedByEmail: user?.email
+      generatedByEmail: user?.email,
+      generatedByRole: user?.role
     });
   };
 
@@ -428,8 +477,66 @@ export default function POSSales() {
               }}
             />
 
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <InputLabel>Time Period</InputLabel>
+              <Select
+                value={timePeriod}
+                onChange={(e) => updateDatesFromPeriod(e.target.value)}
+                label="Time Period"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                }}
+              >
+                <MenuItem value="today">Today</MenuItem>
+                <MenuItem value="yesterday">Yesterday</MenuItem>
+                <MenuItem value="this-week">This Week</MenuItem>
+                <MenuItem value="this-month">This Month</MenuItem>
+                <MenuItem value="this-quarter">This Quarter</MenuItem>
+                <MenuItem value="this-year">This Year</MenuItem>
+                <MenuItem value="all-time">All Time</MenuItem>
+              </Select>
+            </FormControl>
+
+            <TextField
+              size="small"
+              type="date"
+              label="From"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setTimePeriod('');
+              }}
+              InputLabelProps={{ shrink: true }}
+              sx={{
+                width: 150,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                },
+              }}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="To"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setTimePeriod('');
+              }}
+              InputLabelProps={{ shrink: true }}
+              sx={{
+                width: 150,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                },
+              }}
+            />
+
             {isAdmin && (
-              <FormControl size="small" sx={{ minWidth: 200 }}>
+              <FormControl size="small" sx={{ minWidth: 180 }}>
                 <InputLabel>Cashier</InputLabel>
                 <Select
                   value={selectedCashier}
@@ -438,9 +545,6 @@ export default function POSSales() {
                   sx={{
                     bgcolor: 'rgba(255, 255, 255, 0.9)',
                     borderRadius: 2,
-                    '& .MuiOutlinedInput-notchedOutline': {
-                      borderColor: 'rgba(0, 0, 0, 0.1)',
-                    },
                   }}
                 >
                   <MenuItem value="">All Cashiers</MenuItem>
@@ -454,20 +558,17 @@ export default function POSSales() {
             )}
 
             <FormControl size="small" sx={{ minWidth: 140 }}>
-              <InputLabel>Payment Type</InputLabel>
+              <InputLabel>Payment</InputLabel>
               <Select
                 value={selectedPaymentType}
                 onChange={(e) => setSelectedPaymentType(e.target.value)}
-                label="Payment Type"
+                label="Payment"
                 sx={{
                   bgcolor: 'rgba(255, 255, 255, 0.9)',
                   borderRadius: 2,
-                  '& .MuiOutlinedInput-notchedOutline': {
-                    borderColor: 'rgba(0, 0, 0, 0.1)',
-                  },
                 }}
               >
-                <MenuItem value="">All</MenuItem>
+                <MenuItem value="">All Payment</MenuItem>
                 <MenuItem value="cash">CASH</MenuItem>
                 <MenuItem value="card">CARD</MenuItem>
                 <MenuItem value="gcash">GCASH</MenuItem>
@@ -475,26 +576,6 @@ export default function POSSales() {
                 <MenuItem value="other">Other</MenuItem>
               </Select>
             </FormControl>
-
-            <Button
-              variant="outlined"
-              startIcon={<FilterIcon />}
-              onClick={(e) => setFilterAnchor(e.currentTarget)}
-              sx={{
-                minWidth: 110,
-                borderRadius: 2,
-                borderColor: (startDate || endDate) ? '#3b82f6' : 'rgba(0, 0, 0, 0.1)',
-                color: (startDate || endDate) ? '#3b82f6' : '#475569',
-                fontWeight: 600,
-                bgcolor: (startDate || endDate) ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
-                '&:hover': {
-                  borderColor: '#3b82f6',
-                  bgcolor: 'rgba(59, 130, 246, 0.04)',
-                },
-              }}
-            >
-              Filters
-            </Button>
 
             <Button
               variant="outlined"
@@ -515,81 +596,6 @@ export default function POSSales() {
               Export
             </Button>
 
-            <Menu
-              anchorEl={filterAnchor}
-              open={Boolean(filterAnchor)}
-              onClose={() => setFilterAnchor(null)}
-              anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-              PaperProps={{
-                sx: {
-                  borderRadius: 2,
-                  mt: 1,
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                  minWidth: 320,
-                  p: 2,
-                  border: '1px solid rgba(0, 0, 0, 0.05)',
-                }
-              }}
-            >
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1e293b', mb: 0.5 }}>
-                  Date Range
-                </Typography>
-                <TextField
-                  size="small"
-                  type="date"
-                  label="Start Date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-                <TextField
-                  size="small"
-                  type="date"
-                  label="End Date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-                <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
-                  <Button
-                    variant="contained"
-                    onClick={() => {
-                      handleSearch();
-                      setFilterAnchor(null);
-                    }}
-                    size="small"
-                    fullWidth
-                    sx={{
-                      bgcolor: '#3b82f6',
-                      fontWeight: 700,
-                      borderRadius: 2,
-                    }}
-                  >
-                    Apply
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    onClick={() => {
-                      handleResetFilters();
-                      setFilterAnchor(null);
-                    }}
-                    size="small"
-                    fullWidth
-                    sx={{
-                      borderRadius: 2,
-                      borderColor: 'rgba(0, 0, 0, 0.1)',
-                      color: '#475569',
-                      fontWeight: 600,
-                    }}
-                  >
-                    Clear
-                  </Button>
-                </Box>
-              </Box>
-            </Menu>
 
             <Menu
               anchorEl={exportAnchor}

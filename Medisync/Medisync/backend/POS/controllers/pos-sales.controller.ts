@@ -104,6 +104,7 @@ export const getSalesHistory = async (req: Request, res: Response) => {
           SELECT json_agg(json_build_object(
             'productName', COALESCE(p.brand_name, 'Unknown Product'),
             'genericName', p.generic_name,
+            'category', p.category,
             'quantity', si.quantity,
             'sellPrice', si.sell_price
           ))

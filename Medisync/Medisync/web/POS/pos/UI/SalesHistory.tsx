@@ -16,6 +16,9 @@ import {
   Chip,
   Menu,
   MenuItem,
+  Select,
+  FormControl,
+  InputLabel,
   InputAdornment,
   Dialog,
   DialogTitle,
@@ -71,8 +74,8 @@ export default function SalesHistory() {
   const [searchTerm, setSearchTerm] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [timePeriod, setTimePeriod] = useState('all-time');
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
-  const [filterAnchor, setFilterAnchor] = useState<null | HTMLElement>(null);
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
   const { socket } = useSocket();
 
@@ -100,23 +103,23 @@ export default function SalesHistory() {
   };
 
   useEffect(() => {
-    fetchSales();
-  }, [page, rowsPerPage]);
+    const timeoutId = setTimeout(() => {
+      fetchSales();
+    }, 400); // Dynamic: fetch as you type or change filters
+    return () => clearTimeout(timeoutId);
+  }, [page, rowsPerPage, searchTerm, startDate, endDate]);
 
-  // Real-time: auto-refresh sales list when a new POS transaction completes
+  // Real-time socket refresh
   useEffect(() => {
     if (!socket) return;
-    const handleRefresh = () => {
-      console.log('Real-time sales history refresh triggered');
-      fetchSales();
-    };
+    const handleRefresh = () => fetchSales();
     socket.on('pos:updated', handleRefresh);
     socket.on('inventory:updated', handleRefresh);
     return () => {
       socket.off('pos:updated', handleRefresh);
       socket.off('inventory:updated', handleRefresh);
     };
-  }, [socket, page, rowsPerPage, searchTerm, startDate, endDate]);
+  }, [socket]);
 
   const handleSearch = () => {
     setPage(0);
@@ -127,8 +130,63 @@ export default function SalesHistory() {
     setSearchTerm('');
     setStartDate('');
     setEndDate('');
+    setTimePeriod('all-time');
     setPage(0);
     setTimeout(() => fetchSales(), 100);
+  };
+
+  const updateDatesFromPeriod = (period: string) => {
+    const d_now = new Date();
+    const formatDate = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    let start = '';
+    let end = formatDate(d_now);
+
+    switch (period) {
+      case 'today':
+        start = end;
+        break;
+      case 'yesterday': {
+        const d = new Date(d_now);
+        d.setDate(d.getDate() - 1);
+        start = formatDate(d);
+        end = start;
+        break;
+      }
+      case 'this-week': {
+        const d = new Date(d_now);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust to Monday
+        d.setDate(diff);
+        start = formatDate(d);
+        break;
+      }
+      case 'this-month':
+        start = formatDate(new Date(d_now.getFullYear(), d_now.getMonth(), 1));
+        break;
+      case 'this-quarter': {
+        const quarter = Math.floor(d_now.getMonth() / 3);
+        start = formatDate(new Date(d_now.getFullYear(), quarter * 3, 1));
+        break;
+      }
+      case 'this-year':
+        start = formatDate(new Date(d_now.getFullYear(), 0, 1));
+        break;
+      case 'all-time':
+        start = '';
+        end = '';
+        break;
+      default:
+        return;
+    }
+    setStartDate(start);
+    setEndDate(end);
+    setTimePeriod(period);
   };
 
   const handleExportExcel = () => {
@@ -137,7 +195,8 @@ export default function SalesHistory() {
       startDate,
       endDate,
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
-      generatedByEmail: user?.email
+      generatedByEmail: user?.email,
+      generatedByRole: user?.role
     });
   };
 
@@ -147,7 +206,8 @@ export default function SalesHistory() {
       startDate,
       endDate,
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
-      generatedByEmail: user?.email
+      generatedByEmail: user?.email,
+      generatedByRole: user?.role
     });
   };
 
@@ -157,7 +217,8 @@ export default function SalesHistory() {
       startDate,
       endDate,
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
-      generatedByEmail: user?.email
+      generatedByEmail: user?.email,
+      generatedByRole: user?.role
     });
   };
 
@@ -235,132 +296,86 @@ export default function SalesHistory() {
             </Box>
           </Box>
           
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             <TextField
               size="small"
-              placeholder="Search by Sale ID, Cashier..."
+              placeholder="Search by ID, Cashier..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon sx={{ color: '#64748b' }} />
+                    <SearchIcon sx={{ color: '#64748b', fontSize: 20 }} />
                   </InputAdornment>
                 ),
               }}
               sx={{ 
-                minWidth: 280,
+                minWidth: 260,
                 '& .MuiOutlinedInput-root': {
                   bgcolor: 'rgba(255, 255, 255, 0.9)',
                   borderRadius: 2,
-                  border: '1px solid rgba(0, 0, 0, 0.1)',
-                  '&:hover': {
-                    border: '1px solid rgba(59, 130, 246, 0.3)',
-                  },
-                  '&.Mui-focused': {
-                    border: '1px solid #3b82f6',
-                    boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.1)',
-                  },
                 },
               }}
             />
-            
-            <Button
-              variant="outlined"
-              startIcon={<FilterIcon />}
-              onClick={(e) => setFilterAnchor(e.currentTarget)}
-              sx={{ 
-                minWidth: 110,
-                borderRadius: 2,
-                borderColor: (startDate || endDate) ? '#3b82f6' : 'rgba(0, 0, 0, 0.1)',
-                color: (startDate || endDate) ? '#3b82f6' : '#475569',
-                fontWeight: 600,
-                bgcolor: (startDate || endDate) ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
-                '&:hover': {
-                  borderColor: '#3b82f6',
-                  bgcolor: 'rgba(59, 130, 246, 0.04)',
+
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <InputLabel>Time Period</InputLabel>
+              <Select
+                value={timePeriod}
+                onChange={(e) => updateDatesFromPeriod(e.target.value as string)}
+                label="Time Period"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                }}
+              >
+                <MenuItem value="today">Today</MenuItem>
+                <MenuItem value="yesterday">Yesterday</MenuItem>
+                <MenuItem value="this-week">This Week</MenuItem>
+                <MenuItem value="this-month">This Month</MenuItem>
+                <MenuItem value="this-quarter">This Quarter</MenuItem>
+                <MenuItem value="this-year">This Year</MenuItem>
+                <MenuItem value="all-time">All Time</MenuItem>
+              </Select>
+            </FormControl>
+
+            <TextField
+              size="small"
+              type="date"
+              label="From"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setTimePeriod('');
+              }}
+              InputLabelProps={{ shrink: true }}
+              sx={{
+                width: 150,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
                 },
               }}
-            >
-              Filters
-            </Button>
-            
-            <Menu
-              anchorEl={filterAnchor}
-              open={Boolean(filterAnchor)}
-              onClose={() => setFilterAnchor(null)}
-              anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-              PaperProps={{
-                sx: {
-                  borderRadius: 2,
-                  mt: 1,
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                  minWidth: 320,
-                  p: 2,
-                  border: '1px solid rgba(0, 0, 0, 0.05)',
-                }
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="To"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setTimePeriod('');
               }}
-            >
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1e293b', mb: 0.5 }}>
-                  Date Range
-                </Typography>
-                <TextField
-                  size="small"
-                  type="date"
-                  label="Start Date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-                <TextField
-                  size="small"
-                  type="date"
-                  label="End Date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-                <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
-                  <Button
-                    variant="contained"
-                    onClick={() => {
-                      handleSearch();
-                      setFilterAnchor(null);
-                    }}
-                    size="small"
-                    fullWidth
-                    sx={{
-                      bgcolor: '#3b82f6',
-                      fontWeight: 700,
-                      borderRadius: 2,
-                    }}
-                  >
-                    Apply
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    onClick={() => {
-                      handleResetFilters();
-                      setFilterAnchor(null);
-                    }}
-                    size="small"
-                    fullWidth
-                    sx={{
-                      borderRadius: 2,
-                      borderColor: 'rgba(0, 0, 0, 0.1)',
-                      color: '#475569',
-                      fontWeight: 600,
-                    }}
-                  >
-                    Clear
-                  </Button>
-                </Box>
-              </Box>
-            </Menu>
+              InputLabelProps={{ shrink: true }}
+              sx={{
+                width: 150,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                },
+              }}
+            />
             
             <Button
               variant="outlined"
@@ -420,85 +435,6 @@ export default function SalesHistory() {
           </Box>
         </Box>
 
-        {/* Date Range Filters */}
-        {(startDate || endDate) && (
-          <Box sx={{ 
-            display: 'flex', 
-            gap: 2, 
-            alignItems: 'center', 
-            flexWrap: 'wrap',
-            p: 2,
-            bgcolor: 'rgba(248, 250, 252, 0.6)',
-            borderRadius: 2,
-            border: '1px solid rgba(0, 0, 0, 0.05)'
-          }}>
-            <TextField
-              size="small"
-              type="date"
-              label="Start Date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ 
-                minWidth: 180,
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'white',
-                  borderRadius: 2,
-                },
-              }}
-            />
-            <TextField
-              size="small"
-              type="date"
-              label="End Date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ 
-                minWidth: 180,
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'white',
-                  borderRadius: 2,
-                },
-              }}
-            />
-            <Button 
-              variant="contained" 
-              onClick={handleSearch} 
-              size="small"
-              sx={{
-                bgcolor: '#3b82f6',
-                borderRadius: 2,
-                fontWeight: 700,
-                px: 2,
-                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-                '&:hover': {
-                  bgcolor: '#2563eb',
-                  boxShadow: '0 6px 16px rgba(59, 130, 246, 0.4)',
-                },
-              }}
-            >
-              Apply
-            </Button>
-            <Button 
-              variant="outlined" 
-              onClick={handleResetFilters} 
-              size="small"
-              sx={{
-                borderRadius: 2,
-                borderColor: 'rgba(0, 0, 0, 0.1)',
-                color: '#475569',
-                fontWeight: 600,
-                '&:hover': {
-                  borderColor: '#64748b',
-                  bgcolor: 'rgba(0, 0, 0, 0.02)',
-                },
-              }}
-            >
-              Reset
-            </Button>
-          </Box>
-        )}
       </Box>
 
       {/* Sales Table */}

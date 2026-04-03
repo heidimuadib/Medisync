@@ -299,8 +299,10 @@ export default function POSReports() {
       endDate,
       timePeriod,
       isAdmin,
+      selectedCashierName: selectedCashier !== 'all' ? cashiers.find(c => c.id === selectedCashier)?.name : 'All Cashiers',
       generatedByName: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : undefined,
       generatedByEmail: user?.email,
+      generatedByRole: user?.role,
     };
 
     try {
