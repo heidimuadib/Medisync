@@ -752,6 +752,7 @@ router.get('/dashboard', protect, async (req, res) => {
           (SELECT COALESCE(SUM(rsi.quantity), 0) FROM inventory_receive_stock_items rsi JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id JOIN inventory_products p ON rsi.product_id = p.id WHERE p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND EXTRACT(MONTH FROM rs.receive_date) = $1 AND EXTRACT(YEAR FROM rs.receive_date) = $2) as units_received,
           (SELECT COALESCE(SUM(psi.quantity), 0) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id JOIN inventory_products p ON psi.product_id = p.id WHERE p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as units_sold,
           (SELECT COUNT(DISTINCT psi.product_id) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id JOIN inventory_products p ON psi.product_id = p.id WHERE p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as active_products
+        FROM (SELECT 1) AS dummy
       ),
       category_dist AS (
         SELECT 
@@ -849,13 +850,13 @@ router.get('/dashboard', protect, async (req, res) => {
         LIMIT 10
       )
       SELECT 
-        (SELECT COALESCE(json_agg(row_to_json(action_items)), '[]'::json) FROM action_items) as action_items,
-        (SELECT COALESCE(json_agg(row_to_json(recent_orders)), '[]'::json) FROM recent_orders) as recent_orders,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM action_items) t) as action_items,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM recent_orders) t) as recent_orders,
         (SELECT row_to_json(current_stats) FROM current_stats) as stats,
         (SELECT row_to_json(monthly_activity) FROM monthly_activity) as monthly,
-        (SELECT COALESCE(json_agg(row_to_json(category_dist)), '[]'::json) FROM category_dist) as categories,
-        (SELECT COALESCE(json_agg(row_to_json(top_moving)), '[]'::json) FROM top_moving) as top_moving,
-        (SELECT COALESCE(json_agg(row_to_json(dead_stock)), '[]'::json) FROM dead_stock) as dead_stock
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM category_dist) t) as categories,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM top_moving) t) as top_moving,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM dead_stock) t) as dead_stock
     `;
     
     const { rows } = await pool.query(dashboardQuery, [month, year]);
