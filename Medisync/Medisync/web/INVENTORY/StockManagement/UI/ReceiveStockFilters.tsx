@@ -222,41 +222,22 @@ export default function ReceiveStockFilters({
               sx={{ minWidth: 150 }}
             />
 
-            {/* Quick Date Ranges */}
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => handleQuickDate('today')}
-                sx={{ borderRadius: 2, fontSize: '0.75rem' }}
-              >
-                Today
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => handleQuickDate('last7days')}
-                sx={{ borderRadius: 2, fontSize: '0.75rem' }}
-              >
-                7 Days
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => handleQuickDate('last30days')}
-                sx={{ borderRadius: 2, fontSize: '0.75rem' }}
-              >
-                30 Days
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => handleQuickDate('thisMonth')}
-                sx={{ borderRadius: 2, fontSize: '0.75rem' }}
-              >
-                This Month
-              </Button>
-            </Box>
+            {/* Quick Date Ranges Dropdown */}
+            <TextField
+              select
+              size="small"
+              label="Timeframe"
+              value=""
+              onChange={(e) => handleQuickDate(e.target.value as string)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="today">Today</MenuItem>
+              <MenuItem value="last7days">Last 7 Days</MenuItem>
+              <MenuItem value="last30days">Last 30 Days</MenuItem>
+              <MenuItem value="thisMonth">This Month</MenuItem>
+              <MenuItem value="lastMonth">Last Month</MenuItem>
+              <MenuItem value="last90days">Last 90 Days</MenuItem>
+            </TextField>
           </Box>
         </Box>
       </Collapse>

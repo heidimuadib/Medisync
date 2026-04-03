@@ -28,19 +28,22 @@ import {
   AttachMoney,
   Inventory2,
   ErrorOutline,
-  LocalShipping
+  LocalShipping,
+  Assignment
 } from '@mui/icons-material';
 import ReportFilters from '../UI/ReportFilters';
 import ReportVisualization from '../UI/ReportVisualization';
 import ReportTable from '../UI/ReportTable';
 import { useReports } from '../brain/useReports';
 import { useAuth } from '../../../src/context/AuthContext';
+import StaffInventoryReports from './StaffInventoryReports';
 import { exportToPDF, exportToExcel, exportToCSV } from '../utils/exportUtils';
 
 export default function Reports() {
   const { user } = useAuth();
   const isSuperadmin = user?.role === 'SUPERADMIN';
   const kpiColSize = isSuperadmin ? 3 : 4;
+  const [viewMode, setViewMode] = useState<'analytics' | 'operational'>(isSuperadmin ? 'analytics' : 'operational');
   const {
     reportType, setReportType,
     dateFrom, setDateFrom,
@@ -90,6 +93,35 @@ export default function Reports() {
   useEffect(() => {
     fetchReport();
   }, [fetchReport]);
+
+  if (viewMode === 'operational') {
+    return (
+      <Box sx={{ position: 'relative' }}>
+        <StaffInventoryReports />
+        {isSuperadmin && (
+          <Button 
+            onClick={() => setViewMode('analytics')}
+            sx={{ 
+              position: 'fixed', 
+              bottom: 24, 
+              right: 24, 
+              zIndex: 100,
+              bgcolor: 'white',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+              borderRadius: 3,
+              px: 3,
+              fontWeight: 700,
+              color: '#3b82f6',
+              '&:hover': { bgcolor: '#f8fafc' }
+            }}
+            startIcon={<Analytics />}
+          >
+            Switch to Analytics
+          </Button>
+        )}
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ bgcolor: '#f0f4f8', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -144,6 +176,16 @@ export default function Reports() {
             </Box>
 
             <Box sx={{ display: 'flex', gap: 1 }}>
+              <Tooltip title="Switch to Operational View">
+                <Button 
+                  size="small" 
+                  onClick={() => setViewMode('operational')}
+                  sx={{ color: '#3b82f6', fontWeight: 600, mr: 2 }}
+                  startIcon={<Assignment />}
+                >
+                  Operational View
+                </Button>
+              </Tooltip>
               <Tooltip title="Export PDF">
                 <IconButton
                   onClick={() => handleExport('pdf')}

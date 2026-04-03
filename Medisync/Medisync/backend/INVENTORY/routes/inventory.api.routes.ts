@@ -911,6 +911,101 @@ router.get('/products/stats', protect, async (_req, res) => {
 
 
 
+router.get('/reports/operational', protect, async (req, res) => {
+  try {
+    const { date_from, date_to } = req.query as { date_from?: string; date_to?: string };
+    const dateFrom = date_from || new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split('T')[0];
+    const dateTo = date_to || new Date().toISOString().split('T')[0];
+
+    const reportQuery = `
+      WITH current_stats AS (
+        SELECT 
+          (SELECT COUNT(*)::int FROM inventory_products WHERE is_active = true AND brand_name NOT ILIKE 'baw') as total_products,
+          (
+            SELECT COUNT(*)::int FROM inventory_products p
+            LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+            WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND COALESCE(si.q, 0) > 0 AND COALESCE(si.q, 0) <= p.reorder_point
+          ) as low_stock_count,
+          (
+            SELECT COUNT(*)::int FROM inventory_products p
+            LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+            WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND COALESCE(si.q, 0) = 0
+          ) as stockout_count,
+          (
+            SELECT COUNT(*)::int FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry < CURRENT_DATE AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expired_count,
+          (
+            SELECT COUNT(*)::int FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry >= CURRENT_DATE AND si.next_expiry <= CURRENT_DATE + INTERVAL '30 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expiring_30_days,
+          (
+            SELECT COUNT(*)::int FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry >= CURRENT_DATE + INTERVAL '30 days' AND si.next_expiry <= CURRENT_DATE + INTERVAL '60 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expiring_60_days
+      ),
+      low_stock_list AS (
+        SELECT p.brand_name, p.category, COALESCE(si.q, 0)::int as stock, p.reorder_point,
+               CASE WHEN COALESCE(si.q, 0) = 0 THEN 'OUT OF STOCK' ELSE 'LOW' END as status
+        FROM inventory_products p
+        LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+        WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND COALESCE(si.q, 0) <= p.reorder_point
+        ORDER BY stock ASC
+        LIMIT 50
+      ),
+      expiring_list AS (
+        SELECT p.brand_name, (si.next_expiry - CURRENT_DATE)::int as days_to_expiry, si.next_expiry as expiry_date,
+               CASE 
+                 WHEN (si.next_expiry - CURRENT_DATE) <= 30 THEN 'High'
+                 WHEN (si.next_expiry - CURRENT_DATE) <= 60 THEN 'Medium'
+                 ELSE 'Low'
+               END as risk_level
+        FROM inventory_stock_items si
+        JOIN inventory_products p ON si.product_id = p.id
+        WHERE si.next_expiry >= CURRENT_DATE AND si.next_expiry <= CURRENT_DATE + INTERVAL '90 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+        ORDER BY expiry_date ASC
+        LIMIT 50
+      ),
+      recent_activity AS (
+        SELECT receive_date as date, p.brand_name || ' / ' || rs.reference_no as activity, 'RECEIVED' as type, rsi.quantity, s.name as supplier
+        FROM inventory_receive_stock_items rsi
+        JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id
+        JOIN inventory_products p ON rsi.product_id = p.id
+        LEFT JOIN inventory_suppliers s ON rs.supplier_id = s.id
+        WHERE rs.receive_date >= $1 AND rs.receive_date <= $2 AND p.brand_name NOT ILIKE 'baw'
+        ORDER BY rs.receive_date DESC, rs.created_at DESC
+        LIMIT 50
+      ),
+      top_moving AS (
+        SELECT p.brand_name, SUM(psi.quantity)::int as sold, COALESCE(si.q, 0)::int as current_stock
+        FROM pos_sales_items psi
+        JOIN inventory_products p ON psi.product_id = p.id
+        JOIN pos_sales ps ON psi.sale_id = ps.id
+        LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+        WHERE ps.sale_date >= CURRENT_DATE - INTERVAL '30 days' AND p.brand_name NOT ILIKE 'baw'
+        GROUP BY p.brand_name, si.q
+        ORDER BY sold DESC
+        LIMIT 10
+      )
+      SELECT 
+        (SELECT row_to_json(current_stats) FROM current_stats) as stats,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM low_stock_list) t) as low_stock,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM expiring_list) t) as expiring,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM recent_activity) t) as activity,
+        (SELECT COALESCE(json_agg(t), '[]'::json) FROM (SELECT * FROM top_moving) t) as top_moving
+    `;
+
+    const { rows } = await pool.query(reportQuery, [dateFrom, dateTo]);
+    res.json(rows[0]);
+  } catch (error: any) {
+    console.error('Operational Report Error:', error);
+    res.status(500).json({ message: 'Failed to fetch operational report', error: error.message });
+  }
+});
+
 export default router;
 
 

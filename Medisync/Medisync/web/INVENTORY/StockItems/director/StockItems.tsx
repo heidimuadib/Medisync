@@ -202,151 +202,142 @@ export default function StockItems() {
             />
           </Box>
         </Box>
+        
+        {/* Stats Cards (Now Sticky) */}
+        <Grid container spacing={3} sx={{ mt: 1, mb: 1 }}>
+          <Grid item xs={12} sm={6} md={4}>
+            <Paper
+              sx={{
+                p: 2.5,
+                borderRadius: 4,
+                background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%)',
+                color: 'white',
+                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.2)',
+                position: 'relative',
+                overflow: 'hidden',
+                transition: 'all 0.3s ease',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 50%, rgba(255, 255, 255, 0.06) 100%)',
+                  pointerEvents: 'none',
+                },
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 8px 24px rgba(59, 130, 246, 0.35)',
+                },
+              }}
+            >
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                <Box>
+                  <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 600, fontSize: '0.75rem' }}>
+                    Total Products
+                  </Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
+                    {new Set(rows.map(r => r.product_id)).size}
+                  </Typography>
+                </Box>
+                <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)', borderRadius: 1.5, p: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <InventoryIcon sx={{ fontSize: 22 }} />
+                </Box>
+              </Box>
+            </Paper>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4}>
+            <Paper
+              sx={{
+                p: 2.5,
+                borderRadius: 4,
+                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)',
+                color: 'white',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.2)',
+                position: 'relative',
+                overflow: 'hidden',
+                transition: 'all 0.3s ease',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 50%, rgba(255, 255, 255, 0.06) 100%)',
+                  pointerEvents: 'none',
+                },
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 8px 24px rgba(245, 158, 11, 0.35)',
+                },
+              }}
+            >
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                <Box>
+                  <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 600, fontSize: '0.75rem' }}>
+                    Low Stock Batches
+                  </Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
+                    {rows.filter(r => r.qty_on_hand <= r.reorder_point && r.qty_on_hand > 0).length}
+                  </Typography>
+                </Box>
+                <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)', borderRadius: 1.5, p: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <WarningAmberIcon sx={{ fontSize: 22 }} />
+                </Box>
+              </Box>
+            </Paper>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4}>
+            <Paper
+              sx={{
+                p: 2.5,
+                borderRadius: 4,
+                background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)',
+                color: 'white',
+                boxShadow: '0 4px 12px rgba(239, 68, 68, 0.2)',
+                position: 'relative',
+                overflow: 'hidden',
+                transition: 'all 0.3s ease',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 50%, rgba(255, 255, 255, 0.06) 100%)',
+                  pointerEvents: 'none',
+                },
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 8px 24px rgba(239, 68, 68, 0.35)',
+                },
+              }}
+            >
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                <Box>
+                  <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 600, fontSize: '0.75rem' }}>
+                    Total Batches
+                  </Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
+                    {rows.length}
+                  </Typography>
+                </Box>
+                <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)', borderRadius: 1.5, p: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <LayersIcon sx={{ fontSize: 22 }} />
+                </Box>
+              </Box>
+            </Paper>
+          </Grid>
+        </Grid>
       </Box>
 
-      {/* Scrollable Content Area */}
-      <Box sx={{ px: 3, pb: 3, pt: 1, flex: 1, display: 'flex', flexDirection: 'column' }}>
-
-      {/* Stats Cards */}
-      <Grid container spacing={3} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6} md={4}>
-          <Paper
-            sx={{
-              p: 2.5,
-              borderRadius: 4,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%)',
-              color: 'white',
-              boxShadow: '0 8px 32px rgba(59, 130, 246, 0.4), 0 4px 16px rgba(59, 130, 246, 0.2)',
-              position: 'relative',
-              overflow: 'hidden',
-              transition: 'all 0.3s ease',
-              '&::before': {
-                content: '""',
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 50%, rgba(255, 255, 255, 0.06) 100%)',
-                pointerEvents: 'none',
-              },
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: '0 12px 40px rgba(59, 130, 246, 0.55), 0 6px 20px rgba(59, 130, 246, 0.35)',
-              },
-            }}
-          >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
-              <Box>
-                <Typography variant="body2" sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.75rem' }}>
-                  Total Products
-                </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
-                  {new Set(rows.map(r => r.product_id)).size}
-                </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '0.65rem' }}>
-                  Active inventory items
-                </Typography>
-              </Box>
-              <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1.2, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(10px)' }}>
-                <InventoryIcon sx={{ fontSize: 24 }} />
-              </Box>
-            </Box>
-          </Paper>
-        </Grid>
-
-        <Grid item xs={12} sm={6} md={4}>
-          <Paper
-            sx={{
-              p: 2.5,
-              borderRadius: 4,
-              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)',
-              color: 'white',
-              boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4), 0 4px 16px rgba(245, 158, 11, 0.2)',
-              position: 'relative',
-              overflow: 'hidden',
-              transition: 'all 0.3s ease',
-              '&::before': {
-                content: '""',
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 50%, rgba(255, 255, 255, 0.06) 100%)',
-                pointerEvents: 'none',
-              },
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: '0 12px 40px rgba(245, 158, 11, 0.55), 0 6px 20px rgba(245, 158, 11, 0.35)',
-              },
-            }}
-          >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
-              <Box>
-                <Typography variant="body2" sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.75rem' }}>
-                  Low Stock Batches
-                </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
-                  {rows.filter(r => r.qty_on_hand <= r.reorder_point && r.qty_on_hand > 0).length}
-                </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '0.65rem' }}>
-                  Items below reorder point
-                </Typography>
-              </Box>
-              <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1.2, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(10px)' }}>
-                <WarningAmberIcon sx={{ fontSize: 24 }} />
-              </Box>
-            </Box>
-          </Paper>
-        </Grid>
-
-        <Grid item xs={12} sm={6} md={4}>
-          <Paper
-            sx={{
-              p: 2.5,
-              borderRadius: 4,
-              background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)',
-              color: 'white',
-              boxShadow: '0 8px 32px rgba(239, 68, 68, 0.4), 0 4px 16px rgba(239, 68, 68, 0.2)',
-              position: 'relative',
-              overflow: 'hidden',
-              transition: 'all 0.3s ease',
-              '&::before': {
-                content: '""',
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 50%, rgba(255, 255, 255, 0.06) 100%)',
-                pointerEvents: 'none',
-              },
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: '0 12px 40px rgba(239, 68, 68, 0.55), 0 6px 20px rgba(239, 68, 68, 0.35)',
-              },
-            }}
-          >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
-              <Box>
-                <Typography variant="body2" sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.75rem' }}>
-                  Total Batches
-                </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
-                  {rows.length}
-                </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '0.65rem' }}>
-                  All tracked stock batches
-                </Typography>
-              </Box>
-              <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1.2, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(10px)' }}>
-                <LayersIcon sx={{ fontSize: 24 }} />
-              </Box>
-            </Box>
-          </Paper>
-        </Grid>
-      </Grid>
+      {/* Main Content Area (Scrollable flex) */}
+      <Box sx={{ px: 3, pb: 4, pt: 1, flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
       {/* Table */}
       <TableContainer
@@ -358,7 +349,7 @@ export default function StockItems() {
           background: 'rgba(255,255,255,0.85)',
           backdropFilter: 'blur(20px)',
           border: '1px solid #e0e7ef',
-          mb: 0,
+          mb: 1,
           /* Custom Premium Scrollbar */
           '&::-webkit-scrollbar': {
             width: '8px',
@@ -419,7 +410,6 @@ export default function StockItems() {
                       transition: 'all 0.2s',
                       '&:hover': {
                         background: 'rgba(59,130,246,0.06)',
-                        transform: 'scale(1.001)',
                       },
                       '&:nth-of-type(even)': {
                         background: 'rgba(248,250,252,0.6)',
