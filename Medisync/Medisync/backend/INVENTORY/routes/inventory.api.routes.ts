@@ -697,90 +697,143 @@ router.get('/dashboard', protect, async (req, res) => {
     const dashboardQuery = `
       WITH current_stats AS (
         SELECT 
-          (SELECT COUNT(*) FROM inventory_products WHERE is_active = true) as total_products,
+          (SELECT COUNT(*) FROM inventory_products WHERE is_active = true AND brand_name IS NOT NULL AND brand_name != '' AND brand_name NOT ILIKE 'baw') as total_products,
           (
             SELECT COALESCE(SUM(p.cost_price * si.quantity_on_hand), 0) 
             FROM inventory_products p 
             JOIN inventory_stock_items si ON p.id = si.product_id 
-            WHERE p.is_active = true
+            WHERE p.is_active = true AND p.brand_name IS NOT NULL AND p.brand_name != '' AND p.brand_name NOT ILIKE 'baw'
           ) as current_total_value,
+          (
+            SELECT COALESCE(SUM(p.selling_price * si.quantity_on_hand), 0) 
+            FROM inventory_products p 
+            JOIN inventory_stock_items si ON p.id = si.product_id 
+            WHERE p.is_active = true AND p.brand_name IS NOT NULL AND p.brand_name != '' AND p.brand_name NOT ILIKE 'baw'
+          ) as current_retail_value,
           (
             SELECT COALESCE(SUM(quantity_on_hand), 0) 
             FROM inventory_stock_items si
             JOIN inventory_products p ON si.product_id = p.id
-            WHERE p.is_active = true
+            WHERE p.is_active = true AND p.brand_name IS NOT NULL AND p.brand_name != '' AND p.brand_name NOT ILIKE 'baw'
           ) as current_total_units,
           (
             SELECT COUNT(*) FROM inventory_products p2
             LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si2 ON p2.id = si2.product_id
-            WHERE p2.is_active = true AND COALESCE(si2.q, 0) > (p2.reorder_point / 2.0) AND COALESCE(si2.q, 0) <= p2.reorder_point
+            WHERE p2.is_active = true AND p2.brand_name IS NOT NULL AND p2.brand_name != '' AND p2.brand_name NOT ILIKE 'baw' AND COALESCE(si2.q, 0) > (p2.reorder_point / 2.0) AND COALESCE(si2.q, 0) <= p2.reorder_point
           ) as low_stock_count,
           (
             SELECT COUNT(*) FROM inventory_products p3
             LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si3 ON p3.id = si3.product_id
-            WHERE p3.is_active = true AND COALESCE(si3.q, 0) > 0 AND COALESCE(si3.q, 0) <= (p3.reorder_point / 2.0)
+            WHERE p3.is_active = true AND p3.brand_name IS NOT NULL AND p3.brand_name != '' AND p3.brand_name NOT ILIKE 'baw' AND COALESCE(si3.q, 0) > 0 AND COALESCE(si3.q, 0) <= (p3.reorder_point / 2.0)
           ) as critical_stock_count,
           (
             SELECT COUNT(*) FROM inventory_products p4
             LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si4 ON p4.id = si4.product_id
-            WHERE p4.is_active = true AND COALESCE(si4.q, 0) = 0
+            WHERE p4.is_active = true AND p4.brand_name IS NOT NULL AND p4.brand_name != '' AND p4.brand_name NOT ILIKE 'baw' AND COALESCE(si4.q, 0) = 0
           ) as stockout_count,
           (
             SELECT COUNT(*) FROM inventory_stock_items si
             JOIN inventory_products p ON si.product_id = p.id
-            WHERE si.next_expiry < CURRENT_DATE AND si.quantity_on_hand > 0 AND p.is_active = true
-          ) as expired_count
+            WHERE si.next_expiry < CURRENT_DATE AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name IS NOT NULL AND p.brand_name != '' AND p.brand_name NOT ILIKE 'baw'
+          ) as expired_count,
+          (
+            SELECT COUNT(*) FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry >= CURRENT_DATE AND si.next_expiry <= CURRENT_DATE + INTERVAL '30 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expiring_30_days,
+          (
+            SELECT COUNT(*) FROM inventory_stock_items si
+            JOIN inventory_products p ON si.product_id = p.id
+            WHERE si.next_expiry >= CURRENT_DATE + INTERVAL '30 days' AND si.next_expiry <= CURRENT_DATE + INTERVAL '60 days' AND si.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw'
+          ) as expiring_60_days
       ),
       monthly_activity AS (
         SELECT 
-          (SELECT COALESCE(SUM(rsi.quantity), 0) FROM inventory_receive_stock_items rsi JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id WHERE EXTRACT(MONTH FROM rs.receive_date) = $1 AND EXTRACT(YEAR FROM rs.receive_date) = $2) as units_received,
-          (SELECT COALESCE(SUM(psi.quantity), 0) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as units_sold,
-          (SELECT COUNT(DISTINCT psi.product_id) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as active_products
+          (SELECT COALESCE(SUM(rsi.quantity), 0) FROM inventory_receive_stock_items rsi JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id JOIN inventory_products p ON rsi.product_id = p.id WHERE p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND EXTRACT(MONTH FROM rs.receive_date) = $1 AND EXTRACT(YEAR FROM rs.receive_date) = $2) as units_received,
+          (SELECT COALESCE(SUM(psi.quantity), 0) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id JOIN inventory_products p ON psi.product_id = p.id WHERE p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as units_sold,
+          (SELECT COUNT(DISTINCT psi.product_id) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id JOIN inventory_products p ON psi.product_id = p.id WHERE p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as active_products
+      ),
+      category_dist AS (
+        SELECT 
+          category,
+          COUNT(*) as count,
+          SUM(COALESCE(si.q, 0)) as units,
+          SUM(COALESCE(si.val, 0)) as value
+        FROM inventory_products p
+        LEFT JOIN (
+          SELECT product_id, SUM(quantity_on_hand) as q, SUM(quantity_on_hand * cost_price) as val 
+          FROM inventory_stock_items i JOIN inventory_products p2 ON i.product_id = p2.id GROUP BY product_id
+        ) si ON p.id = si.product_id
+        WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != ''
+        GROUP BY category
+      ),
+      top_moving AS (
+        SELECT p.brand_name, SUM(psi.quantity) as sold
+        FROM pos_sales_items psi
+        JOIN inventory_products p ON psi.product_id = p.id
+        JOIN pos_sales ps ON psi.sale_id = ps.id
+        WHERE ps.sale_date >= CURRENT_DATE - INTERVAL '30 days'
+        GROUP BY p.brand_name
+        ORDER BY sold DESC
+        LIMIT 5
+      ),
+      dead_stock AS (
+        SELECT p.brand_name, COALESCE(si.total_qty, 0) as stock
+        FROM inventory_products p
+        LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as total_qty FROM inventory_stock_items GROUP BY product_id) si ON p.id = si.product_id
+        WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != ''
+        AND NOT EXISTS (
+          SELECT 1 FROM pos_sales_items psi 
+          JOIN pos_sales ps ON psi.sale_id = ps.id 
+          WHERE psi.product_id = p.id AND ps.sale_date >= CURRENT_DATE - INTERVAL '30 days'
+        )
+        ORDER BY stock DESC
+        LIMIT 5
       ),
       action_items AS (
-        SELECT brand_name as name, issue, detail, priority
+        SELECT name, issue, detail, priority
         FROM (
-          SELECT p.brand_name, 'EXPIRED' as issue, 'Expired on ' || TO_CHAR(i.next_expiry, 'Mon DD, YYYY') as detail, 1 as priority
+          SELECT p.brand_name as name, 'EXPIRED' as issue, 'Expired on ' || TO_CHAR(i.next_expiry, 'Mon DD, YYYY') as detail, 1 as priority
           FROM inventory_stock_items i
           JOIN inventory_products p ON i.product_id = p.id
-          WHERE i.next_expiry < CURRENT_DATE AND i.quantity_on_hand > 0 AND p.is_active = true
+          WHERE i.next_expiry < CURRENT_DATE AND i.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != ''
 
           UNION ALL
 
-          SELECT p.brand_name, 'EXPIRING SOON' as issue, 'Expiring in ' || (i.next_expiry - CURRENT_DATE) || ' days' as detail, 2 as priority
+          SELECT p.brand_name as name, 'EXPIRING SOON' as issue, 'Expiring in ' || (i.next_expiry - CURRENT_DATE) || ' days' as detail, 2 as priority
           FROM inventory_stock_items i
           JOIN inventory_products p ON i.product_id = p.id
-          WHERE i.next_expiry >= CURRENT_DATE AND i.next_expiry <= CURRENT_DATE + INTERVAL '30 days' AND i.quantity_on_hand > 0 AND p.is_active = true
+          WHERE i.next_expiry >= CURRENT_DATE AND i.next_expiry <= CURRENT_DATE + INTERVAL '30 days' AND i.quantity_on_hand > 0 AND p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != ''
 
           UNION ALL
 
-          SELECT p.brand_name, 'OUT OF STOCK' as issue, '0 left' as detail, 1 as priority
+          SELECT p.brand_name as name, 'OUT OF STOCK' as issue, '0 left' as detail, 1 as priority
           FROM inventory_products p
           LEFT JOIN (
             SELECT product_id, SUM(quantity_on_hand) as total_qty FROM inventory_stock_items GROUP BY product_id
           ) si ON p.id = si.product_id
-          WHERE p.is_active = true AND COALESCE(si.total_qty, 0) = 0
+          WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND COALESCE(si.total_qty, 0) = 0
 
           UNION ALL
 
-          SELECT p.brand_name, 'CRITICAL STOCK' as issue, COALESCE(si.total_qty, 0) || ' left (Reorder: ' || p.reorder_point || ')' as detail, 2 as priority
+          SELECT p.brand_name as name, 'CRITICAL STOCK' as issue, COALESCE(si.total_qty, 0) || ' left (Reorder: ' || p.reorder_point || ')' as detail, 2 as priority
           FROM inventory_products p
           LEFT JOIN (
             SELECT product_id, SUM(quantity_on_hand) as total_qty FROM inventory_stock_items GROUP BY product_id
           ) si ON p.id = si.product_id
-          WHERE p.is_active = true AND COALESCE(si.total_qty, 0) > 0 AND COALESCE(si.total_qty, 0) <= (p.reorder_point / 2.0)
+          WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND COALESCE(si.total_qty, 0) > 0 AND COALESCE(si.total_qty, 0) <= (p.reorder_point / 2.0)
 
           UNION ALL
 
-          SELECT p.brand_name, 'LOW STOCK' as issue, COALESCE(si.total_qty, 0) || ' left' as detail, 3 as priority
+          SELECT p.brand_name as name, 'LOW STOCK' as issue, COALESCE(si.total_qty, 0) || ' left' as detail, 3 as priority
           FROM inventory_products p
           LEFT JOIN (
             SELECT product_id, SUM(quantity_on_hand) as total_qty FROM inventory_stock_items GROUP BY product_id
           ) si ON p.id = si.product_id
-          WHERE p.is_active = true AND COALESCE(si.total_qty, 0) > (p.reorder_point / 2.0) AND COALESCE(si.total_qty, 0) <= p.reorder_point
+          WHERE p.is_active = true AND p.brand_name NOT ILIKE 'baw' AND p.brand_name != '' AND COALESCE(si.total_qty, 0) > (p.reorder_point / 2.0) AND COALESCE(si.total_qty, 0) <= p.reorder_point
         ) combined
         ORDER BY priority ASC, name ASC
-        LIMIT 20
+        LIMIT 50
       ),
       recent_orders AS (
         SELECT 
@@ -799,7 +852,10 @@ router.get('/dashboard', protect, async (req, res) => {
         (SELECT COALESCE(json_agg(row_to_json(action_items)), '[]'::json) FROM action_items) as action_items,
         (SELECT COALESCE(json_agg(row_to_json(recent_orders)), '[]'::json) FROM recent_orders) as recent_orders,
         (SELECT row_to_json(current_stats) FROM current_stats) as stats,
-        (SELECT row_to_json(monthly_activity) FROM monthly_activity) as monthly
+        (SELECT row_to_json(monthly_activity) FROM monthly_activity) as monthly,
+        (SELECT COALESCE(json_agg(row_to_json(category_dist)), '[]'::json) FROM category_dist) as categories,
+        (SELECT COALESCE(json_agg(row_to_json(top_moving)), '[]'::json) FROM top_moving) as top_moving,
+        (SELECT COALESCE(json_agg(row_to_json(dead_stock)), '[]'::json) FROM dead_stock) as dead_stock
     `;
     
     const { rows } = await pool.query(dashboardQuery, [month, year]);
@@ -810,13 +866,19 @@ router.get('/dashboard', protect, async (req, res) => {
       actionItems: result.action_items,
       recentOrders: result.recent_orders,
       totalValue: isSuperadmin ? Number(stats.current_total_value || 0) : undefined,
+      retailValue: isSuperadmin ? Number(stats.current_retail_value || 0) : undefined,
       totalUnits: Number(stats.current_total_units || 0),
       stockoutCount: Number(stats.stockout_count || 0),
       expiredCount: Number(stats.expired_count || 0),
       criticalStockCount: Number(stats.critical_stock_count || 0),
       lowStockCount: Number(stats.low_stock_count || 0),
       totalProducts: Number(stats.total_products || 0),
-      monthly: result.monthly
+      expiring30Days: Number(stats.expiring_30_days || 0),
+      expiring60Days: Number(stats.expiring_60_days || 0),
+      monthly: result.monthly,
+      categories: result.categories,
+      topMoving: result.top_moving,
+      deadStock: result.dead_stock
     });
   } catch (error: any) {
     console.error('Dashboard API Error:', error);

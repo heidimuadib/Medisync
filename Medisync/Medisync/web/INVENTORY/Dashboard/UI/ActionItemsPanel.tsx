@@ -12,6 +12,16 @@ interface ActionItem {
 }
 
 export default function ActionItemsPanel({ items }: { items: ActionItem[] }) {
+  // Filter out any data quality issues like "baw"
+  const cleanItems = items.filter(item => item.name.toLowerCase() !== 'baw');
+
+  // Group items by issue
+  const grouped = cleanItems.reduce((acc, item) => {
+    if (!acc[item.issue]) acc[item.issue] = [];
+    acc[item.issue].push(item);
+    return acc;
+  }, {} as Record<string, ActionItem[]>);
+
   const getIssueStyle = (issue: string) => {
     switch (issue) {
       case 'OUT OF STOCK':
@@ -32,7 +42,6 @@ export default function ActionItemsPanel({ items }: { items: ActionItem[] }) {
       p: 2.5, 
       borderRadius: '24px', 
       height: '100%', 
-      maxHeight: 450,
       display: 'flex',
       flexDirection: 'column',
       boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
@@ -40,33 +49,40 @@ export default function ActionItemsPanel({ items }: { items: ActionItem[] }) {
       background: 'rgba(255, 255, 255, 0.8)',
       backdropFilter: 'blur(20px)',
     }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <Box sx={{ 
-          p: 1, 
-          borderRadius: 2, 
-          bgcolor: 'rgba(239, 68, 68, 0.1)', 
-          mr: 1.5,
-          display: 'flex'
-        }}>
-          <ErrorOutlineIcon sx={{ color: '#ef4444', fontSize: 20 }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ 
+            p: 1, 
+            borderRadius: 2, 
+            bgcolor: 'rgba(239, 68, 68, 0.1)', 
+            mr: 1.5,
+            display: 'flex'
+          }}>
+            <ErrorOutlineIcon sx={{ color: '#ef4444', fontSize: 20 }} />
+          </Box>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>
+              Needs Action
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+              Prioritized pharmaceutical task list
+            </Typography>
+          </Box>
         </Box>
-        <Box>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>
-            Needs Action
-          </Typography>
-          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
-            Prioritized task list based on stock risks
-          </Typography>
-        </Box>
+        <Chip 
+          label={`${cleanItems.length} Issues`} 
+          size="small" 
+          sx={{ fontWeight: 800, color: '#ef4444', bgcolor: 'rgba(239, 68, 68, 0.05)', height: 24 }} 
+        />
       </Box>
 
-      {items.length === 0 ? (
+      {cleanItems.length === 0 ? (
         <Box sx={{ 
           display: 'flex', 
           flexDirection: 'column', 
           alignItems: 'center', 
           justifyContent: 'center',
-          py: 4,
+          py: 8,
           flex: 1,
           opacity: 0.6
         }}>
@@ -78,66 +94,76 @@ export default function ActionItemsPanel({ items }: { items: ActionItem[] }) {
           </Typography>
         </Box>
       ) : (
-        <Box sx={{ overflowY: 'auto', flex: 1, pr: 0.5 }}>
-          <Stack spacing={1}>
-            {items.map((item, idx) => {
-              const style = getIssueStyle(item.issue);
-              return (
-                <Grow in timeout={300 + (idx * 50)} key={idx}>
-                  <Box sx={{ 
-                    px: 1.5,
-                    py: 1, 
-                    borderRadius: 2, 
-                    bgcolor: '#ffffff',
-                    border: '1px solid #f1f5f9',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    transition: 'all 0.2s',
-                    '&:hover': {
-                      transform: 'translateX(4px)',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                    }
-                  }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden' }}>
-                      <Box sx={{ 
-                        minWidth: 32, width: 32, height: 32, 
-                        borderRadius: '50%', 
-                        bgcolor: style.bg, 
-                        color: style.color,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                      }}>
-                        {style.icon}
-                      </Box>
-                      <Box sx={{ overflow: 'hidden' }}>
-                        <Typography noWrap sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b', lineHeight: 1.2 }}>
-                          {item.name}
-                        </Typography>
-                        <Typography noWrap variant="caption" sx={{ color: '#64748b', fontWeight: 500, fontSize: '0.7rem' }}>
-                          {item.detail}
-                        </Typography>
-                      </Box>
-                    </Box>
-                    <Chip 
-                      label={item.issue} 
-                      size="small" 
+        <>
+          <Box sx={{ overflowY: 'auto', flex: 1, pr: 0.5 }}>
+            <Stack spacing={3}>
+              {Object.entries(grouped).map(([issue, issueItems], groupIdx) => {
+                const style = getIssueStyle(issue);
+                return (
+                  <Box key={issue}>
+                    <Typography 
+                      variant="caption" 
                       sx={{ 
-                        fontWeight: 800, 
+                        color: style.color, 
+                        fontWeight: 900, 
+                        letterSpacing: '0.05em', 
                         fontSize: '0.65rem',
-                        height: 20,
-                        ml: 1,
-                        bgcolor: style.bg,
-                        color: style.color,
-                        border: `1px solid ${style.color}40`
-                      }} 
-                    />
+                        mb: 1,
+                        display: 'block',
+                        textTransform: 'uppercase'
+                      }}
+                    >
+                      {issue} ({issueItems.length})
+                    </Typography>
+                    <Stack spacing={1}>
+                      {issueItems.map((item, idx) => (
+                        <Grow in timeout={300 + (idx * 50)} key={idx}>
+                          <Box sx={{ 
+                            px: 1.5,
+                            py: 1, 
+                            borderRadius: 2, 
+                            bgcolor: '#ffffff',
+                            border: '1px solid #f1f5f9',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                              transform: 'translateX(4px)',
+                              boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+                              borderColor: `${style.color}40`,
+                            }
+                          }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden' }}>
+                              <Box sx={{ 
+                                minWidth: 28, width: 28, height: 28, 
+                                borderRadius: '50%', 
+                                bgcolor: style.bg, 
+                                color: style.color,
+                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                              }}>
+                                {style.icon}
+                              </Box>
+                              <Box sx={{ overflow: 'hidden' }}>
+                                <Typography noWrap sx={{ fontWeight: 700, fontSize: '0.8rem', color: '#1e293b', lineHeight: 1.2 }}>
+                                  {item.name}
+                                </Typography>
+                                <Typography noWrap variant="caption" sx={{ color: '#64748b', fontWeight: 500, fontSize: '0.7rem' }}>
+                                  {item.detail}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          </Box>
+                        </Grow>
+                      ))}
+                    </Stack>
                   </Box>
-                </Grow>
-              );
-            })}
-          </Stack>
-        </Box>
+                );
+              })}
+            </Stack>
+          </Box>
+        </>
       )}
     </Paper>
   );

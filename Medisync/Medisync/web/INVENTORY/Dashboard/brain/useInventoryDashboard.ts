@@ -26,6 +26,7 @@ export function useInventoryDashboard() {
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
   const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
   const [totalValue, setTotalValue] = useState<number | undefined>(undefined);
+  const [retailValue, setRetailValue] = useState<number | undefined>(undefined);
   const [totalUnits, setTotalUnits] = useState<number>(0);
   const [stockoutCount, setStockoutCount] = useState<number>(0);
   const [expiredCount, setExpiredCount] = useState<number>(0);
@@ -33,6 +34,11 @@ export function useInventoryDashboard() {
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [totalProducts, setTotalProducts] = useState<number>(0);
   const [monthly, setMonthly] = useState<any>(null);
+  const [expiring30Days, setExpiring30Days] = useState<number>(0);
+  const [expiring60Days, setExpiring60Days] = useState<number>(0);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [topMoving, setTopMoving] = useState<any[]>([]);
+  const [deadStock, setDeadStock] = useState<any[]>([]);
 
   const fetchDashboardData = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -43,6 +49,7 @@ export function useInventoryDashboard() {
       setActionItems(data.actionItems || []);
       setRecentOrders(data.recentOrders || []);
       setTotalValue(data.totalValue);
+      setRetailValue(data.retailValue);
       setTotalUnits(data.totalUnits || 0);
       setStockoutCount(data.stockoutCount || 0);
       setExpiredCount(data.expiredCount || 0);
@@ -50,6 +57,11 @@ export function useInventoryDashboard() {
       setLowStockCount(data.lowStockCount || 0);
       setTotalProducts(data.totalProducts || 0);
       setMonthly(data.monthly);
+      setExpiring30Days(data.expiring30Days || 0);
+      setExpiring60Days(data.expiring60Days || 0);
+      setCategories(data.categories || []);
+      setTopMoving(data.topMoving || []);
+      setDeadStock(data.deadStock || []);
       
       setError(null);
     } catch (err: any) {
@@ -88,6 +100,7 @@ export function useInventoryDashboard() {
     actionItems,
     recentOrders,
     totalValue, 
+    retailValue,
     totalUnits, 
     stockoutCount,
     expiredCount,
@@ -95,6 +108,11 @@ export function useInventoryDashboard() {
     lowStockCount,
     totalProducts,
     monthly,
+    expiring30Days,
+    expiring60Days,
+    categories,
+    topMoving,
+    deadStock,
     refetch: () => fetchDashboardData(true) 
   };
 }

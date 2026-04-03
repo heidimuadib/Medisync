@@ -54,9 +54,6 @@ export default function ProductList() {
         if (!Number.isNaN(n)) out[k] = n;
         continue;
       }
-      if (['supplier_id'].includes(k)) {
-        if (typeof v === 'string' && v.trim().length === 0) continue;
-      }
       out[k] = v;
     }
     return out;

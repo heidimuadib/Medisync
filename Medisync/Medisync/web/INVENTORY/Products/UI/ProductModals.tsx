@@ -5,7 +5,7 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 
 export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage, submitting }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; submitting?: boolean; }) => {
-  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
+  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
@@ -18,7 +18,6 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         generic_name: product.generic_name || '',
         category: product.category || '',
         subcategory: product.subcategory || '',
-        supplier_id: '',
         sell_price: product.sell_price ?? '',
         cost_price: product.cost_price ?? '0',
         reorder_point: product.reorder_point ?? '0',
@@ -36,7 +35,7 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         setImagePreview('');
       }
     } else {
-      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
+      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
       setImagePreview('');
     }
     setImageFile(null);

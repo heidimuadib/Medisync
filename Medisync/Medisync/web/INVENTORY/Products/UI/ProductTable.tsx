@@ -22,7 +22,6 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
           <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #e8f0fe 0%, #e0e7ef 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Generic Name</TableCell>
           <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Category</TableCell>
           <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Subcategory</TableCell>
-          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Supplier</TableCell>
           <TableCell align="right" sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Sell Price</TableCell>
           <TableCell align="center" sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Status</TableCell>
           <TableCell align="center" width={160} sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #e0e7ef 0%, #dbeafe 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Actions</TableCell>
@@ -35,7 +34,6 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
             <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.generic_name}</TableCell>
             <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.category}</TableCell>
             <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.subcategory}</TableCell>
-            <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.supplier || '-'}</TableCell>
             <TableCell align="right" sx={{ opacity: product.is_active ? 1 : 0.5 }}>₱{Number(product.sell_price).toFixed(2)}</TableCell>
             <TableCell align="center">
               <Chip

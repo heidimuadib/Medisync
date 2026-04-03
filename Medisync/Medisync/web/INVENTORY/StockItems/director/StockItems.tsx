@@ -205,7 +205,7 @@ export default function StockItems() {
       </Box>
 
       {/* Scrollable Content Area */}
-      <Box sx={{ px: 3, pb: 0, pt: 1, flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <Box sx={{ px: 3, pb: 3, pt: 1, flex: 1, display: 'flex', flexDirection: 'column' }}>
 
       {/* Stats Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
@@ -354,13 +354,28 @@ export default function StockItems() {
         sx={{
           borderRadius: 4,
           flex: 1,
-          height: '100%',
-          overflow: 'auto',
-          mb: 3,
           boxShadow: '0 8px 32px rgba(59,130,246,0.10)',
           background: 'rgba(255,255,255,0.85)',
           backdropFilter: 'blur(20px)',
           border: '1px solid #e0e7ef',
+          mb: 0,
+          /* Custom Premium Scrollbar */
+          '&::-webkit-scrollbar': {
+            width: '8px',
+            height: '8px',
+          },
+          '&::-webkit-scrollbar-track': {
+            background: '#f1f5f9',
+            borderRadius: '10px',
+          },
+          '&::-webkit-scrollbar-thumb': {
+            background: '#cbd5e1',
+            borderRadius: '10px',
+            border: '2px solid #f1f5f9',
+          },
+          '&::-webkit-scrollbar-thumb:hover': {
+            background: '#94a3b8',
+          },
         }}
       >
         {loading ? (
