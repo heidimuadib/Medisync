@@ -29,6 +29,7 @@ import {
   Download as DownloadIcon,
   FilterList as FilterIcon,
   History as HistoryIcon,
+  Block as VoidIcon,
 } from '@mui/icons-material';
 import api from '../../../src/services/api';
 import { useSocket } from '../../../src/context/SocketContext';
@@ -41,6 +42,7 @@ type Sale = {
   paymentType: string;
   cashReceived: number;
   changeGiven: number;
+  status: string;
   cashierId: string;
   cashierName: string;
   cashierEmail: string;
@@ -134,6 +136,21 @@ export default function SalesHistory() {
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+
+  const handleVoidSale = async (id: string) => {
+    if (!confirm('Are you sure you want to VOID this sale? Stock will be restored and the sale will be marked as invalid.')) {
+      return;
+    }
+    
+    try {
+      await api.delete(`/pos/sales/${id}`);
+      alert('Sale voided successfully.');
+      fetchSales();
+    } catch (error: any) {
+      console.error('Error voiding sale:', error);
+      alert(error.response?.data?.message || 'Failed to void sale.');
+    }
   };
 
   const formatCurrency = (amount: number) => {
@@ -498,6 +515,15 @@ export default function SalesHistory() {
                     fontSize: '0.875rem',
                     borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
                   }}>
+                    Status
+                  </TableCell>
+                  <TableCell sx={{ 
+                    fontWeight: 800, 
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '0.875rem',
+                    borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                  }}>
                     Date & Time
                   </TableCell>
                   <TableCell sx={{ 
@@ -564,6 +590,20 @@ export default function SalesHistory() {
                       </Typography>
                     </TableCell>
                     <TableCell>
+                      <Chip
+                        label={(sale.status || 'COMPLETED').toUpperCase()}
+                        size="small"
+                        sx={{
+                          fontWeight: 700,
+                          bgcolor: sale.status === 'VOIDED' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
+                          color: sale.status === 'VOIDED' ? '#b91c1c' : '#047857',
+                          border: `1px solid ${sale.status === 'VOIDED' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)'}`,
+                          fontSize: '0.7rem',
+                          height: 20,
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell>
                       <Typography variant="body2" sx={{ color: '#1e293b', fontWeight: 500 }}>
                         {formatDate(sale.saleDate)}
                       </Typography>
@@ -614,6 +654,24 @@ export default function SalesHistory() {
                       >
                         <ViewIcon fontSize="small" />
                       </IconButton>
+                      {sale.status !== 'VOIDED' && (
+                        <IconButton
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleVoidSale(sale.id);
+                          }}
+                          sx={{ 
+                            color: '#ef4444',
+                            '&:hover': {
+                              bgcolor: 'rgba(239, 68, 68, 0.1)',
+                              color: '#dc2626',
+                            },
+                          }}
+                        >
+                          <VoidIcon fontSize="small" />
+                        </IconButton>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

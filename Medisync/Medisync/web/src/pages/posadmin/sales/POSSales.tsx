@@ -41,6 +41,12 @@ import { useAuth } from '../../../context/AuthContext';
 import SaleDetailsModal from '../../../../POS/pos/UI/SaleDetailsModal';
 import SalesTrendsChart from '../dashboard/UI/SalesTrendsChart';
 import InventoryIcon from '@mui/icons-material/Inventory';
+import { 
+  exportSalesHistoryToPDF, 
+  exportSalesHistoryToExcel, 
+  exportSalesHistoryToCSV,
+  SaleRecord
+} from '../reports/utils/exportUtils';
 
 type Sale = {
   id: string;
@@ -241,11 +247,30 @@ export default function POSSales() {
   };
 
   const handleExportExcel = () => {
-    alert('Excel export feature coming soon!');
+    exportSalesHistoryToExcel({
+      sales,
+      startDate,
+      endDate,
+      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined
+    });
   };
 
   const handleExportPDF = () => {
-    alert('PDF export feature coming soon!');
+    exportSalesHistoryToPDF({
+      sales,
+      startDate,
+      endDate,
+      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined
+    });
+  };
+
+  const handleExportCSV = () => {
+    exportSalesHistoryToCSV({
+      sales,
+      startDate,
+      endDate,
+      cashierName: selectedCashier ? cashiers.find(c => c.id === selectedCashier)?.name : undefined
+    });
   };
 
   const formatDate = (dateString: string) => {
@@ -586,8 +611,18 @@ export default function POSSales() {
                 }}
                 sx={{ color: '#1e293b', fontWeight: 600 }}
               >
-                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
+                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#ef4444' }} />
                 Export to PDF
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  handleExportCSV();
+                  setExportAnchor(null);
+                }}
+                sx={{ color: '#1e293b', fontWeight: 600 }}
+              >
+                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#3b82f6' }} />
+                Export to CSV
               </MenuItem>
             </Menu>
           </Box>

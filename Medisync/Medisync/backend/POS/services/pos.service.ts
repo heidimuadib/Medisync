@@ -1,6 +1,43 @@
 import { pool } from '../../src/config/database.js';
 import { socketService } from '../../src/services/socket.service.js';
 
+// Schema-Sync: Ensure POS tables have status and cost_price columns
+async function syncPOSSchema() {
+  try {
+    // Add status to pos_sales
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'pos_sales' AND column_name = 'status') THEN
+          ALTER TABLE pos_sales ADD COLUMN status VARCHAR(20) DEFAULT 'COMPLETED';
+        END IF;
+      END $$;
+    `);
+
+    // Add cost_price to pos_sales_items
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'pos_sales_items' AND column_name = 'cost_price') THEN
+          ALTER TABLE pos_sales_items ADD COLUMN cost_price NUMERIC(10, 2);
+          
+          -- Backfill cost_price from inventory_products for existing items
+          UPDATE pos_sales_items si
+          SET cost_price = p.cost_price
+          FROM inventory_products p
+          WHERE si.product_id = p.id AND si.cost_price IS NULL;
+        END IF;
+      END $$;
+    `);
+    console.log('POS Schema Sync: Status and Cost Price columns ensured.');
+  } catch (err) {
+    console.error('POS Schema Sync Failed:', err);
+  }
+}
+
+// Initial sync
+syncPOSSchema();
+
 // Service functions for POS business logic
 export function searchProductsService(query: string) {
   // TODO: Implement search logic
@@ -162,9 +199,9 @@ export async function processPaymentService(transaction: any) {
         // Insert line item
       await client.query(
           `INSERT INTO pos_sales_items (
-            sale_id, product_id, batch_no, quantity, sell_price, subtotal
+            sale_id, product_id, batch_no, quantity, sell_price, subtotal, cost_price
         ) VALUES (
-            $1, $2, $3, $4, $5, $6
+            $1, $2, $3, $4, $5, $6, $7
         )`,
         [
             saleId,
@@ -172,7 +209,8 @@ export async function processPaymentService(transaction: any) {
             item.batchNo,
           item.quantity,
           item.unitPrice,
-            item.lineTotal
+            item.lineTotal,
+          item.costPrice || null // Use costPrice from frontend if provided
         ]
       );
       
@@ -228,9 +266,9 @@ export async function processPaymentService(transaction: any) {
           const lineSubtotal = decrementAmount * unitPrice;
           await client.query(
             `INSERT INTO pos_sales_items (
-              sale_id, product_id, batch_no, quantity, sell_price, subtotal
+              sale_id, product_id, batch_no, quantity, sell_price, subtotal, cost_price
             ) VALUES (
-              $1, $2, $3, $4, $5, $6
+              $1, $2, $3, $4, $5, $6, $7
             )`,
             [
               saleId,
@@ -238,7 +276,8 @@ export async function processPaymentService(transaction: any) {
               batch.batch_no,
               decrementAmount,
               unitPrice,
-              lineSubtotal
+              lineSubtotal,
+              batch.cost_price // Actual cost captured at time of sale
             ]
           );
           

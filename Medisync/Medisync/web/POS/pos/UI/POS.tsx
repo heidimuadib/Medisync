@@ -20,8 +20,7 @@ import {
   Search as SearchIcon,
   Logout as LogoutIcon,
   History as HistoryIcon,
-  Assessment as ReportsIcon,
-  Settings as SettingsIcon
+  Assessment as ReportsIcon
 } from '@mui/icons-material';
 import ProductSearch from './ProductSearch';
 import CheckoutPanel from './CheckoutPanel';
@@ -30,6 +29,7 @@ import BatchCostWarningModal from './BatchCostWarningModal';
 import ProductCard from './ProductCard';
 import CategoryBar from './CategoryBar';
 import SalesHistory from './SalesHistory';
+import POSReports from '../../../src/pages/posadmin/reports/POSReports';
 import { useProductList, Product } from '../../../INVENTORY/Products/brain/useProductList';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useSocket } from '../../../src/context/SocketContext';
@@ -78,12 +78,10 @@ export default function POS() {
     };
   }, [socket, fetchSuppliers]);
 
-  // Navigation tabs
   const navigationTabs = [
     { id: 'pos', label: 'POS', icon: <POSIcon /> },
     { id: 'sales-history', label: 'Sales History', icon: <HistoryIcon /> },
     { id: 'reports', label: 'Reports', icon: <ReportsIcon /> },
-    { id: 'settings', label: 'Settings', icon: <SettingsIcon /> },
   ];
 
   // Dynamically generate categories from products table
@@ -455,8 +453,8 @@ export default function POS() {
               )}
             </Box>
 
-            {/* Search and Filters Container - Hide on Sales History tab */}
-            {currentTab !== 1 && (
+            {/* Search and Filters Container - Only show on POS tab */}
+            {currentTab === 0 && (
               <Box sx={{
                 p: 3,
                 pt: 2,
@@ -611,10 +609,13 @@ export default function POS() {
 
           {/* Main Content */}
           <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', bgcolor: '#f8fafc', position: 'relative' }}>
-            {/* Show Sales History when tab 1 is selected */}
             {currentTab === 1 ? (
               <Box sx={{ flex: 1, overflow: 'hidden' }}>
                 <SalesHistory />
+              </Box>
+            ) : currentTab === 2 ? (
+              <Box sx={{ flex: 1, overflow: 'hidden' }}>
+                <POSReports />
               </Box>
             ) : (
               <>

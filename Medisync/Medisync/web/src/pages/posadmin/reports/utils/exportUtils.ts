@@ -2,6 +2,25 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 
+export interface SaleRecord {
+  id: string;
+  saleDate: string;
+  totalAmount: number;
+  paymentType: string;
+  cashReceived: number;
+  changeGiven: number;
+  cashierId: string;
+  cashierName: string;
+  cashierEmail: string;
+}
+
+interface SalesHistoryExportData {
+  sales: SaleRecord[];
+  startDate?: string;
+  endDate?: string;
+  cashierName?: string;
+}
+
 interface ProductReport {
   productId: string;
   productName: string;
@@ -11,6 +30,7 @@ interface ProductReport {
   timesSold: number;
   totalQuantity: number;
   totalRevenue: number;
+  totalProfit: number;
   avgSellPrice: number;
   minSellPrice: number;
   maxSellPrice: number;
@@ -21,12 +41,15 @@ interface TimePeriodReport {
   periodLabel: string;
   transactionCount: number;
   totalRevenue: number;
+  totalProfit: number;
   avgTransactionValue: number;
   cashierCount: number;
 }
 
 interface SummaryStats {
   totalRevenue: number;
+  totalProfit: number;
+  profitMargin: number;
   totalTransactions: number;
   totalQuantity: number;
   avgTicket: number;
@@ -73,6 +96,10 @@ export const exportToPDF = (data: ExportData) => {
   startY += 6;
   doc.text(`Total Sales: ₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
   startY += 5;
+  doc.text(`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
+  startY += 5;
+  doc.text(`Overall Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`, 14, startY);
+  startY += 5;
   doc.text(`Total Transactions: ${data.summaryStats.totalTransactions.toLocaleString()}`, 14, startY);
   startY += 5;
   doc.text(`Items Sold: ${data.summaryStats.totalQuantity.toLocaleString()}`, 14, startY);
@@ -92,6 +119,7 @@ export const exportToPDF = (data: ExportData) => {
     { header: 'Times Sold', dataKey: 'timesSold' },
     { header: 'Quantity', dataKey: 'totalQuantity' },
     { header: 'Revenue', dataKey: 'totalRevenue' },
+    { header: 'Profit', dataKey: 'totalProfit' },
   ];
   
   const productData = data.products.map(p => ({
@@ -100,6 +128,7 @@ export const exportToPDF = (data: ExportData) => {
     timesSold: p.timesSold,
     totalQuantity: p.totalQuantity,
     totalRevenue: `₱${p.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    totalProfit: `₱${p.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   }));
   
   autoTable(doc, {
@@ -191,6 +220,8 @@ export const exportToExcel = (data: ExportData) => {
   // Add summary
   headerRows.push(['Summary']);
   headerRows.push([`Total Sales: ₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+  headerRows.push([`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+  headerRows.push([`Gross Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`]);
   headerRows.push([`Total Transactions: ${data.summaryStats.totalTransactions.toLocaleString()}`]);
   headerRows.push([`Items Sold: ${data.summaryStats.totalQuantity.toLocaleString()}`]);
   headerRows.push([`Average Ticket: ₱${data.summaryStats.avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
@@ -198,7 +229,7 @@ export const exportToExcel = (data: ExportData) => {
   
   // Add products section
   headerRows.push(['Top Products by Revenue']);
-  headerRows.push(['Product', 'Generic Name', 'Category', 'Times Sold', 'Quantity', 'Revenue', 'Avg Price']);
+  headerRows.push(['Product', 'Generic Name', 'Category', 'Times Sold', 'Quantity', 'Revenue', 'Profit', 'Avg Price']);
   
   const productRows = data.products.map(p => [
     p.productName,
@@ -207,6 +238,7 @@ export const exportToExcel = (data: ExportData) => {
     p.timesSold,
     p.totalQuantity,
     p.totalRevenue,
+    p.totalProfit,
     p.avgSellPrice,
   ]);
   
@@ -270,6 +302,8 @@ export const exportToCSV = (data: ExportData) => {
   
   csv += 'Summary\n';
   csv += `Total Sales,₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n`;
+  csv += `Gross Profit,₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n`;
+  csv += `Gross Margin,${data.summaryStats.profitMargin.toFixed(1)}%\n`;
   csv += `Total Transactions,${data.summaryStats.totalTransactions.toLocaleString()}\n`;
   csv += `Items Sold,${data.summaryStats.totalQuantity.toLocaleString()}\n`;
   csv += `Average Ticket,₱${data.summaryStats.avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n\n`;
@@ -298,6 +332,112 @@ export const exportToCSV = (data: ExportData) => {
   link.style.visibility = 'hidden';
   
   document.body.appendChild(link);
-  link.click();
   document.body.removeChild(link);
+};
+
+export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
+  const doc = new jsPDF();
+  
+  doc.setFontSize(18);
+  doc.setFont('helvetica', 'bold');
+  doc.text('POS Sales History', 14, 20);
+  
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  const dateRange = `Period: ${data.startDate || 'All Time'} to ${data.endDate || 'Present'}`;
+  doc.text(dateRange, 14, 28);
+  
+  if (data.cashierName) {
+    doc.text(`Cashier: ${data.cashierName}`, 14, 34);
+  }
+  
+  doc.setFontSize(9);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 14, data.cashierName ? 40 : 34);
+  
+  const startY = data.cashierName ? 48 : 42;
+  
+  const columns = [
+    { header: 'Date & Time', dataKey: 'saleDate' },
+    { header: 'Sale ID', dataKey: 'id' },
+    { header: 'Cashier', dataKey: 'cashierName' },
+    { header: 'Type', dataKey: 'paymentType' },
+    { header: 'Amount', dataKey: 'totalAmount' },
+  ];
+  
+  const tableData = data.sales.map(s => ({
+    saleDate: new Date(s.saleDate).toLocaleString(),
+    id: s.id.substring(0, 8),
+    cashierName: s.cashierName,
+    paymentType: s.paymentType.toUpperCase(),
+    totalAmount: `₱${s.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+  }));
+  
+  autoTable(doc, {
+    startY: startY,
+    head: [columns.map(col => col.header)],
+    body: tableData.map(row => columns.map(col => row[col.dataKey as keyof typeof row])),
+    styles: { fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [59, 130, 246], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    margin: { top: 10, left: 14, right: 14 },
+  });
+  
+  const fileName = `sales-history_${new Date().toISOString().split('T')[0]}.pdf`;
+  doc.save(fileName);
+};
+
+export const exportSalesHistoryToExcel = (data: SalesHistoryExportData) => {
+  const wb = XLSX.utils.book_new();
+  
+  const headerRows = [
+    ['POS Sales History'],
+    [`Period: ${data.startDate || 'All Time'} to ${data.endDate || 'Present'}`],
+    [data.cashierName ? `Cashier: ${data.cashierName}` : 'All Cashiers'],
+    [`Generated: ${new Date().toLocaleString()}`],
+    [],
+    ['Date & Time', 'Sale ID', 'Cashier', 'Payment Type', 'Total Amount', 'Cash Received', 'Change Given']
+  ];
+  
+  const rows = data.sales.map(s => [
+    new Date(s.saleDate).toLocaleString(),
+    s.id,
+    s.cashierName,
+    s.paymentType.toUpperCase(),
+    s.totalAmount,
+    s.cashReceived,
+    s.changeGiven
+  ]);
+  
+  const ws = XLSX.utils.aoa_to_sheet([...headerRows, ...rows]);
+  ws['!cols'] = [
+    { wch: 22 }, // Date
+    { wch: 15 }, // ID
+    { wch: 20 }, // Cashier
+    { wch: 12 }, // Type
+    { wch: 15 }, // Amount
+    { wch: 15 }, // Cash
+    { wch: 15 }, // Change
+  ];
+  
+  XLSX.utils.book_append_sheet(wb, ws, 'Sales History');
+  XLSX.writeFile(wb, `sales-history_${new Date().toISOString().split('T')[0]}.xlsx`);
+};
+
+export const exportSalesHistoryToCSV = (data: SalesHistoryExportData) => {
+  let csv = 'POS Sales History\n';
+  csv += `Period,${data.startDate || 'All Time'} to ${data.endDate || 'Present'}\n`;
+  csv += `Cashier,${data.cashierName || 'All Cashiers'}\n`;
+  csv += `Generated,${new Date().toLocaleString()}\n\n`;
+  
+  csv += 'Date,Sale ID,Cashier,Payment Type,Total Amount\n';
+  data.sales.forEach(s => {
+    csv += `"${new Date(s.saleDate).toLocaleString()}","${s.id}","${s.cashierName}","${s.paymentType.toUpperCase()}",${s.totalAmount}\n`;
+  });
+  
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `sales-history_${new Date().toISOString().split('T')[0]}.csv`);
+  link.click();
 };

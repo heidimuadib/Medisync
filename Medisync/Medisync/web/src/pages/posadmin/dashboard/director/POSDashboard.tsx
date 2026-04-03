@@ -36,7 +36,12 @@ export default function POSDashboard() {
       </Box>
 
       <Box sx={{ position: 'sticky', top: 0, zIndex: 1000, bgcolor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(0,0,0,0.06)', p: { xs: 2, md: 2.5 }, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-        <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b' }}>POS Dashboard</Typography>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b' }}>POS Dashboard</Typography>
+          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, display: 'block', mt: -0.5 }}>
+            {user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' ? 'Overview of all pharmacy sales' : 'Performance of your processed sales'}
+          </Typography>
+        </Box>
         <MonthYearFilter month={filter.month} year={filter.year} onChange={setFilter} />
       </Box>
 
