@@ -168,25 +168,35 @@ export default function POSSales() {
   };
 
   const fetchStats = async () => {
-    // Check if user is authenticated
-    if (!user) {
-      console.warn('User not authenticated, skipping stats fetch');
-      return;
-    }
-
+    if (!user) return;
     setStatsLoading(true);
     try {
       const params: any = {};
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
+      if (selectedCashier) params.cashierId = selectedCashier;
 
       const response = await api.get('/pos/sales/stats/summary', { params });
       setStats(response.data);
     } catch (error: any) {
       console.error('Error fetching stats:', error);
-      // Don't show alert if it's a 401 - the interceptor will handle redirect
     } finally {
       setStatsLoading(false);
+    }
+  };
+
+  const fetchTrends = async () => {
+    if (!user) return;
+    try {
+      const params: any = {};
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+      if (selectedCashier) params.cashierId = selectedCashier;
+
+      const res = await api.get('/pos-dashboard/sales-trends', { params });
+      setTrends(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      setTrends([]);
     }
   };
 
@@ -197,35 +207,27 @@ export default function POSSales() {
       setCashiers(response.data || []);
     } catch (error: any) {
       console.error('Error fetching cashiers:', error);
-      // Don't show alert if it's a 401 - the interceptor will handle redirect
     }
   };
 
+  useEffect(() => {
+    // Initial fetch for non-filter dependent data
+    if (user && isAdmin) {
+      fetchCashiers();
+    }
+  }, [user, isAdmin]);
 
   useEffect(() => {
-    const fetchTrends = async () => {
-      if (!user) return;
-      try {
-        const res = await api.get('/pos-dashboard/sales-trends');
-        setTrends(Array.isArray(res.data) ? res.data : []);
-      } catch {
-        setTrends([]);
-      }
-    };
-    fetchTrends();
-  }, [user]);
-
-  useEffect(() => {
-    // Refresh when filters change - Dynamic and Working
+    // Global filter synchronization manager
     if (user) {
       const timeoutId = setTimeout(() => {
         fetchSales();
         fetchStats();
-        if (isAdmin) fetchCashiers();
-      }, 400); // 400ms debounce for typing and smooth selection
+        fetchTrends();
+      }, 400); // 400ms debounce
       return () => clearTimeout(timeoutId);
     }
-  }, [startDate, endDate, selectedCashier, selectedPaymentType, searchTerm, user, page, rowsPerPage, isAdmin]);
+  }, [startDate, endDate, selectedCashier, selectedPaymentType, searchTerm, user, page, rowsPerPage]);
 
   const handleSearch = () => {
     setPage(0);
@@ -707,9 +709,29 @@ export default function POSSales() {
         )}
       </Box>
 
-      {/* SALES ANALYTICS */}
+      {/* MAIN SCROLLABLE CONTENT */}
+      <Box sx={{
+        flex: 1,
+        overflow: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none',
+        pb: 4
+      }}>
+        {/* SALES ANALYTICS */}
       {stats && (
-        <Box sx={{ p: 3, pt: 2, pb: 2, position: 'relative', zIndex: 10 }}>
+        <Box sx={{ 
+          p: 3, 
+          pt: 2, 
+          pb: 2, 
+          position: 'relative', 
+          zIndex: 10,
+          transition: 'all 0.3s ease',
+          opacity: statsLoading ? 0.8 : 1,
+          filter: statsLoading ? 'blur(2px)' : 'none',
+        }}>
           <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b', mb: 2 }}>
             SALES ANALYTICS
           </Typography>
@@ -967,159 +989,151 @@ export default function POSSales() {
             </Grid>
           </Grid>
 
-          {/* Sales Trend Chart */}
-          {trends.length > 0 && (
-            <Box sx={{ mt: 3 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1e293b', mb: 1.5 }}>Revenue Chart</Typography>
-              <SalesTrendsChart data={trends} />
+          {/* Sales Insights: Top Products & Cashier Performance */}
+          {(stats.topProducts.length > 0 || (isAdmin && stats.cashierStats.length > 0)) && (
+            <Box sx={{ mt: 3, mb: 4 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <PeopleIcon sx={{ color: '#3b82f6' }} /> Sales Insights & Performance
+              </Typography>
+              <Grid container spacing={3}>
+                {/* Cashier Stats (Admin Only) */}
+                {isAdmin && stats.cashierStats.length > 0 && (
+                  <Grid item xs={12} md={stats.topProducts.length > 0 ? 6 : 12}>
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: 3,
+                        borderRadius: 5,
+                        background: 'rgba(255, 255, 255, 0.7)',
+                        backdropFilter: 'blur(20px) saturate(180%)',
+                        border: '1px solid rgba(255, 255, 255, 0.5)',
+                        boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+                        height: '100%',
+                        transition: 'all 0.3s ease',
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+                        <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(139, 92, 246, 0.1)', color: '#8b5cf6', display: 'flex' }}>
+                          <PeopleIcon sx={{ fontSize: 22 }} />
+                        </Box>
+                        <Box>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '0.85rem' }}>
+                            Cashier Performance
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+                            Transactions & sales per staff
+                          </Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        {stats.cashierStats.map((cashier, index) => (
+                          <Box
+                            key={cashier.cashierId}
+                            sx={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              p: 2,
+                              borderRadius: 3,
+                              bgcolor: index === 0 ? 'rgba(139, 92, 246, 0.05)' : 'rgba(255, 255, 255, 0.3)',
+                              border: index === 0 ? '1px solid rgba(139, 92, 246, 0.2)' : '1px solid rgba(0, 0, 0, 0.02)',
+                              transition: 'all 0.2s ease',
+                              '&:hover': {
+                                transform: 'translateX(4px)'
+                              }
+                            }}
+                          >
+                            <Box>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b' }}>
+                                {cashier.cashierName}
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                                {cashier.transactionCount} txns • {cashier.cashierEmail}
+                              </Typography>
+                            </Box>
+                            <Typography variant="body2" sx={{ fontWeight: 900, color: '#3b82f6', fontSize: '1rem' }}>
+                              {formatCurrency(cashier.totalSales)}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Box>
+                    </Paper>
+                  </Grid>
+                )}
+
+                {/* Top Products */}
+                {stats.topProducts.length > 0 && (
+                  <Grid item xs={12} md={isAdmin && stats.cashierStats.length > 0 ? 6 : 12}>
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: 3,
+                        borderRadius: 5,
+                        background: 'rgba(255, 255, 255, 0.7)',
+                        backdropFilter: 'blur(20px) saturate(180%)',
+                        border: '1px solid rgba(255, 255, 255, 0.5)',
+                        boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+                        height: '100%',
+                        transition: 'all 0.3s ease',
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+                        <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', display: 'flex' }}>
+                          <TrendingUpIcon sx={{ fontSize: 22 }} />
+                        </Box>
+                        <Box>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '0.85rem' }}>
+                            Top Selling Products
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+                            Best performing items
+                          </Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        {stats.topProducts.map((product, index) => (
+                          <Box
+                            key={index}
+                            sx={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              p: 2,
+                              borderRadius: 3,
+                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'rgba(255, 255, 255, 0.3)',
+                              border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : '1px solid rgba(0, 0, 0, 0.02)',
+                              transition: 'all 0.2s ease',
+                              '&:hover': {
+                                transform: 'translateX(4px)'
+                              }
+                            }}
+                          >
+                            <Box>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b' }}>
+                                {product.productName}
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                                {product.totalQuantity} units • {product.timesSold} sales
+                              </Typography>
+                            </Box>
+                            <Typography variant="body2" sx={{ fontWeight: 900, color: '#059669', fontSize: '1rem' }}>
+                              {formatCurrency(product.totalRevenue)}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Box>
+                    </Paper>
+                  </Grid>
+                )}
+              </Grid>
             </Box>
           )}
 
-          {/* Sales Insights: Top Products & Cashier Performance */}
-          {(stats.topProducts.length > 0 || (isAdmin && stats.cashierStats.length > 0)) && (
-            <Box sx={{ mt: 3 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1e293b', mb: 1.5 }}>Sales Insights</Typography>
-              <Grid container spacing={2}>
-              {/* Top Products */}
-              {stats.topProducts.length > 0 && (
-                <Grid item xs={12} md={isAdmin && stats.cashierStats.length > 0 ? 6 : 12}>
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 3,
-                      borderRadius: 5,
-                      background: 'rgba(255, 255, 255, 0.7)',
-                      backdropFilter: 'blur(20px) saturate(180%)',
-                      border: '1px solid rgba(255, 255, 255, 0.5)',
-                      boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
-                      height: '100%',
-                      transition: 'all 0.3s ease',
-                      '&:hover': {
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 12px 40px rgba(31, 38, 135, 0.12)',
-                      },
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-                      <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', display: 'flex' }}>
-                        <TrendingUpIcon sx={{ fontSize: 22 }} />
-                      </Box>
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '0.85rem' }}>
-                          Top Selling Products
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
-                          Best performing items
-                        </Typography>
-                      </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                      {stats.topProducts.map((product, index) => (
-                        <Box
-                          key={index}
-                          sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            p: 2,
-                            borderRadius: 3,
-                            bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'rgba(255, 255, 255, 0.3)',
-                            border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : '1px solid rgba(0, 0, 0, 0.02)',
-                            transition: 'all 0.2s ease',
-                            '&:hover': {
-                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.08)' : 'rgba(255, 255, 255, 0.6)',
-                              transform: 'translateX(4px)'
-                            }
-                          }}
-                        >
-                          <Box>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b' }}>
-                              {product.productName}
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                              {product.totalQuantity} units • {product.timesSold} {product.timesSold === 1 ? 'sale' : 'sales'}
-                            </Typography>
-                          </Box>
-                          <Typography variant="body2" sx={{ fontWeight: 900, color: '#059669', fontSize: '1rem' }}>
-                            {formatCurrency(product.totalRevenue)}
-                          </Typography>
-                        </Box>
-                      ))}
-                    </Box>
-                  </Paper>
-                </Grid>
-              )}
-
-              {/* Cashier Stats (Admin Only) */}
-              {isAdmin && stats.cashierStats.length > 0 && (
-                <Grid item xs={12} md={stats.topProducts.length > 0 ? 6 : 12}>
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 3,
-                      borderRadius: 5,
-                      background: 'rgba(255, 255, 255, 0.7)',
-                      backdropFilter: 'blur(20px) saturate(180%)',
-                      border: '1px solid rgba(255, 255, 255, 0.5)',
-                      boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
-                      height: '100%',
-                      transition: 'all 0.3s ease',
-                      '&:hover': {
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 12px 40px rgba(31, 38, 135, 0.12)',
-                      },
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-                      <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(139, 92, 246, 0.1)', color: '#8b5cf6', display: 'flex' }}>
-                        <PeopleIcon sx={{ fontSize: 22 }} />
-                      </Box>
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '0.85rem' }}>
-                          Cashier Performance
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
-                          Staff contribution
-                        </Typography>
-                      </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                      {stats.cashierStats.map((cashier, index) => (
-                        <Box
-                          key={cashier.cashierId}
-                          sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            p: 2,
-                            borderRadius: 3,
-                            bgcolor: index === 0 ? 'rgba(139, 92, 246, 0.05)' : 'rgba(255, 255, 255, 0.3)',
-                            border: index === 0 ? '1px solid rgba(139, 92, 246, 0.2)' : '1px solid rgba(0, 0, 0, 0.02)',
-                            transition: 'all 0.2s ease',
-                            '&:hover': {
-                              bgcolor: index === 0 ? 'rgba(139, 92, 246, 0.08)' : 'rgba(255, 255, 255, 0.6)',
-                              transform: 'translateX(4px)'
-                            }
-                          }}
-                        >
-                          <Box>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b' }}>
-                              {cashier.cashierName}
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                              {cashier.transactionCount} {cashier.transactionCount === 1 ? 'transaction' : 'transactions'}
-                            </Typography>
-                          </Box>
-                          <Typography variant="body2" sx={{ fontWeight: 900, color: '#3b82f6', fontSize: '1rem' }}>
-                            {formatCurrency(cashier.totalSales)}
-                          </Typography>
-                        </Box>
-                      ))}
-                    </Box>
-                  </Paper>
-                </Grid>
-              )}
-              </Grid>
+          {/* Sales Trend Chart */}
+          {trends.length > 0 && (
+            <Box sx={{ mt: 3, mb: 4 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', mb: 2 }}>Revenue Trend Analysis</Typography>
+              <SalesTrendsChart data={trends} />
             </Box>
           )}
         </Box>
@@ -1127,13 +1141,8 @@ export default function POSSales() {
 
       {/* TRANSACTIONS */}
       <Box sx={{
-        flex: 1,
-        overflow: 'auto',
         px: 3,
         pb: 2,
-        '&::-webkit-scrollbar': { display: 'none' },
-        scrollbarWidth: 'none',
-        msOverflowStyle: 'none'
       }}>
         <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b', mb: 1.5, mt: 2 }}>TRANSACTIONS</Typography>
         <TableContainer
@@ -1162,21 +1171,31 @@ export default function POSSales() {
           )}
           
           <Box sx={{ 
-            transition: 'opacity 0.2s ease',
-            opacity: loading ? 0.75 : 1,
-            filter: loading ? 'blur(1px)' : 'none'
+            transition: 'all 0.3s ease',
+            opacity: loading && sales.length > 0 ? 0.75 : 1,
+            filter: loading && sales.length > 0 ? 'blur(1.5px)' : 'none',
+            minHeight: 400
           }}>
-            {sales.length === 0 && !loading ? (
-              <Box sx={{ p: 6, textAlign: 'center' }}>
-                <Typography variant="h6" sx={{ color: '#1e293b', mb: 1, fontWeight: 700 }}>
-                  No sales found
-                </Typography>
-                <Typography variant="body2" sx={{ color: '#64748b' }}>
-                  {searchTerm || startDate || endDate || selectedPaymentType || (isAdmin && selectedCashier)
-                    ? 'Try adjusting your filters or search terms'
-                    : 'Sales will appear here once transactions are completed'}
-                </Typography>
-              </Box>
+            {sales.length === 0 ? (
+              loading ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: 400, gap: 2 }}>
+                  <CircularProgress size={32} thickness={5} sx={{ color: '#3b82f6' }} />
+                  <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 600, animate: 'pulse 1.5s infinite' }}>
+                    Loading transactions...
+                  </Typography>
+                </Box>
+              ) : (
+                <Box sx={{ p: 6, textAlign: 'center' }}>
+                  <Typography variant="h6" sx={{ color: '#1e293b', mb: 1, fontWeight: 700 }}>
+                    No sales found
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#64748b' }}>
+                    {searchTerm || startDate || endDate || selectedPaymentType || (isAdmin && selectedCashier)
+                      ? 'Try adjusting your filters or search terms'
+                      : 'Sales will appear here once transactions are completed'}
+                  </Typography>
+                </Box>
+              )
             ) : (
               <Table stickyHeader>
                 <TableHead>
@@ -1365,6 +1384,8 @@ export default function POSSales() {
           />
         </Box>
       )}
+
+        </Box>
 
       {/* Sale Details Modal */}
       {selectedSale && (

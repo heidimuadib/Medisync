@@ -168,44 +168,50 @@ export const getPOSSalesTrends = async (req: Request, res: Response) => {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
     const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
-    const { month, year } = req.query;
+    const { month, year, startDate, endDate, cashierId } = req.query;
     
-    // Build date filter
-    let dateFilter = '';
-    let queryParams: any[] = [];
+    // Build dynamic conditions
+    const conditions: string[] = [];
+    const queryParams: any[] = [];
     let paramIndex = 1;
-    
-    // Role-based filtering: ADMIN and SUPERADMIN see all sales; others see only their own
-    if (!canSeeAllSales && userId) {
-      dateFilter = `WHERE s.created_by = $${paramIndex}`;
+
+    // 1. Authorization & Cashier Filter
+    if (!canSeeAllSales) {
+      // Force individual view for regular staff
+      conditions.push(`s.created_by = $${paramIndex++}`);
       queryParams.push(userId);
-      paramIndex++;
-    } else {
-      dateFilter = 'WHERE 1=1';
+    } else if (cashierId) {
+      // Allow superadmin to filter trends by specific staff
+      conditions.push(`s.created_by = $${paramIndex++}`);
+      queryParams.push(cashierId);
     }
-    
-    if (month !== undefined && month !== '' && year !== undefined && year !== '') {
+
+    // 2. Date Filtering
+    if (startDate && endDate) {
+      // Explicit range (from POS Sales page)
+      conditions.push(`DATE(s.sale_date) BETWEEN $${paramIndex++} AND $${paramIndex++}`);
+      queryParams.push(startDate, endDate);
+    } else if (month !== undefined && month !== '' && year !== undefined && year !== '') {
+      // Month/Year (from Dashboard)
       const monthNum = parseInt(month as string, 10);
       const yearNum = parseInt(year as string, 10);
       const startStr = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-01`;
       const lastDay = new Date(yearNum, monthNum + 1, 0).getDate();
       const endStr = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-      dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
+      conditions.push(`DATE(s.sale_date) BETWEEN $${paramIndex++} AND $${paramIndex++}`);
       queryParams.push(startStr, endStr);
-      paramIndex += 2;
     } else {
-      // Default to last 30 days for dashboard trend
-      const endDate = new Date();
-      const startDate = new Date();
-      startDate.setDate(endDate.getDate() - 30);
-      const y = startDate.getFullYear(), m = startDate.getMonth(), d = startDate.getDate();
-      const ey = endDate.getFullYear(), em = endDate.getMonth(), ed = endDate.getDate();
-      const startStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const endStr = `${ey}-${String(em + 1).padStart(2, '0')}-${String(ed).padStart(2, '0')}`;
-      dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
+      // Default: Last 30 days
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - 30);
+      const startStr = start.toISOString().split('T')[0];
+      const endStr = end.toISOString().split('T')[0];
+      conditions.push(`DATE(s.sale_date) BETWEEN $${paramIndex++} AND $${paramIndex++}`);
       queryParams.push(startStr, endStr);
-      paramIndex += 2;
     }
+
+    const dateFilter = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : 'WHERE 1=1';
 
     const trendsQuery = `
       SELECT 
