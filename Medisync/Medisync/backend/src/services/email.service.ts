@@ -69,13 +69,16 @@ const sendViaGmailAPI = async (options: EmailOptions): Promise<boolean> => {
 
 // Send email
 export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
-  // We are now committed to using the Gmail REST API for reliability on Render.
-  // This bypasses all SMTP port restrictions and connection timeout issues.
-  if (process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  // We use the unified config to check for credentials
+  const hasCredentials = config.googleRefreshToken && 
+    ((config.googleClientId && config.googleClientSecret) || 
+     (config.googleClientIdWeb && config.googleClientSecretWeb));
+
+  if (hasCredentials) {
     return sendViaGmailAPI(options);
   }
 
-  console.error('❌ Email configuration missing: GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, or GOOGLE_CLIENT_SECRET.');
+  console.error('❌ Email configuration missing or incomplete in environment variables.');
   return false;
 };
 
