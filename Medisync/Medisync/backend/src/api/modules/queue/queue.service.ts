@@ -136,19 +136,38 @@ export const getPatientQueueStatus = async (patientUserId?: string, email?: stri
   return await queueModel.getPatientQueueStatus(patientUserId, email, patientId);
 };
 
-export const getQueueStats = async (doctorId: string) => {
-  const combinedQueue = await getDoctorQueueDirect(doctorId);
+export const getQuickQueueStats = async (doctorId: string) => {
+  const result = await pool.query(
+    `SELECT 
+      COUNT(*) FILTER (WHERE status = 'WAITING') as waiting,
+      COUNT(*) FILTER (WHERE status = 'ARRIVED') as arrived,
+      COUNT(*) FILTER (WHERE status = 'SERVING') as serving,
+      COUNT(*) FILTER (WHERE status = 'DONE') as done,
+      COUNT(*) FILTER (WHERE status = 'CANCELLED') as cancelled,
+      COUNT(*) FILTER (WHERE status = 'SKIPPED') as skipped,
+      COUNT(*) FILTER (WHERE queue_type = 'walk-in') as walk_in_count,
+      COUNT(*) FILTER (WHERE queue_type = 'appointment') as scheduled_count
+     FROM queue 
+     WHERE doctor_id = $1 AND queue_date = CURRENT_DATE`,
+    [doctorId]
+  );
+  
+  const stats = result.rows[0];
   return {
-    total: combinedQueue.length,
-    waiting: combinedQueue.filter(p => p.status === 'WAITING').length,
-    arrived: combinedQueue.filter(p => p.status === 'ARRIVED').length,
-    serving: combinedQueue.filter(p => p.status === 'SERVING').length,
-    done: combinedQueue.filter(p => p.status === 'DONE').length,
-    cancelled: combinedQueue.filter(p => p.status === 'CANCELLED').length,
-    skipped: combinedQueue.filter(p => p.status === 'SKIPPED').length,
-    walkInCount: combinedQueue.filter(p => p.queue_type === 'walk-in').length,
-    scheduledCount: combinedQueue.filter(p => p.queue_type === 'scheduled').length
+    total: parseInt(stats.waiting) + parseInt(stats.arrived) + parseInt(stats.serving) + parseInt(stats.done) + parseInt(stats.cancelled) + parseInt(stats.skipped),
+    waiting: parseInt(stats.waiting),
+    arrived: parseInt(stats.arrived),
+    serving: parseInt(stats.serving),
+    done: parseInt(stats.done),
+    cancelled: parseInt(stats.cancelled),
+    skipped: parseInt(stats.skipped),
+    walkInCount: parseInt(stats.walk_in_count),
+    scheduledCount: parseInt(stats.scheduled_count)
   };
+};
+
+export const getQueueStats = async (doctorId: string) => {
+  return await getQuickQueueStats(doctorId);
 };
 
 export const confirmPatientAttendance = async (queueId: string) => {

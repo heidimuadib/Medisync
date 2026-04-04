@@ -66,17 +66,25 @@ const calculateQueueStats = (queue: any[]) => {
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
+    const actualDoctorId = await resolveDoctorId(doctorId);
+    
+    if (!actualDoctorId) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
 
-    // The doctorId parameter is actually the user_id, which is what doctorService.getDoctorQueue expects
-    const queue = await doctorService.getDoctorQueue(doctorId);
-
+    // Performance Nitro: 
+    // 1. Fetch only ACTIVE entries for the list (small payload)
+    // 2. Fetch STATS via optimized SQL aggregation (instant numbers)
+    const [queue, stats] = await Promise.all([
+      doctorService.getDoctorQueue(doctorId), // Still used for active list
+      queueService.getQuickQueueStats(actualDoctorId)
+    ]);
 
     // Return in the format expected by the mobile app
     const response = {
-      queue: queue,
-      stats: calculateQueueStats(queue)
+      queue: queue, // This list is still used for the waitlist view
+      stats: stats  // These are the accurate daily counters (Today table base)
     };
-
 
     res.status(200).json(response);
   } catch (error: any) {
