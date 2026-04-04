@@ -17,13 +17,14 @@ const sendViaGmailAPI = async (options: EmailOptions): Promise<boolean> => {
     const user = process.env.SMTP_USER || process.env.EMAIL_USER;
     const from = process.env.FROM_EMAIL || user;
     
-    // 🔥 PRIORITY: Use Web credentials first as they typically match long-lived refresh tokens
-    const clientId = config.googleClientIdWeb || config.googleClientId;
-    const clientSecret = config.googleClientSecretWeb || config.googleClientSecret;
+    // 🔒 EXPLICIT: Only use Web OAuth credentials for Gmail API sending.
+    // The refresh token MUST belong to the same Web client — no fallback to native.
+    const clientId = config.googleClientIdWeb;
+    const clientSecret = config.googleClientSecretWeb;
     const refreshToken = config.googleRefreshToken;
 
     if (!clientId || !clientSecret || !refreshToken) {
-      console.error('❌ Email config missing: Refresh token or Client ID/Secret.');
+      console.error('❌ Email config missing. Required: GOOGLE_CLIENT_ID_WEB, GOOGLE_CLIENT_SECRET_WEB, GOOGLE_REFRESH_TOKEN');
       return false;
     }
 
@@ -70,9 +71,9 @@ const sendViaGmailAPI = async (options: EmailOptions): Promise<boolean> => {
 // Send email
 export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   // We use the unified config to check for credentials
+  // 🔒 Only proceed if the explicit Web OAuth credentials are present
   const hasCredentials = config.googleRefreshToken && 
-    ((config.googleClientId && config.googleClientSecret) || 
-     (config.googleClientIdWeb && config.googleClientSecretWeb));
+    config.googleClientIdWeb && config.googleClientSecretWeb;
 
   if (hasCredentials) {
     return sendViaGmailAPI(options);
