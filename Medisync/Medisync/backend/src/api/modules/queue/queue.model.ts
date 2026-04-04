@@ -30,6 +30,19 @@ export interface QueueEntry {
   updated_at: Date;
 }
 
+export const autoExpireOldQueues = async (): Promise<void> => {
+  try {
+    await pool.query(
+      `UPDATE queue 
+       SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP 
+       WHERE queue_date < CURRENT_DATE 
+       AND status NOT IN ('DONE', 'CANCELLED', 'EXPIRED')`
+    );
+  } catch (error) {
+    console.error('Error auto-expiring old queues:', error);
+  }
+};
+
 export const getQueueByDoctorId = async (doctorId: string): Promise<QueueEntry[]> => {
   const { rows } = await pool.query(
     `SELECT * FROM combined_queue_status 

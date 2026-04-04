@@ -65,6 +65,9 @@ const calculateQueueStats = (queue: any[]) => {
 
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
+    // Lazily expire past dates in the background so old WAITINGS don't stick around
+    queueModel.autoExpireOldQueues().catch(err => console.error('Auto-expire failed:', err));
+
     const { doctorId } = req.params;
     const actualDoctorId = await resolveDoctorId(doctorId);
     
@@ -477,6 +480,9 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
 
 export const getPatientQueueStatus = async (req: Request, res: Response) => {
   try {
+    // Lazily expire past dates in the background
+    queueModel.autoExpireOldQueues().catch(err => console.error('Auto-expire failed:', err));
+
     const user = (req as any).user;
     if (!user) { return res.status(401).json({ message: 'User not authenticated' }); }
 
@@ -739,6 +745,9 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
 // Get queue list for a specific doctor (for patients to see before joining)
 export const getDoctorQueueForPatients = async (req: Request, res: Response) => {
   try {
+    // Lazily expire past dates in the background
+    queueModel.autoExpireOldQueues().catch(err => console.error('Auto-expire failed:', err));
+
     const patientUserId = (req as any).user?.id;
     const { doctorId } = req.params;
 
