@@ -1,6 +1,11 @@
 import { Pool } from 'pg';
 import { config } from './index.js';
 
+// Queue timezone: ensures CURRENT_DATE, NOW(), etc. all use Manila time
+// This is CRITICAL for queue expiry — without it, the DB server (UTC on Render)
+// would think it's still "yesterday" until 8AM Manila time.
+const QUEUE_TZ = process.env.QUEUE_TZ || 'Asia/Manila';
+
 export const pool = new Pool({
   host: config.db.host,
   port: config.db.port,
@@ -16,7 +21,11 @@ export const pool = new Pool({
   ...(process.env.NODE_ENV === 'production' ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
-pool.on('connect', () => {
+// Set Manila timezone on EVERY new connection so CURRENT_DATE = Manila date
+pool.on('connect', (client) => {
+  client.query(`SET timezone = '${QUEUE_TZ}'`).catch((err: any) => {
+    console.error('Failed to set timezone on connection:', err.message);
+  });
   console.log('Connected to the database');
 });
 
