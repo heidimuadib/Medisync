@@ -96,6 +96,7 @@ export const getSalesHistory = async (req: Request, res: Response) => {
         s.payment_type,
         s.cash_received,
         s.change_given,
+        s.status,
         s.created_by,
         COALESCE(st.first_name || ' ' || st.last_name, u.email) as cashier_name,
         u.email as cashier_email,
@@ -103,9 +104,12 @@ export const getSalesHistory = async (req: Request, res: Response) => {
           SELECT json_agg(json_build_object(
             'productName', COALESCE(p.brand_name, 'Unknown Product'),
             'genericName', p.generic_name,
+            'productCode', p.code,
+            'batchNo', si.batch_no,
             'category', p.category,
             'quantity', si.quantity,
-            'sellPrice', si.sell_price
+            'sellPrice', si.sell_price,
+            'costPrice', si.cost_price
           ))
           FROM pos_sales_items si
           LEFT JOIN inventory_products p ON si.product_id = p.id
@@ -189,6 +193,7 @@ export const getSaleDetails = async (req: Request, res: Response) => {
         si.batch_no,
         si.quantity,
         si.sell_price,
+        si.cost_price,
         si.subtotal,
         p.brand_name as product_name,
         p.generic_name,
@@ -209,6 +214,7 @@ export const getSaleDetails = async (req: Request, res: Response) => {
       batchNo: row.batch_no,
       quantity: parseInt(row.quantity || 0),
       sellPrice: parseFloat(row.sell_price || 0),
+      costPrice: parseFloat(row.cost_price || 0),
       subtotal: parseFloat(row.subtotal || 0),
     }));
     

@@ -9,15 +9,19 @@ export interface SaleRecord {
   paymentType: string;
   cashReceived: number;
   changeGiven: number;
+  status: string; // COMPLETED, VOIDED, etc.
   cashierId: string;
   cashierName: string;
   cashierEmail: string;
   items?: Array<{
     productName: string;
     genericName?: string;
+    productCode?: string;
+    batchNo?: string;
     category?: string;
     quantity: number;
     sellPrice: number;
+    costPrice?: number;
   }>;
 }
 
@@ -505,76 +509,141 @@ export const exportSalesHistoryToExcel = (data: SalesHistoryExportData) => {
   const wb = XLSX.utils.book_new();
   
   const headerRows = [
-    ['POS Sales History'],
+    ['POS Sales History & Audit Report'],
     [`Period: ${data.startDate || 'All Time'} to ${data.endDate || 'Present'}`],
     [data.cashierName ? `Cashier: ${data.cashierName}` : 'All Cashiers'],
     [`Generated: ${new Date().toLocaleString()}`],
     [],
-    ['Date & Time', 'Sale ID', 'Cashier', 'Items', 'Payment Type', 'Total Amount', 'Cash Received', 'Change Given']
+    [
+      'Date & Time', 
+      'Sale ID', 
+      'Cashier', 
+      'Batch No', 
+      'Product', 
+      'Qty', 
+      'Sell Price', 
+      'Cost Price', 
+      'Line Total', 
+      'Line Profit',
+      'Sale Total', 
+      'Cash Received', 
+      'Change Given', 
+      'Payment Type', 
+      'Status'
+    ]
   ];
   
-  const rows = data.sales.map(s => [
-    new Date(s.saleDate).toLocaleString(),
-    s.id,
-    s.cashierName,
-    s.items?.map(item => `${item.productName}${item.genericName ? ` (${item.genericName})` : ''} x${item.quantity}`).join('; ') || '',
-    s.paymentType.toUpperCase(),
-    s.totalAmount,
-    s.cashReceived,
-    s.changeGiven
-  ]);
+  const rows: any[] = [];
+  data.sales.forEach(s => {
+    if (s.items && s.items.length > 0) {
+      s.items.forEach(item => {
+        const lineTotal = item.quantity * item.sellPrice;
+        const lineProfit = (item.sellPrice - (item.costPrice || 0)) * item.quantity;
+        
+        rows.push([
+          new Date(s.saleDate).toLocaleString(),
+          s.id,
+          s.cashierName,
+          item.batchNo || 'N/A',
+          item.productName,
+          item.quantity,
+          item.sellPrice,
+          item.costPrice || 0,
+          lineTotal,
+          lineProfit,
+          s.totalAmount,
+          s.cashReceived,
+          s.changeGiven,
+          s.paymentType.toUpperCase(),
+          s.status || 'COMPLETED'
+        ]);
+      });
+    } else {
+      rows.push([
+        new Date(s.saleDate).toLocaleString(),
+        s.id,
+        s.cashierName,
+        'N/A',
+        'No Items',
+        0,
+        0,
+        0,
+        s.totalAmount,
+        0,
+        s.totalAmount,
+        s.cashReceived,
+        s.changeGiven,
+        s.paymentType.toUpperCase(),
+        s.status || 'COMPLETED'
+      ]);
+    }
+  });
   
   const ws = XLSX.utils.aoa_to_sheet([...headerRows, ...rows]);
   ws['!cols'] = [
     { wch: 22 }, // Date
     { wch: 15 }, // ID
     { wch: 20 }, // Cashier
-    { wch: 40 }, // Items
+    { wch: 15 }, // Batch
+    { wch: 30 }, // Product
+    { wch: 8 },  // Qty
+    { wch: 12 }, // Sell
+    { wch: 12 }, // Cost
+    { wch: 12 }, // Line Total
+    { wch: 12 }, // Profit
+    { wch: 12 }, // Sale Total
+    { wch: 12 }, // Cash
+    { wch: 12 }, // Change
     { wch: 12 }, // Type
-    { wch: 15 }, // Amount
-    { wch: 15 }, // Cash
-    { wch: 15 }, // Change
+    { wch: 12 }, // Status
   ];
   
   XLSX.utils.book_append_sheet(wb, ws, 'Sales History');
-  XLSX.writeFile(wb, `sales-history_${new Date().toISOString().split('T')[0]}.xlsx`);
+  XLSX.writeFile(wb, `pos-audit-sales_${new Date().toISOString().split('T')[0]}.xlsx`);
 };
 
 export const exportSalesHistoryToCSV = (data: SalesHistoryExportData) => {
   const timestamp = new Date().toLocaleString('en-US', { hour12: false }).replace(/\//g, '-').replace(',', '');
   
   // 1. Meta comments (Analytics top header)
-  let csv = `# POS Sales History\n`;
+  let csv = `# POS Sales History & Audit Report\n`;
   csv += `# Period: ${data.startDate || 'All Time'} to ${data.endDate || 'Present'}\n`;
   csv += `# Generated: ${timestamp}\n`;
   if (data.generatedByName) {
     csv += `# Staff: ${data.generatedByName} (${data.generatedByRole || 'STAFF'})\n`;
   }
-  csv += `\n`; // Empty line before header
+  csv += `\n`;
 
-  // 2. Strict One Header Row
-  csv += 'date_time,sale_id,cashier,product_name,generic_name,category,quantity,unit_price,total_amount,payment_type\n';
+  // 2. Comprehensive Header (Sale + Item joined)
+  csv += 'date_time,sale_id,cashier,product_id,product_name,category,batch_no,quantity,sell_price,cost_price,item_subtotal,item_profit,sale_total,cash_received,change_given,payment_type,status\n';
   
   // 3. Itemized Rows (One per product)
   data.sales.forEach(sale => {
     const isoDate = new Date(sale.saleDate).toISOString().slice(0, 19).replace('T', ' ');
     const cashierName = (sale.cashierName || 'System').replace(/,/g, '');
     const payment = (sale.paymentType || 'CASH').toUpperCase();
+    const status = (sale.status || 'COMPLETED').toUpperCase();
+    const sTotal = sale.totalAmount.toFixed(2);
+    const sCash = (sale.cashReceived || 0).toFixed(2);
+    const sChange = (sale.changeGiven || 0).toFixed(2);
 
     if (sale.items && sale.items.length > 0) {
       sale.items.forEach(item => {
+        const prodId = (item.productCode || 'N/A').replace(/,/g, '');
         const prodName = (item.productName || 'Unknown').replace(/,/g, '');
-        const genName = (item.genericName || 'N/A').replace(/,/g, '');
         const category = (item.category || 'OTC').replace(/,/g, '');
+        const batch = (item.batchNo || 'N/A').replace(/,/g, '');
         const qty = item.quantity || 0;
-        const price = item.sellPrice || 0;
-        const total = (qty * price).toFixed(2);
+        const sPrice = item.sellPrice || 0;
+        const cPrice = item.costPrice || 0;
+        const iSubtotal = (qty * sPrice).toFixed(2);
+        const iProfit = ((sPrice - cPrice) * qty).toFixed(2);
 
-        csv += `${isoDate},${sale.id},${cashierName},${prodName},${genName},${category},${qty},${price.toFixed(2)},${total},${payment}\n`;
+        csv += `${isoDate},${sale.id},${cashierName},${prodId},${prodName},${category},${batch},${qty},${sPrice.toFixed(2)},${cPrice.toFixed(2)},${iSubtotal},${iProfit},${sTotal},${sCash},${sChange},${payment},${status}\n`;
       });
     } else {
-      // Fallback if no itemized data (should not happen with latest backend)
-      csv += `${isoDate},${sale.id},${cashierName},No Items Record,N/A,N/A,0,0.00,${sale.totalAmount.toFixed(2)},${payment}\n`;
+      // Fallback
+      csv += `${isoDate},${sale.id},${cashierName},N/A,No Items Record,N/A,N/A,0,0.00,0.00,0.00,0.00,${sTotal},${sCash},${sChange},${payment},${status}\n`;
     }
   });
   
@@ -583,7 +652,7 @@ export const exportSalesHistoryToCSV = (data: SalesHistoryExportData) => {
   const link = document.createElement('a');
   link.setAttribute('href', url);
   const dateStr = new Date().toISOString().split('T')[0];
-  link.setAttribute('download', `pos-sales-history_${dateStr}.csv`);
+  link.setAttribute('download', `pos-audit-sales_${dateStr}.csv`);
   link.click();
   URL.revokeObjectURL(url);
 };

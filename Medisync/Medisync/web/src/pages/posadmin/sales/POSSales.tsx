@@ -118,11 +118,22 @@ export default function POSSales() {
   const [rowsPerPage, setRowsPerPage] = useState(50);
   const [total, setTotal] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [timePeriod, setTimePeriod] = useState('all-time');
+  // Set initial dates for This Month
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  });
+
+  const [timePeriod, setTimePeriod] = useState('this-month');
   const [selectedCashier, setSelectedCashier] = useState<string>('');
-  const [selectedPaymentType, setSelectedPaymentType] = useState<string>('');
+  const [selectedPaymentType, setSelectedPaymentType] = useState<string>('cash');
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
   const [trends, setTrends] = useState<Array<{ date: string; sales: number }>>([]);
@@ -561,25 +572,6 @@ export default function POSSales() {
               </FormControl>
             )}
 
-            <FormControl size="small" sx={{ minWidth: 140 }}>
-              <InputLabel>Payment</InputLabel>
-              <Select
-                value={selectedPaymentType}
-                onChange={(e) => setSelectedPaymentType(e.target.value)}
-                label="Payment"
-                sx={{
-                  bgcolor: 'rgba(255, 255, 255, 0.9)',
-                  borderRadius: 2,
-                }}
-              >
-                <MenuItem value="">All Payment</MenuItem>
-                <MenuItem value="cash">CASH</MenuItem>
-                <MenuItem value="card">CARD</MenuItem>
-                <MenuItem value="gcash">GCASH</MenuItem>
-                <MenuItem value="maya">MAYA</MenuItem>
-                <MenuItem value="other">Other</MenuItem>
-              </Select>
-            </FormControl>
 
             <Button
               variant="outlined"
