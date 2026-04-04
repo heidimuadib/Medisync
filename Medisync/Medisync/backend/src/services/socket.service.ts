@@ -233,8 +233,8 @@ class SocketService {
         ts: Date.now(),
       };
 
-      // Notify all staff dashboards
-      this.io.emit('appointment:created', payload);
+      // Notify all staff dashboards only
+      this.io.to('staff:all').emit('appointment:created', payload);
 
       // Notify the specific doctor room if doctorId is present
       const doctorId = String(appointment?.doctorId || appointment?.doctor_id || '');
@@ -266,7 +266,7 @@ class SocketService {
         ts: Date.now(),
       };
 
-      this.io.emit('appointment:updated', payload);
+      this.io.to('staff:all').emit('appointment:updated', payload);
 
       const doctorId = String(update?.doctorId || update?.doctor_id || '');
       if (doctorId) {
@@ -298,8 +298,8 @@ class SocketService {
         ts: Date.now()
       };
 
-      // Broadcast to all connected clients
-      this.io.emit('user:profile_update', profileUpdate);
+      // Broadcast to staff room only (standard update)
+      this.io.to('staff:all').emit('user:profile_update', profileUpdate);
 
     } catch (error) {
       console.error('❌ Error broadcasting profile update via Socket.IO:', error);
@@ -373,8 +373,8 @@ class SocketService {
         ts: Date.now(),
       };
 
-      // Broadcast to all staff dashboards
-      this.io.emit('queue:status_update', payload);
+      // Broadcast to all staff dashboards only
+      this.io.to('staff:all').emit('queue:status_update', payload);
 
       // Broadcast to specific doctor room
       const doctorUserId = String(queueUpdate.doctorId);
@@ -425,8 +425,8 @@ class SocketService {
         ts: Date.now(),
       };
 
-      // Broadcast to all staff dashboards
-      this.io.emit('queue:patient_joined', payload);
+      // Broadcast to all staff dashboards only
+      this.io.to('staff:all').emit('queue:patient_joined', payload);
 
       // Broadcast to specific doctor room
       const doctorUserId = String(queueEntry.doctorId);
@@ -454,11 +454,10 @@ class SocketService {
       };
 
       // Notify all staff dashboards to refresh their lists/stats
-      this.io.emit('user:merged', payload);
       this.io.to('staff:all').emit('user:merged', payload);
       
-      // Also emit high-level status changed to trigger standard refreshes
-      this.io.emit('user:status_changed', {
+      // Also emit high-level status changed to staff room
+      this.io.to('staff:all').emit('user:status_changed', {
         userId,
         role: 'PATIENT',
         is_active: true,
@@ -501,10 +500,10 @@ class SocketService {
         ts: Date.now(),
       };
 
-      // Broadcast to all clients
-      this.io.emit('patient:vitals_recorded', payload);
+      // Broadcast to staff room only
+      this.io.to('staff:all').emit('patient:vitals_recorded', payload);
       
-      // Also broadcast to the patient room specifically
+      // Also broadcast to the patient user room specifically
       this.io.to(`user:${patientId}`).emit('patient:vitals_recorded', payload);
     } catch (error) {
       console.error('❌ Error broadcasting vitals recorded:', error);

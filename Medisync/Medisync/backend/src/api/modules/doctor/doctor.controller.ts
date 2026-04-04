@@ -95,8 +95,8 @@ export const startServingPatient = async (req: Request, res: Response) => {
           message: `Now Serving: Q-${queueEntry.queue_number}`
         });
         
-        // Global broadcast for staff
-        io.emit('queue:global_update', {
+        // Targeted broadcast for staff
+        io.to('staff:all').emit('queue:global_update', {
           message: `Now Serving: Q-${queueEntry.queue_number}`,
           queueEntry,
           timestamp: new Date().toISOString()
@@ -179,8 +179,8 @@ export const markPatientAsDone = async (req: Request, res: Response) => {
           message: `Q-${queueEntry.queue_number} consultation completed`
         });
         
-        // Global broadcast for staff
-        io.emit('queue:global_update', {
+        // Targeted broadcast for staff
+        io.to('staff:all').emit('queue:global_update', {
           message: `Q-${queueEntry.queue_number} consultation completed`,
           queueEntry,
           timestamp: new Date().toISOString()

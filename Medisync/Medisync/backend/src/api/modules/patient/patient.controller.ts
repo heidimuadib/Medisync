@@ -225,12 +225,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
           timestamp: new Date().toISOString()
         });
 
-        // Broadcast to all to update global state
-        io.emit('appointment:created', {
-          appointment: richAppointment,
-          message: `New appointment booked for ${appointment.patient_first_name} ${appointment.patient_last_name}`,
-          timestamp: new Date().toISOString()
-        });
+        // Legacy broadcast removed for privacy (already handled via staff:all/doctor rooms above)
         
         // Specific doctor notification
         io.to(`doctor:${appointment.doctor_user_id}`).emit('appointment:new_booking', {
@@ -340,8 +335,7 @@ export const cancelAppointment = async (req: Request, res: Response) => {
         }
         // Notify staff
         io.to('staff:all').emit('appointment:updated', { appointment: richAppt });
-        // Global broadcast
-        io.emit('appointment:updated', { appointment: richAppt });
+        // Legacy global broadcast removed for privacy
       }
     } catch (socketError) {
       console.error('Socket emission failed:', socketError);

@@ -343,9 +343,9 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
 
       const io = (global as any).io;
       if (io) {
-        io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
-        // Emit legacy event for backward compatibility if any
-        io.emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry });
+        // Targeted broadcasts instead of global ones
+        io.to(`queue:doctor:${doctorUserId}`).to('staff:all').emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue });
+        io.to('staff:all').emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry });
       }
     } catch (error) {
       console.error('Error sending socket emission:', error);
@@ -418,9 +418,10 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
               io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
               
               // Maintain legacy events for other listeners
-              io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); 
-              io.emit('queue:patient:left', { patientUserId, doctorUserId });
-              io.emit('queue:global_update', { doctorId: doctorUserId, message: 'Patient left queue' });
+              // Targeted broadcasts
+              io.to(`queue:doctor:${doctorUserId}`).to('staff:all').emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); 
+              io.to('staff:all').emit('queue:patient:left', { patientUserId, doctorUserId });
+              io.to('staff:all').emit('queue:global_update', { doctorId: doctorUserId, message: 'Patient left queue' });
             }
           } catch (socketError) {
             console.error('Error sending doctor socket update:', socketError);
@@ -957,7 +958,7 @@ export const testQueueStatusUpdate = async (req: Request, res: Response) => {
     const updatedQueue = await queueService.getDoctorQueue(doctorId);
     const nowServingPatient = updatedQueue.find(p => p.status === 'SERVING');
     const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
-    io.emit('queue:global_update', { doctorId, message: 'Queue status updated (test)', nowServing, queueLength: updatedQueue.filter(p => p.status === 'WAITING').length, timestamp: new Date().toISOString() });
+    io.to('staff:all').emit('queue:global_update', { doctorId, message: 'Queue status updated (test)', nowServing, queueLength: updatedQueue.filter((p: any) => p.status === 'WAITING').length, timestamp: new Date().toISOString() });
     for (const patient of updatedQueue) {
       if (patient.patient_id) {
         const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
@@ -979,7 +980,7 @@ export const testGlobalQueueUpdate = async (req: Request, res: Response) => {
   try {
     const { doctorId, nowServing } = req.body;
     if (!doctorId) { return res.status(400).json({ message: 'Missing required parameter: doctorId' }); }
-    io.emit('queue:global_update', { doctorId, message: 'Global queue update test', nowServing: nowServing || null, queueLength: 0, timestamp: new Date().toISOString() });
+    io.to('staff:all').emit('queue:global_update', { doctorId, message: 'Global queue update test', nowServing: nowServing || null, queueLength: 0, timestamp: new Date().toISOString() });
     res.status(200).json({ message: 'Global queue update test completed', nowServing: nowServing || null });
   } catch (error: any) {
     console.error('Global queue update test failed:', error);
@@ -1415,9 +1416,9 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
         const io = (global as any).io;
         if (io) {
-          // General broadcast for all listeners
-          io.emit('queue:update', { doctorId, action: 'patient_added', queueId: queueEntry.id });
-          io.emit('queue:patient_joined', { patientUserId, doctorId, queueEntry });
+          // Targeted emission for doctor room and staff
+          io.to(`queue:doctor:${doctorId}`).to('staff:all').emit('queue:update', { doctorId, action: 'patient_added', queueId: queueEntry.id });
+          io.to('staff:all').emit('queue:patient_joined', { patientUserId, doctorId, queueEntry });
           
           // Emit to patient's personal room if they have a user account
           if (patientUserId) {
@@ -1428,8 +1429,8 @@ export const createStaffQueue = async (req: Request, res: Response) => {
             });
           }
           
-          // Global broadcast for admin/staff views
-          io.emit('queue:global_update', { doctorId, action: 'patient_added' });
+          // Staff only view
+          io.to('staff:all').emit('queue:global_update', { doctorId, action: 'patient_added' });
         }
       } catch (socketError) {
         console.error('Non-blocking socket emission failed:', socketError);

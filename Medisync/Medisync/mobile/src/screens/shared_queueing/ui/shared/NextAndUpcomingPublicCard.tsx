@@ -352,13 +352,16 @@ const NextAndUpcomingCardComponent = React.memo(({
   const hasNext = useMemo(() => !!next, [next]);
   // Calculate how many cards can fit in a single row without being cut off
   const maxCards = useMemo(() => {
+    const isSmallScreen = screenWidth < 400; // Typical mobile width
+    const baseWidth = 62; // 56px card + 6px gap
+    
     if (!containerWidth) {
-      // Conservative estimate before layout: (screenWidth - outerMargins - innerPadding - gridInnerPadding) / itemWidthPlusGap
-      // 54px = 48px card + 6px gap
-      return Math.floor((screenWidth - 80) / 54);
+      const estimated = Math.floor((screenWidth - 80) / baseWidth);
+      return isSmallScreen ? Math.min(estimated, 5) : Math.min(estimated, 8);
     }
-    // Using actual container width from onLayout
-    return Math.floor(containerWidth / 54);
+    
+    const calculated = Math.floor(containerWidth / baseWidth);
+    return isSmallScreen ? Math.min(calculated, 5) : Math.min(calculated, 10);
   }, [containerWidth, screenWidth]);
 
   const hasUpcoming = useMemo(() => upcoming && upcoming.length > 0, [upcoming]);
@@ -486,7 +489,12 @@ const NextAndUpcomingCardComponent = React.memo(({
                         },
                       })}
                     >
-                      <Text style={[styles.queueItemNumber, { color: themeColors.primary }]}>
+                      <Text 
+                        style={[styles.queueItemNumber, { color: themeColors.primary }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit={true}
+                        minimumFontScale={0.8}
+                      >
                         {String(item.queueNumber).startsWith('MS-') ? item.queueNumber : `MS-${item.queueNumber}`}
                       </Text>
                       <Text style={[styles.queueItemLabel, { color: themeColors.secondary }]}>
@@ -783,7 +791,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
     alignItems: 'center',
-    width: 48,
+    width: 56, // Increased from 48 to accommodate 'MS-10' without crowding
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -793,7 +801,7 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   queueItemNumber: {
-    fontSize: 16, // Reduced from 18
+    fontSize: 15, // Slightly reduced from 16 to allow more horizontal space
     fontWeight: '800',
     color: '#0f172a',
     marginBottom: 2, // Reduced from 4

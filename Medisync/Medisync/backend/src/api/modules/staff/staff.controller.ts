@@ -932,8 +932,8 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
         if (full.doctor_user_id) {
           io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
         }
-        // Global broadcast
-        io.emit('appointment:updated', { appointment: full });
+        // Staff only room broadcast
+        io.to('staff:all').emit('appointment:updated', { appointment: full });
       } catch (socketError: any) {
         console.error('Error sending socket notifications:', socketError);
       }
@@ -1691,15 +1691,15 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
           });
         }
 
-        // Global broadcast for staff UI
-        io.emit('queue:global_update', {
+        // Notify staff room only
+        io.to('staff:all').emit('queue:global_update', {
           message: `Patient Q-${queueEntry.queue_number} has arrived`,
           queueEntry,
           timestamp: new Date().toISOString()
         });
 
-        // Emit status update for general listeners
-        io.emit('queue:status_update', {
+        // Emit status update for staff room
+        io.to('staff:all').emit('queue:status_update', {
           queueId: queueEntry.id,
           status: 'ARRIVED'
         });
@@ -1792,6 +1792,7 @@ export const callPatient = async (req: Request, res: Response) => {
         try {
           const io = (global as any).io;
           if (io) {
+            // Notify the specific patient privately
             io.to(`queue:patient:${patientUserId}`).emit('queue:patient_recalled', {
               queueEntry: currentQueueEntry,
               message: `Recall: Please proceed to the consultation room immediately.`
@@ -1807,18 +1808,24 @@ export const callPatient = async (req: Request, res: Response) => {
               );
             }
             
-            io.emit('queue:global_update', {
-              message: `Recall: Q-${currentQueueEntry.queue_number}`,
-              queueEntry: currentQueueEntry,
-              timestamp: new Date().toISOString()
-            });
-            
+            // Broadcast silent data update only to the specific doctor and staff
             const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [currentQueueEntry.doctor_id]);
             if (doctorResult.rows.length > 0) {
               const doctorUserId = doctorResult.rows[0].user_id;
               const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
               io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+              io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_recalled', {
+                queueEntry: currentQueueEntry,
+                message: `Recall: Q-${currentQueueEntry.queue_number}`
+              });
             }
+
+            // Notify staff rooms silently for dashboard sync
+            io.to('staff:all').emit('queue:global_update', {
+              queueEntry: currentQueueEntry,
+              status: 'CALLING',
+              timestamp: new Date().toISOString()
+            });
           }
         } catch (socketError) {
           console.error('Socket emission failed:', socketError);
@@ -1879,6 +1886,9 @@ export const callPatient = async (req: Request, res: Response) => {
             );
           }
           
+          // Notify the specific patient privately (Already done above with message)
+
+          // Notify doctor room
           const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
           if (doctorResult.rows.length > 0) {
             const doctorUserId = doctorResult.rows[0].user_id;
@@ -1890,9 +1900,10 @@ export const callPatient = async (req: Request, res: Response) => {
             io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
           }
           
-          io.emit('queue:global_update', {
-            message: `Now Calling: Q-${queueEntry.queue_number}`,
+          // Notify staff rooms silently for dashboard sync
+          io.to('staff:all').emit('queue:global_update', {
             queueEntry,
+            status: 'CALLING',
             timestamp: new Date().toISOString()
           });
         }
@@ -2009,7 +2020,7 @@ export const recallPatient = async (req: Request, res: Response) => {
             );
           }
           
-          io.emit('queue:global_update', {
+          io.to('staff:all').emit('queue:global_update', {
             message: `Recall: Q-${queueEntry.queue_number}`,
             queueEntry,
             timestamp: new Date().toISOString()
@@ -2151,15 +2162,15 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
           });
         }
 
-        // Global broadcast for staff
-        io.emit('queue:global_update', {
+        // Notify staff room only
+        io.to('staff:all').emit('queue:global_update', {
           message: `Q-${queueEntry.queue_number} removed from queue`,
           queueEntry,
           timestamp: new Date().toISOString()
         });
         
-        // General status update for hooks
-        io.emit('queue:status_update', {
+        // Specific status update for staff room
+        io.to('staff:all').emit('queue:status_update', {
            queueId: queueEntry.id,
            status: 'CANCELLED'
         });
