@@ -133,6 +133,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const [viewingDoctor, setViewingDoctor] = useState<any>(null);
   const [isDoctorClosed, setIsDoctorClosed] = useState(false);
   const [doctorClosedReason, setDoctorClosedReason] = useState<string | null>(null);
+  const [dismissedSkippedId, setDismissedSkippedId] = useState<string | null>(null);
 
   // Doctor details for viewing doctor profile (reuses appointment module's hook)
   const { doctor: viewingDocDetail, loading: viewingDocLoading, scheduleBlocks: viewingDocSchedule } = useDoctorDetails(
@@ -194,8 +195,11 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const baseStatus = (localQueueStatus || status || {}) as any;
   const isCurrentlyJoined = !!(baseStatus?.joined || status?.joined || (status as any)?.id);
 
-  const effectiveStatus = hasLeftQueue
-    ? { joined: false, status: baseStatus?.status, message: 'Left queue successfully' }
+  // If we dismissed this exact skipped entry, pretend we are not joined
+  const isDismissed = baseStatus?.status === 'SKIPPED' && baseStatus?.id && baseStatus.id === dismissedSkippedId;
+
+  const effectiveStatus = hasLeftQueue || isDismissed
+    ? { joined: false, status: undefined, message: isDismissed ? 'Dismissed skipped entry' : 'Left queue successfully' }
     : { 
         ...baseStatus, 
         joined: isCurrentlyJoined, // Ensure this is always true if we found an ID
@@ -753,6 +757,11 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                       isQueuedWithOtherDoctor={isQueuedWithOtherDoctor}
                       otherDoctorName={otherDoctorName}
                       isStaffMode={isStaffMode}
+                      onDismissSkipped={() => {
+                        if (effectiveStatus?.id) {
+                          setDismissedSkippedId(effectiveStatus.id);
+                        }
+                      }}
                       isLoading={(!!pendingAction) || actionLoading}
                       isDoctorClosed={isDoctorClosed}
                       doctorClosedReason={doctorClosedReason}

@@ -22,6 +22,7 @@ interface MyQueueCardProps {
   };
   onJoinQueue: () => void;
   onLeaveQueue: () => void;
+  onDismissSkipped?: () => void;
   showMockup?: boolean;
   isStaffMode?: boolean;
   isQueuedWithOtherDoctor?: boolean;
@@ -42,6 +43,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   patient,
   onJoinQueue,
   onLeaveQueue,
+  onDismissSkipped,
   showMockup = false,
   isStaffMode = false,
   isQueuedWithOtherDoctor = false,
@@ -180,13 +182,15 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   const getStatusInfo = () => {
     // PRIORITY 1: If SKIPPED, ALWAYS show skip status (regardless of joined state)
     if (isSkipped) {
+    if (isSkipped) {
       return {
         icon: AlertCircle,
-        title: 'Skipped for Now',
-        subtitle: 'Please wait to be called again or rejoin the queue',
+        title: 'Skipped or Missed',
+        subtitle: 'You were marked as skipped because you were not available when called.',
         color: GSYPharmaColors.status.warning,
         borderColor: `${GSYPharmaColors.status.warning}33`, // 20% opacity
       };
+    }
     }
 
     // PRIORITY 2: If SERVING/CALLED, show serving status - Medical teal for active consultation
@@ -366,8 +370,33 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
           );
         }
 
-        // FIXED: Show "Leave Queue" button for skipped patients (they're still in queue)
-        if (isInQueue || isSkipped) {
+        if (isSkipped) {
+          return (
+            <View style={styles.skippedActionsContainer}>
+              <TouchableOpacity
+                style={[styles.rejoinButton, isLoading && styles.joinButtonDisabled]}
+                onPress={onJoinQueue}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <ActivityIndicator color={GSYPharmaColors.neutral.white} size="small" />
+                ) : (
+                  <Text style={styles.rejoinButtonText}>Rejoin Queue</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dismissButton}
+                onPress={onDismissSkipped}
+                disabled={isLoading}
+              >
+                <Text style={styles.dismissButtonText}>Dismiss</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        }
+
+        // FIXED: Show "Leave Queue" button for queued patients (they're still in queue)
+        if (isInQueue) {
           return (
             <TouchableOpacity
               style={[styles.leaveButton, (isServing || isLoading) && styles.leaveButtonDisabled]}
@@ -645,6 +674,45 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.4,
     textAlign: 'center',
+  },
+  skippedActionsContainer: {
+    flexDirection: 'row',
+    marginTop: 12,
+    gap: 12,
+  },
+  rejoinButton: {
+    flex: 2,
+    backgroundColor: GSYPharmaColors.primary.main,
+    paddingVertical: 14,
+    borderRadius: 14,
+    shadowColor: GSYPharmaColors.primary.main,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rejoinButtonText: {
+    color: GSYPharmaColors.neutral.white,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  dismissButton: {
+    flex: 1,
+    backgroundColor: GSYPharmaColors.background.secondary,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: GSYPharmaColors.border.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dismissButtonText: {
+    color: GSYPharmaColors.neutral.gray700,
+    fontSize: 14,
+    fontWeight: '700',
   },
   waitTimeSection: {
     marginTop: 12,

@@ -238,7 +238,7 @@ export default function StaffQueueuingDetails({
           removeAction,
         ];
       case QueueStatus.SERVING:
-        return [removeAction];
+        return [];
       default:
         return [];
     }

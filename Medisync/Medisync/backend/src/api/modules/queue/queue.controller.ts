@@ -281,7 +281,7 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       });
     }
 
-    try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue) { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch { }
+    try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue && existingQueue.status !== 'SKIPPED') { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch { }
     let queueEntry;
     try {
       queueEntry = await queueService.addPatientToQueue(targetPatientId, doctorId, 'walk-in', reasonForVisit);
@@ -807,11 +807,10 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
     const nowServing = servingEntry ? `MS-${servingEntry.queueNumber}` : null;
     const nowServingConsultationStartTime = servingEntry ? servingEntry.consultationStartTime : null;
 
-    // Derive next and upcoming with SKIPPED de-prioritized
-    const nextCandidate = queue.find((p: any) => p.status !== 'SERVING' && p.status !== 'SKIPPED')
-      || queue.find((p: any) => p.status === 'SKIPPED');
+    // Derive next and upcoming with SKIPPED completely removed from active queue views
+    const nextCandidate = queue.find((p: any) => p.status !== 'SERVING' && p.status !== 'SKIPPED');
     const upcoming = queue
-      .filter((p: any) => p.id !== (nextCandidate && nextCandidate.id) && p.status !== 'SERVING')
+      .filter((p: any) => p.id !== (nextCandidate && nextCandidate.id) && p.status !== 'SERVING' && p.status !== 'SKIPPED')
       .map((p: any) => ({ queueNumber: p.queueNumber }));
 
     res.status(200).json({
