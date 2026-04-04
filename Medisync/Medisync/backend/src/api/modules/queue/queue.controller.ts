@@ -65,8 +65,8 @@ const calculateQueueStats = (queue: any[]) => {
 
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
-    // Lazily expire past dates in the background so old WAITINGS don't stick around
-    queueModel.autoExpireOldQueues().catch(err => console.error('Auto-expire failed:', err));
+    // Expire past-day entries before returning any data (singleton per day, instant after first call)
+    await queueModel.autoExpireOldQueues();
 
     const { doctorId } = req.params;
     const actualDoctorId = await resolveDoctorId(doctorId);
@@ -480,8 +480,8 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
 
 export const getPatientQueueStatus = async (req: Request, res: Response) => {
   try {
-    // Lazily expire past dates in the background
-    queueModel.autoExpireOldQueues().catch(err => console.error('Auto-expire failed:', err));
+    // Expire past-day entries before returning any data
+    await queueModel.autoExpireOldQueues();
 
     const user = (req as any).user;
     if (!user) { return res.status(401).json({ message: 'User not authenticated' }); }
@@ -613,6 +613,9 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
 // Get the full queue list for a patient's doctor
 export const getPatientQueueList = async (req: Request, res: Response) => {
   try {
+    // Expire past-day entries before returning any data
+    await queueModel.autoExpireOldQueues();
+
     const user = (req as any).user;
     if (!user) { return res.status(401).json({ message: 'User not authenticated' }); }
 
@@ -745,8 +748,8 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
 // Get queue list for a specific doctor (for patients to see before joining)
 export const getDoctorQueueForPatients = async (req: Request, res: Response) => {
   try {
-    // Lazily expire past dates in the background
-    queueModel.autoExpireOldQueues().catch(err => console.error('Auto-expire failed:', err));
+    // Expire past-day entries before returning any data
+    await queueModel.autoExpireOldQueues();
 
     const patientUserId = (req as any).user?.id;
     const { doctorId } = req.params;
@@ -1462,6 +1465,9 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
 export const getStaffQueue = async (req: Request, res: Response) => {
   try {
+    // Expire past-day entries before returning any data (singleton per day, instant after first call)
+    await queueModel.autoExpireOldQueues();
+
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
     if (!userId) {

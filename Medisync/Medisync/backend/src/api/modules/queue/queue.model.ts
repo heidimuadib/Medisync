@@ -30,14 +30,31 @@ export interface QueueEntry {
   updated_at: Date;
 }
 
+// Singleton guard: run once per calendar day, then skip for the rest of the day.
+let _lastExpireDate: string | null = null;
+
 export const autoExpireOldQueues = async (): Promise<void> => {
   try {
-    await pool.query(
+    // Get today's date from the DATABASE (avoids timezone mismatch with JS)
+    const todayResult = await pool.query('SELECT CURRENT_DATE::text as today');
+    const todayStr = todayResult.rows[0].today;
+
+    // If already expired for today, skip (singleton per day)
+    if (_lastExpireDate === todayStr) return;
+
+    const result = await pool.query(
       `UPDATE queue 
        SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP 
        WHERE queue_date < CURRENT_DATE 
-       AND status NOT IN ('DONE', 'CANCELLED', 'EXPIRED')`
+       AND status NOT IN ('DONE', 'CANCELLED', 'EXPIRED')
+       RETURNING id`
     );
+
+    if (result.rowCount && result.rowCount > 0) {
+      console.log(`[AutoExpire] Expired ${result.rowCount} old queue entries for dates before ${todayStr}`);
+    }
+
+    _lastExpireDate = todayStr;
   } catch (error) {
     console.error('Error auto-expiring old queues:', error);
   }
