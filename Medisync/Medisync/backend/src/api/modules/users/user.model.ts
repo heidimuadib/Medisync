@@ -113,19 +113,19 @@ export const updateUserProfile = async (id: string, profileData: {
   let paramCount = 0;
   
   if (first_name) {
-    updates.push(`first_name = CASE WHEN first_name IS NULL OR first_name = 'First Name' OR TRIM(first_name) = '' THEN $${++paramCount} ELSE first_name END`);
+    updates.push(`first_name = CASE WHEN first_name IS NULL OR first_name = 'First Name' OR TRIM(first_name::TEXT) = '' THEN $${++paramCount} ELSE first_name END`);
     values.push(first_name);
   }
   if (middle_name) {
-    updates.push(`middle_name = CASE WHEN middle_name IS NULL OR TRIM(middle_name) = '' THEN $${++paramCount} ELSE middle_name END`);
+    updates.push(`middle_name = CASE WHEN middle_name IS NULL OR TRIM(middle_name::TEXT) = '' THEN $${++paramCount} ELSE middle_name END`);
     values.push(middle_name);
   }
   if (last_name) {
-    updates.push(`last_name = CASE WHEN last_name IS NULL OR last_name = 'Last Name' OR TRIM(last_name) = '' THEN $${++paramCount} ELSE last_name END`);
+    updates.push(`last_name = CASE WHEN last_name IS NULL OR last_name = 'Last Name' OR TRIM(last_name::TEXT) = '' THEN $${++paramCount} ELSE last_name END`);
     values.push(last_name);
   }
   if (phone_number) {
-    updates.push(`phone_number = CASE WHEN phone_number IS NULL OR TRIM(phone_number) = '' THEN $${++paramCount} ELSE phone_number END`);
+    updates.push(`phone_number = CASE WHEN phone_number IS NULL OR TRIM(phone_number::TEXT) = '' THEN $${++paramCount} ELSE phone_number END`);
     values.push(phone_number);
   }
   if (date_of_birth) {
@@ -133,11 +133,11 @@ export const updateUserProfile = async (id: string, profileData: {
     values.push(date_of_birth);
   }
   if (gender) {
-    updates.push(`gender = CASE WHEN gender IS NULL OR gender = 'OTHER' OR TRIM(gender) = '' THEN $${++paramCount} ELSE gender END`);
+    updates.push(`gender = CASE WHEN gender IS NULL OR gender::TEXT = 'OTHER' OR TRIM(gender::TEXT) = '' THEN $${++paramCount} ELSE gender END`);
     values.push(gender);
   }
   if (address) {
-    updates.push(`address = CASE WHEN address IS NULL OR address = 'Address not provided' OR TRIM(address) = '' THEN $${++paramCount} ELSE address END`);
+    updates.push(`address = CASE WHEN address IS NULL OR address = 'Address not provided' OR TRIM(address::TEXT) = '' THEN $${++paramCount} ELSE address END`);
     values.push(address);
   }
   
