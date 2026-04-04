@@ -250,7 +250,7 @@ export default function StaffAppointmentScreen() {
   }, []);
 
   const handleStatPress = useCallback((key: string) => {
-    setViewMode('card');
+    // Keep current view mode instead of resetting to card view
 
     switch (key) {
       case 'today':
@@ -291,9 +291,6 @@ export default function StaffAppointmentScreen() {
         break;
       case 'noshow':
         setFilters(prev => ({ ...prev, status: AppointmentStatus.NO_SHOW, ...monthRange }));
-        break;
-      case 'expired':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.EXPIRED, ...monthRange }));
         break;
       case 'total':
         setFilters(prev => ({ ...prev, status: undefined, ...monthRange }));
@@ -344,14 +341,15 @@ export default function StaffAppointmentScreen() {
               loading={loading}
               userRole={UserRole.STAFF}
               variant="compact"
-              onStatPress={handleStatPress}
               activeTab={
                 filters.status === AppointmentStatus.PENDING ? 'pending' :
                   filters.status === AppointmentStatus.APPROVED ? 'approved' :
-                    filters.status === 'REJECTED,CANCELLED' ? 'rejected,cancelled' :
-                      (filters.status === undefined && filters.dateFrom === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}` && filters.dateTo === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`) ? 'today' :
-                        (!filters.status && filters.dateFrom === monthStart && filters.dateTo === monthEnd) ? 'total' :
-                          'other'
+                    filters.status === AppointmentStatus.COMPLETED ? 'completed' :
+                      filters.status === AppointmentStatus.NO_SHOW ? 'noshow' :
+                        filters.status === 'REJECTED,CANCELLED' ? 'rejected,cancelled' :
+                          (filters.status === undefined && filters.dateFrom === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}` && filters.dateTo === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`) ? 'today' :
+                            (!filters.status && filters.dateFrom === monthStart && filters.dateTo === monthEnd) ? 'total' :
+                              'other'
               }
             />
           </View>

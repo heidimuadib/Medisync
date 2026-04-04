@@ -110,7 +110,6 @@ async function saveDoctorCache(cacheKey: string, data: Partial<DoctorCachedData>
         pending: 0,
         approved: 0,
         rejected: 0,
-        expired: 0,
         rescheduled: 0,
         todayCount: 0,
         thisWeekCount: 0,
@@ -159,7 +158,6 @@ export const useDoctorAppointments = (
     pending: 0,
     approved: 0,
     rejected: 0,
-    expired: 0,
     rescheduled: 0,
     todayCount: 0,
     thisWeekCount: 0,
@@ -521,7 +519,7 @@ export const useDoctorAppointments = (
       }
       // Doctors ONLY see terminal or non-primary statuses if they were explicitly approved at some point
       const wasApproved = !!appointment.was_approved;
-      const statusRequireApproval = ['CANCELLED', 'NO_SHOW', 'EXPIRED', 'RESCHEDULED'];
+      const statusRequireApproval = ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'];
       
       if (statusRequireApproval.includes(appointment.status) && !wasApproved) {
         return false;
@@ -604,7 +602,6 @@ export const usePatientAppointments = (
     pending: 0,
     approved: 0,
     rejected: 0,
-    expired: 0,
     rescheduled: 0,
     todayCount: 0,
     thisWeekCount: 0,
@@ -748,7 +745,6 @@ export const useStaffAppointments = (
     pending: 0,
     approved: 0,
     rejected: 0,
-    expired: 0,
     rescheduled: 0,
     todayCount: 0,
     thisWeekCount: 0,
@@ -777,7 +773,7 @@ export const useStaffAppointments = (
       const statsDateTo = statsScope?.dateTo ?? filters.dateTo ?? today;
 
       const [response, filteredStats] = await Promise.all([
-        appointmentService.getStaffAppointments(filters, pageNum, 20),
+        appointmentService.getStaffAppointments(filters, pageNum, 500),
         (pageNum === 1 || reset) 
           ? appointmentService.getStaffAppointmentStats(statsDateFrom, statsDateTo)
               .catch(err => {

@@ -51,7 +51,6 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
           AppointmentStatus.PENDING,
           AppointmentStatus.REJECTED,
           AppointmentStatus.NO_SHOW,
-          AppointmentStatus.EXPIRED,
         ].includes(appointment.status)
       );
     }
@@ -63,7 +62,8 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
     const lastDay = new Date(year, month + 1, 0);
 
     return filtered.filter(appointment => {
-      const appointmentDate = new Date(appointment.appointmentDate);
+      const parts = appointment.appointmentDate.split('-');
+      const appointmentDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
       return appointmentDate >= firstDay && appointmentDate <= lastDay;
     });
   }, [appointments, userRole, currentDate]);
@@ -88,7 +88,8 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
     // Generate 42 days (6 weeks)
     for (let i = 0; i < 42; i++) {
       const dayAppointments = filteredAppointments.filter(appointment => {
-        const appointmentDate = new Date(appointment.appointmentDate);
+        const parts = appointment.appointmentDate.split('-');
+        const appointmentDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
         return appointmentDate.toDateString() === currentDateObj.toDateString();
       });
 
@@ -126,8 +127,6 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
         return '#3B82F6'; // Blue - Completed
       case AppointmentStatus.NO_SHOW:
         return '#DC2626'; // Dark Red - No Show
-      case AppointmentStatus.EXPIRED:
-        return '#6B7280'; // Gray - Expired
       case AppointmentStatus.IN_PROGRESS:
         return '#8B5CF6'; // Purple - In Progress
       default:
@@ -149,8 +148,6 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
         return '✓'; // Completed
       case AppointmentStatus.NO_SHOW:
         return '❗'; // No Show
-      case AppointmentStatus.EXPIRED:
-        return '⟳'; // Expired
       case AppointmentStatus.IN_PROGRESS:
         return '▶'; // In Progress
       default:
@@ -209,20 +206,6 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
                   </View>
                 )}
 
-                {/* Green check on left side */}
-                {day.appointments.length > 0 && (
-                  <View
-                    style={[
-                      styles.appointmentIndicatorLeft,
-                      { backgroundColor: getAppointmentStatusColor(day.appointments[0].status) }
-                    ]}
-                  >
-                    <Text style={styles.appointmentIcon}>
-                      {getAppointmentStatusIcon(day.appointments[0].status)}
-                    </Text>
-                  </View>
-                )}
-
                 {/* Date number */}
                 <Text
                   style={[
@@ -233,6 +216,26 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
                 >
                   {day.date.getDate()}
                 </Text>
+
+                {/* Status dots indicators - level at bottom */}
+                {day.appointments.length > 0 && (
+                  <View style={styles.dotsContainer}>
+                    {(() => {
+                      const uniqueColors = new Set<string>();
+                      day.appointments.forEach(a => {
+                        const color = getAppointmentStatusColor(a.status);
+                        if (color) uniqueColors.add(color);
+                      });
+                      
+                      return Array.from(uniqueColors).map((color, i) => (
+                        <View 
+                          key={i} 
+                          style={[styles.statusDot, { backgroundColor: color }]} 
+                        />
+                      ));
+                    })()}
+                  </View>
+                )}
               </View>
             </TouchableOpacity>
           ))}
@@ -261,10 +264,6 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
             <View style={[styles.legendDot, { backgroundColor: '#DC2626' }]} />
             <Text style={styles.legendText}>NoShow</Text>
-          </View>
-          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
-            <View style={[styles.legendDot, { backgroundColor: '#6B7280' }]} />
-            <Text style={styles.legendText}>Exp</Text>
           </View>
         </View>
       </View>
@@ -370,6 +369,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#374151',
+    marginBottom: 4, // Space for dots
   },
   dayNumberOtherMonth: {
     color: '#9CA3AF',
@@ -378,28 +378,19 @@ const styles = StyleSheet.create({
     color: '#3B82F6',
     fontWeight: '700',
   },
-  appointmentIndicatorLeft: {
-    position: 'absolute',
-    left: -4,
-    top: -6,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+  dotsContainer: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
-    shadowRadius: 2,
-    elevation: 3,
-    zIndex: 2,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    gap: 2,
+    position: 'absolute',
+    bottom: 6,
+    width: '100%',
   },
-  appointmentIcon: {
-    fontSize: 8,
-    color: '#FFFFFF',
-    fontWeight: '700',
+  statusDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   moreIndicatorTop: {
     position: 'absolute',

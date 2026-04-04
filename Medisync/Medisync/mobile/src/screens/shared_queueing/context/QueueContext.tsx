@@ -163,7 +163,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               specialization: queueStatus.department,
             },
             peopleAhead: queueStatus.peopleAhead || 0,
-            etaMinutes: queueStatus.etaMinutes || (queueStatus.peopleAhead * 10),
+            etaMinutes: queueStatus.etaMinutes || ((queueStatus.peopleAhead || 0) + 1) * 10,
             isNext: queueStatus.peopleAhead === 0,
             patientId: queueStatus.patientId || null,
             patient: queueStatus.patient || null,

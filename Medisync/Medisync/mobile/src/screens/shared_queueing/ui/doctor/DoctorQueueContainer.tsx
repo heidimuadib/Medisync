@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
   filtersCard: { 
     backgroundColor: '#ffffff', 
     borderRadius: 16, 
-    padding: 12, 
+    padding: 8, 
     marginHorizontal: 14, 
     marginTop: 4,
     marginBottom: 2,
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, 
     borderColor: '#f1f5f9' 
   },
-  filtersRow: { marginBottom: 16 },
+  filtersRow: { marginBottom: 10 },
   filtersRowNoWrap: { flexDirection: 'row', gap: 16 },
   searchWrap: { width: '100%' },
   searchInputContainer: { 
@@ -445,12 +445,12 @@ const styles = StyleSheet.create({
     borderRadius: 14, 
     borderWidth: 1, 
     borderColor: '#e2e8f0',
-    height: 48
+    height: 42
   },
   searchIcon: { marginRight: 10 },
   searchInput: { flex: 1, height: '100%', fontSize: 15, color: '#334155' },
   filterGroupHalf: { flex: 1 },
-  filterLabel: { fontSize: 13, fontWeight: '700', color: '#475569', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  filterLabel: { fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
   dropdownSelected: { 
     flexDirection: 'row', 
     justifyContent: 'space-between', 
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     borderRadius: 12, 
     borderWidth: 1, 
     borderColor: '#e2e8f0',
-    height: 48
+    height: 42
   },
   dropdownSelectedText: { fontSize: 14, color: '#0f172a', fontWeight: '500' },
   dropdownChevron: { fontSize: 12, color: '#64748b', fontWeight: '800' },

@@ -34,7 +34,7 @@ export const useAppointmentScreenLogic = () => {
     } else if (tabId === 'past') {
       // History tab: explicitly request terminal statuses
       newFilters.showPast = true;
-      newFilters.status = 'COMPLETED,REJECTED,CANCELLED,EXPIRED,NO_SHOW,RESCHEDULED';
+      newFilters.status = 'COMPLETED,REJECTED,CANCELLED,NO_SHOW,RESCHEDULED';
     }
     
     console.log('[useAppointmentScreenLogic] New filters:', newFilters);
@@ -52,7 +52,7 @@ export const useAppointmentScreenLogic = () => {
     { id: 'pending', label: 'Pending', count: stats?.pending || 0 },
     { id: 'approved', label: 'Approved', count: stats?.approved || 0 },
     { id: 'today', label: 'Today', count: stats?.todayCount || 0 },
-    { id: 'past', label: 'History', count: (stats?.completed || 0) + (stats?.rejected || 0) + (stats?.cancelled || 0) + (stats?.expired || 0) + (stats?.noShow || 0) + (stats?.rescheduled || 0) }
+    { id: 'past', label: 'History', count: (stats?.completed || 0) + (stats?.rejected || 0) + (stats?.cancelled || 0) + (stats?.noShow || 0) + (stats?.rescheduled || 0) }
   ], []);
 
   // Filter appointments based on active tab
@@ -88,7 +88,6 @@ export const useAppointmentScreenLogic = () => {
         AppointmentStatus.COMPLETED,
         AppointmentStatus.REJECTED,
         AppointmentStatus.CANCELLED,
-        AppointmentStatus.EXPIRED,
         AppointmentStatus.NO_SHOW,
         AppointmentStatus.RESCHEDULED,
       ];

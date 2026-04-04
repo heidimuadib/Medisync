@@ -44,9 +44,9 @@ export const autoExpireOldQueues = async (): Promise<void> => {
 
     const result = await pool.query(
       `UPDATE queue 
-       SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP 
+       SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP 
        WHERE queue_date < CURRENT_DATE 
-       AND status NOT IN ('DONE', 'CANCELLED', 'EXPIRED')
+       AND status NOT IN ('DONE', 'CANCELLED')
        RETURNING id`
     );
 

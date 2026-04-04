@@ -432,12 +432,16 @@ export default function StaffQueueContainer() {
             {/* Now Serving Card */}
             <View style={styles.nowServingCard}>
               <View style={styles.nowServingContent}>
-                <View style={styles.nowServingIcon}>
-                  <Text style={styles.nowServingIconText}>🎯</Text>
+                <View style={[styles.nowServingIcon, isMobile && { width: 44, height: 44, borderRadius: 22, marginRight: 10 }]}>
+                  <Text style={[styles.nowServingIconText, isMobile && { fontSize: 16 }]}>🎯</Text>
                 </View>
                 <View style={styles.nowServingInfo}>
-                  <Text style={styles.nowServingLabel}>Now Serving</Text>
-                  <Text style={styles.nowServingNumber}>
+                  <Text style={[styles.nowServingLabel, isMobile && { fontSize: 9, marginBottom: 2 }]}>Now Serving</Text>
+                  <Text 
+                    style={[styles.nowServingNumber, isMobile && { fontSize: 18 }]} 
+                    numberOfLines={1} 
+                    adjustsFontSizeToFit
+                  >
                     {inConsultation.length > 0 
                       ? (String(inConsultation[0]?.queueNumber).startsWith('MS-') 
                          ? inConsultation[0]?.queueNumber 

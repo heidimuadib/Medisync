@@ -428,17 +428,17 @@ export const checkAndExpireAppointments = async () => {
       }
     }
 
-    // 2. PENDING -> EXPIRED
-    const expiredResult = await pool.query(`
+    // 2. PENDING -> CANCELLED (Expired in user's terms)
+    const cancelledResult = await pool.query(`
       UPDATE appointments 
-      SET status = 'EXPIRED', updated_at = NOW()
+      SET status = 'CANCELLED', updated_at = NOW()
       WHERE status = 'PENDING' 
       AND appointment_date < CURRENT_DATE
       RETURNING id
     `);
     
-    if (expiredResult.rowCount && expiredResult.rowCount > 0) {
-      console.log(`[Auto-Status] Expired ${expiredResult.rowCount} pending appointments.`);
+    if (cancelledResult.rowCount && cancelledResult.rowCount > 0) {
+      console.log(`[Auto-Status] Automatically cancelled ${cancelledResult.rowCount} overdue pending appointments.`);
     }
 
     // 2. APPROVED -> NO_SHOW

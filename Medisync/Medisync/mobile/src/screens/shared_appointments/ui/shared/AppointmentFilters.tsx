@@ -111,7 +111,6 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
     { value: 'CANCELLED', label: 'Cancelled' },
     { value: 'REJECTED,CANCELLED', label: 'Rejected/Cancelled' },
     { value: 'NO_SHOW', label: 'No Show' },
-    { value: 'EXPIRED', label: 'Expired' },
   ];
 
   // Month options
@@ -213,7 +212,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
     setSelectedStatus('');
     setSelectedMonth('ALL');
     setSelectedYear(new Date().getFullYear().toString());
-    setLocalViewMode('card');
+    setLocalViewMode('calendar');
     onFiltersChange({
       ...filters,
       status: '' as any,

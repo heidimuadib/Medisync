@@ -80,7 +80,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const rejected = num(stats.rejected);
   const pending = num(stats.pending);
   const noShow = num(stats.noShow);
-  const expired = num(stats.expired);
   // Upcoming should include approved ones as they are future/ready
   const upcoming = scheduled + approved;
 
@@ -136,6 +135,73 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       hour12: true
     });
     return { date: dateStr, time: timeStr };
+  };
+
+  // Helper to render individual stat card
+  const renderStatCard = (item: any, isTall: boolean = false) => {
+    const IconComponent = (item as any).icon || Activity;
+    const isActive = (activeTab?.toLowerCase() === item.key.toLowerCase()) || 
+                     (item.key === 'total' && (!activeTab || activeTab === '' || activeTab.toLowerCase() === 'all'));
+
+    return (
+      <View style={[
+        styles.statCard,
+        styles.staffStatCardCompact,
+        {
+          backgroundColor: isActive ? item.bgColor : '#f8fafc',
+          borderRadius: 12,
+          paddingVertical: isTall ? 12 : 5,
+          paddingHorizontal: 6,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: isTall ? 4 : 0,
+          borderWidth: 1.5,
+          borderColor: isActive ? item.color : '#e2e8f0',
+          minHeight: isTall ? (62 * 2 + 6) : 62, // Double height + gap
+          flex: 1,
+          width: '100%',
+          // Subtle glow for active item
+          shadowColor: isActive ? item.color : 'transparent',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: isActive ? 0.2 : 0,
+          shadowRadius: 4,
+          elevation: isActive ? 3 : 0,
+        }
+      ]}>
+        <View style={{
+          width: isTall ? 32 : 22,
+          height: isTall ? 32 : 22,
+          borderRadius: isTall ? 10 : 6,
+          backgroundColor: isActive ? '#FFFFFF' : item.bgColor,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: isTall ? 8 : 2,
+        }}>
+          <IconComponent size={isTall ? 18 : 12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
+        </View>
+        <Text style={{
+          color: isActive ? item.color : '#000000',
+          fontSize: isTall ? 24 : 14,
+          fontWeight: '900',
+          letterSpacing: -0.2,
+          lineHeight: isTall ? 28 : 16,
+          marginBottom: isTall ? 4 : 1,
+        }}>
+          {item.value || '0'}
+        </Text>
+        <Text style={{
+          fontSize: isTall ? 9 : 7.2,
+          fontWeight: '900',
+          color: isActive ? item.color : '#000000',
+          textTransform: 'uppercase',
+          letterSpacing: 0.2,
+          textAlign: 'center',
+          lineHeight: isTall ? 11 : 8.5,
+        }}>
+          {item.label}
+        </Text>
+      </View>
+    );
   };
 
   // Show different stats based on user role
@@ -417,84 +483,128 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             styles.staffStatsGridCompact,
             isDoctorCompact && styles.doctorStatsGridCompact
           ]}>
-            {statItems.map((item, index) => {
-              // Unified mini vertical style for both Staff and Doctor
-              const IconComponent = (item as any).icon || Activity;
-              const isActive = (activeTab?.toLowerCase() === item.key.toLowerCase()) || 
-                               (item.key === 'total' && (!activeTab || activeTab === '' || activeTab.toLowerCase() === 'all'));
+            {isDoctorCompact ? (
+              <View style={{ flexDirection: 'row', width: '100%', gap: 6 }}>
+                {/* Column 1: Left */}
+                <View style={{ flex: 1, gap: 6 }}>
+                  {[statItems[0], statItems[2]].map((item) => (
+                    <TouchableOpacity
+                      key={item.key}
+                      activeOpacity={onStatPress ? 0.7 : 1}
+                      onPress={() => onStatPress && onStatPress(item.key as any)}
+                      style={{ width: '100%' }}
+                    >
+                      {renderStatCard(item, false)}
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
-              return (
-                <TouchableOpacity
-                  key={index}
-                  activeOpacity={onStatPress ? 0.7 : 1}
-                  onPress={() => onStatPress && onStatPress(item.key as any)}
-                    style={[
-                      styles.statItem,
-                      styles.staffStatItemCompact,
+                {/* Column 2: Featured (Upcoming) */}
+                <View style={{ flex: 1.2 }}>
+                  <TouchableOpacity
+                    key={statItems[1].key}
+                    activeOpacity={onStatPress ? 0.7 : 1}
+                    onPress={() => onStatPress && onStatPress(statItems[1].key as any)}
+                    style={{ width: '100%', height: '100%' }}
+                  >
+                    {renderStatCard(statItems[1], true)}
+                  </TouchableOpacity>
+                </View>
+
+                {/* Column 3: Right */}
+                <View style={{ flex: 1, gap: 6 }}>
+                  {[statItems[3], statItems[4]].map((item) => (
+                    <TouchableOpacity
+                      key={item.key}
+                      activeOpacity={onStatPress ? 0.7 : 1}
+                      onPress={() => onStatPress && onStatPress(item.key as any)}
+                      style={{ width: '100%' }}
+                    >
+                      {renderStatCard(item, false)}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : (
+              statItems.map((item, index) => {
+                // Unified mini vertical style for both Staff and Doctor
+                const IconComponent = (item as any).icon || Activity;
+                const isActive = (activeTab?.toLowerCase() === item.key.toLowerCase()) || 
+                                 (item.key === 'total' && (!activeTab || activeTab === '' || activeTab.toLowerCase() === 'all'));
+
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    activeOpacity={onStatPress ? 0.7 : 1}
+                    onPress={() => onStatPress && onStatPress(item.key as any)}
+                      style={[
+                        styles.statItem,
+                        styles.staffStatItemCompact,
+                        {
+                          width: '32.3%',
+                          marginBottom: 6,
+                        }
+                      ]}
+                  >
+                    <View style={[
+                      styles.statCard,
+                      styles.staffStatCardCompact,
                       {
-                        width: '32.3%',
-                        marginBottom: 6,
+                        backgroundColor: isActive ? item.bgColor : '#f8fafc',
+                        borderRadius: 10,
+                        paddingVertical: 5,
+                        paddingHorizontal: 2,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 0,
+                        borderWidth: 1.5,
+                        borderColor: isActive ? item.color : '#e2e8f0',
+                        minHeight: 62,
+                        // Subtle glow for active item
+                        shadowColor: isActive ? item.color : 'transparent',
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: isActive ? 0.2 : 0,
+                        shadowRadius: 4,
+                        elevation: isActive ? 3 : 0,
                       }
-                    ]}
-                >
-                  <View style={[
-                    styles.statCard,
-                    styles.staffStatCardCompact,
-                    {
-                      backgroundColor: isActive ? item.bgColor : '#f8fafc',
-                      borderRadius: 10,
-                      paddingVertical: 5,
-                      paddingHorizontal: 2,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 0,
-                      borderWidth: 1.5,
-                      borderColor: isActive ? item.color : '#e2e8f0',
-                      minHeight: 62,
-                      // Subtle glow for active item
-                      shadowColor: isActive ? item.color : 'transparent',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: isActive ? 0.2 : 0,
-                      shadowRadius: 4,
-                      elevation: isActive ? 3 : 0,
-                    }
-                  ]}>
-                    <View style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: 6,
-                      backgroundColor: isActive ? '#FFFFFF' : item.bgColor,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginBottom: 2,
-                    }}>
-                      <IconComponent size={12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
+                    ]}>
+                      <View style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 6,
+                        backgroundColor: isActive ? '#FFFFFF' : item.bgColor,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginBottom: 2,
+                      }}>
+                        <IconComponent size={12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
+                      </View>
+                      <Text style={{
+                        color: isActive ? item.color : '#000000',
+                        fontSize: 14,
+                        fontWeight: '900',
+                        letterSpacing: -0.2,
+                        lineHeight: 16,
+                        marginBottom: 1,
+                      }}>
+                        {item.value || '0'}
+                      </Text>
+                      <Text style={{
+                        fontSize: 7.2,
+                        fontWeight: '900',
+                        color: isActive ? item.color : '#000000',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0,
+                        textAlign: 'center',
+                        lineHeight: 8.5,
+                      }}>
+                        {item.label}
+                      </Text>
                     </View>
-                    <Text style={{
-                      color: isActive ? item.color : '#000000',
-                      fontSize: 14,
-                      fontWeight: '900',
-                      letterSpacing: -0.2,
-                      lineHeight: 16,
-                      marginBottom: 1,
-                    }}>
-                      {item.value || '0'}
-                    </Text>
-                    <Text style={{
-                      fontSize: 7.2,
-                      fontWeight: '900',
-                      color: isActive ? item.color : '#000000',
-                      textTransform: 'uppercase',
-                      letterSpacing: 0,
-                      textAlign: 'center',
-                      lineHeight: 8.5,
-                    }}>
-                      {item.label}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
         </View>
       ) : (

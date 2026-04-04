@@ -80,8 +80,9 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
   const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
   const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
 
-  // Mock data if missing
-  const estimatedWait = doctor.estimatedWait || `${5 + (doctor.waitingCount || 0) * 10} min`;
+  // Normalize wait time to 10 mins per patient in queue + current patient (consistent with MyQueueCard)
+  const waitingCount = doctor.waitingCount || 0;
+  const estimatedWait = doctor.estimatedWait || `${(waitingCount + 1) * 10} min`;
 
   const statusConfig = useMemo(() => getStatusConfig(doctor.status), [doctor.status]);
   const isAvailable = useMemo(() =>

@@ -90,8 +90,6 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         return { color: '#10B981', text: 'Approved', bgColor: '#ECFDF5' };
       case AppointmentStatus.REJECTED:
         return { color: '#EF4444', text: 'Rejected', bgColor: '#FEF2F2' };
-      case AppointmentStatus.EXPIRED:
-        return { color: '#9CA3AF', text: 'Expired', bgColor: '#F3F4F6' };
       case AppointmentStatus.RESCHEDULED:
         return { color: '#F59E0B', text: 'Rescheduled', bgColor: '#FFFBEB' };
       default:
@@ -109,7 +107,6 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
       case 'COMPLETED': return 'completed';
       case 'CANCELLED': return 'cancelled';
       case 'REJECTED': return 'cancelled';
-      case 'EXPIRED': return 'cancelled';
       case 'SCHEDULED': return 'info';
       case 'IN_PROGRESS': return 'warning';
       case 'NO_SHOW': return 'error';
@@ -356,8 +353,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
           <ProfileImage user={appointmentP.doctor} size={52} style={{ marginRight: 14, borderRadius: 13, borderWidth: 1.5, borderColor: '#e0e7ef' }} backgroundColor={'#3B82F6'} textColor={'#FFFFFF'} />
           <View style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 16, color: '#000000', marginBottom: 0, fontWeight: '700', letterSpacing: 0.2, fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui', flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+              <Text style={{ fontSize: 16, color: '#000000', marginBottom: 0, fontWeight: '700', letterSpacing: 0.2, fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui', flex: 1, minWidth: 120 }}>
                 {doctorFullName}
               </Text>
               {/* Status pill on right side */}
@@ -389,7 +386,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           </View>
         </View>
         {/* Meta row with date+year and primary/dependent chip */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ fontSize: 13, color: '#334155', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
@@ -560,7 +557,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             textColor={'#FFFFFF'}
           />
           <View style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
               <Text style={{
                 fontSize: 16,
                 color: '#000000',
@@ -568,7 +565,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                 fontWeight: '700',
                 letterSpacing: 0.2,
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-                flex: 1
+                flex: 1,
+                minWidth: 120,
               }}>
                 {doctorFullName}
               </Text>
@@ -616,7 +614,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         </View>
 
         {/* Meta row with date and primary/dependent chip */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
             <Text style={{
@@ -638,6 +636,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             borderRadius: 10,
             paddingHorizontal: 11,
             paddingVertical: 3,
+            marginVertical: 2,
             marginLeft: 'auto'
           }}>
             {isSelf ? 'Primary' : 'Dependent'}

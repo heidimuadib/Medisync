@@ -86,7 +86,6 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       pending: allAppointments.filter((apt: any) => apt.status === 'PENDING').length,
       approved: allAppointments.filter((apt: any) => apt.status === 'APPROVED').length,
       rejected: allAppointments.filter((apt: any) => apt.status === 'REJECTED').length,
-      expired: allAppointments.filter((apt: any) => apt.status === 'EXPIRED').length,
       rescheduled: allAppointments.filter((apt: any) => apt.status === 'RESCHEDULED').length,
       // Today tab should only count active appointments (same logic as client Today filter)
       todayCount: allAppointments.filter((apt: any) => {

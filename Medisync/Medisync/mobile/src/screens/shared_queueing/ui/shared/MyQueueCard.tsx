@@ -115,17 +115,9 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   const calculateEstimatedWait = () => {
     if (!isInQueue) return null;
 
-    // Use provided ETA if available
-    if (displayEtaMinutes !== undefined && displayEtaMinutes > 0) {
-      return displayEtaMinutes;
-    }
-
-    // Calculate based on people ahead and average consultation time (15 min)
-    if (displayPeopleAhead !== undefined && displayPeopleAhead > 0) {
-      return displayPeopleAhead * 15;
-    }
-
-    return null;
+    // Default fallback: 10 minutes per person ahead, minimum 10 mins if you're next
+    const people = typeof displayPeopleAhead === 'number' ? displayPeopleAhead : 0;
+    return (people + 1) * 10;
   };
 
   const formatTime = (minutes: number) => {
@@ -342,10 +334,10 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
             </View>
           )}
           <Text style={styles.waitTimeDisclaimer}>
-            * Actual wait time may vary depending on consultation duration
+            * This is an automated estimate (avg. 10 mins per patient). Actual time depends on the doctor's consultation pace.
           </Text>
           <Text style={styles.lastUpdatedText}>
-            Updated: {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            Last Synced: {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </Text>
         </View>
       )}
