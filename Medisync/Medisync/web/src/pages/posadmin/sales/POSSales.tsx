@@ -56,14 +56,19 @@ type Sale = {
   paymentType: string;
   cashReceived: number;
   changeGiven: number;
+  status: string;
   cashierId: string;
   cashierName: string;
   cashierEmail: string;
   items?: Array<{
     productName: string;
     genericName?: string;
+    productCode?: string;
+    batchNo?: string;
+    category?: string;
     quantity: number;
     sellPrice: number;
+    costPrice?: number;
   }>;
 };
 

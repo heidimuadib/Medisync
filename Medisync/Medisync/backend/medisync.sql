@@ -2426,3 +2426,137 @@ BEGIN
 
     RAISE NOTICE 'MASTER SEED SUCCESSFUL: Initial stock and 30 days of sales generated.';
 END $$;
+
+-- ==========================================
+-- SEED DATA: TWO MONTHS OF CLINICAL HISTORY
+-- ==========================================
+
+DO $$
+DECLARE
+    v_doctor_id UUID;
+    v_patient_id UUID;
+    v_staff_id UUID;
+    v_appointment_id UUID;
+    v_case_id UUID;
+    v_vitals_id UUID;
+    v_current_date DATE;
+    v_start_date DATE := CURRENT_DATE - INTERVAL '60 days';
+    v_end_date DATE := CURRENT_DATE;
+    v_doctors UUID[];
+    v_patients UUID[] := '{}';
+    v_i INT;
+    v_j INT;
+    v_k INT;
+    v_queue_num INT;
+    v_status appointment_status;
+    v_q_status queue_status;
+BEGIN
+    -- 1. CLEANUP PREVIOUS SEED (Optional, but ensures fresh data)
+    DELETE FROM medical_records CASCADE; 
+    DELETE FROM medical_cases CASCADE; 
+    DELETE FROM queue CASCADE; 
+    DELETE FROM appointments CASCADE; 
+    DELETE FROM patient_vitals CASCADE;
+    DELETE FROM users WHERE email LIKE '%@demo.com';
+
+    -- 2. CREATE SAMPLE PATIENTS (50 total)
+    FOR v_i IN 1..50 LOOP
+        INSERT INTO users (email, password_hash, role, is_active, profile_completed) 
+        VALUES ('patient_' || v_i || '@demo.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true, true)
+        RETURNING id INTO v_patient_id;
+        
+        INSERT INTO patients (user_id, first_name, last_name, gender, date_of_birth, phone_number, relationship_to_user, profile_completed, email)
+        VALUES (v_patient_id, 'Patient_FN_' || v_i, 'Patient_LN_' || v_i, CASE WHEN v_i % 2 = 0 THEN 'MALE'::gender_type ELSE 'FEMALE'::gender_type END, 
+        '1980-01-01'::DATE + (v_i * INTERVAL '1 year'), '+639' || LPAD(v_i::text, 9, '0'), 'SELF', true, 'patient_' || v_i || '@demo.com')
+        RETURNING id INTO v_patient_id;
+        
+        v_patients := array_append(v_patients, v_patient_id);
+    END LOOP;
+
+    -- 3. GET DOCTOR IDS
+    SELECT array_agg(id) INTO v_doctors FROM doctors;
+
+    -- 4. GENERATE HISTORY (DAILY LOOP)
+    v_current_date := v_start_date;
+    WHILE v_current_date <= v_end_date LOOP
+        -- Skip weekends for high volume
+        -- Seed every day (including weekends) for a dense demo history
+            
+            FOREACH v_doctor_id IN ARRAY v_doctors LOOP
+                -- A. Appointments (8 per doctor per day)
+                v_queue_num := 1;
+                FOR v_j IN 1..8 LOOP
+                    v_patient_id := v_patients[1 + floor(random() * 50)];
+                    
+                    -- LIVE STATUS LOGIC FOR TODAY VS PAST
+                    IF v_current_date < CURRENT_DATE THEN
+                        v_status := 'COMPLETED';
+                        v_q_status := 'DONE';
+                    ELSE
+                        -- Distribution for Today: 3 Done, 2 Serving/Calling, remainder Waiting
+                        CASE 
+                            WHEN v_j <= 3 THEN 
+                                v_status := 'COMPLETED'; 
+                                v_q_status := 'DONE';
+                            WHEN v_j <= 5 THEN 
+                                v_status := 'IN_PROGRESS'; 
+                                v_q_status := 'SERVING';
+                            ELSE 
+                                v_status := 'APPROVED'; 
+                                v_q_status := 'WAITING';
+                        END CASE;
+                    END IF;
+
+                    INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, was_approved, reason_for_visit, created_at)
+                    VALUES (v_patient_id, v_doctor_id, v_current_date, v_status, true, 'Monthly Checkup - Demo Data', v_current_date + (v_j * INTERVAL '1 hour'))
+                    RETURNING id INTO v_appointment_id;
+
+                    -- B. Patient Vitals
+                    INSERT INTO patient_vitals (patient_id, systolic_bp, diastolic_bp, heart_rate_bpm, respiratory_rate_bpm, temperature_c, weight_kg, height_cm, oxygen_saturation_pct, created_at)
+                    VALUES (v_patient_id, 110 + floor(random()*20), 70 + floor(random()*15), 60 + floor(random()*20), 16 + floor(random()*4), 36.5 + (random()*1::numeric), 60 + floor(random()*20), 150 + floor(random()*30), 96 + floor(random()*4), v_current_date + INTERVAL '9 hours')
+                    RETURNING id INTO v_vitals_id;
+
+                    -- C. Queue Entry
+                    INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, status, queue_date, queue_number, check_in_time, consultation_start_time, consultation_end_time, created_at)
+                    VALUES (v_patient_id, v_doctor_id, v_appointment_id, 'appointment', v_q_status, v_current_date, v_queue_num, 
+                    v_current_date + INTERVAL '9 hours', 
+                    CASE WHEN v_q_status IN ('SERVING', 'DONE') THEN v_current_date + INTERVAL '9 hours 15 minutes' ELSE NULL END,
+                    CASE WHEN v_q_status = 'DONE' THEN v_current_date + INTERVAL '9 hours 30 minutes' ELSE NULL END,
+                    v_current_date + INTERVAL '9 hours');
+                    
+                    -- D. Medical Record (Only if completed)
+                    IF v_status = 'COMPLETED' THEN
+                        -- Ensure case exists or create new
+                        v_case_id := NULL;
+                        SELECT case_id INTO v_case_id FROM medical_cases WHERE patient_id = v_patient_id LIMIT 1;
+                        IF v_case_id IS NULL THEN
+                            INSERT INTO medical_cases (patient_id, title, created_at) VALUES (v_patient_id, 'General Health Case', v_current_date) RETURNING case_id INTO v_case_id;
+                        END IF;
+
+                        INSERT INTO medical_records (case_id, patient_id, doctor_id, vitals_id, appointment_id, visit_date, chief_complaint, subjective, objective, assessment, diagnosis, created_at)
+                        VALUES (v_case_id, v_patient_id, v_doctor_id, v_vitals_id, v_appointment_id, v_current_date + INTERVAL '9 hours 20 minutes', 
+                        'Routine checkup for maintenance.', 'Patient feels fine, no major issues.', 'Vitals normal, heart sounds clear.', 'Healthy patient status.', 'General Wellness', v_current_date + INTERVAL '9 hours 20 minutes');
+                    END IF;
+
+                    v_queue_num := v_queue_num + 1;
+                END LOOP;
+
+                -- B. Walk-ins (3 per doctor per day)
+                FOR v_k IN 1..3 LOOP
+                    v_patient_id := v_patients[1 + floor(random() * 50)];
+                    
+                    INSERT INTO queue (patient_id, doctor_id, queue_type, status, queue_date, queue_number, reason_for_visit, check_in_time, created_at)
+                    VALUES (v_patient_id, v_doctor_id, 'walk-in', 
+                    CASE 
+                        WHEN v_current_date < CURRENT_DATE THEN 'DONE'::queue_status 
+                        ELSE (CASE WHEN v_k = 1 THEN 'DONE'::queue_status ELSE 'WAITING'::queue_status END)
+                    END, v_current_date, v_queue_num, 'Walk-in Consultation', v_current_date + INTERVAL '10 hours', v_current_date + INTERVAL '10 hours');
+                    
+                    v_queue_num := v_queue_num + 1;
+                END LOOP;
+            END LOOP;
+        v_current_date := v_current_date + 1;
+    END LOOP;
+    RAISE NOTICE 'Seed data generation complete for last 60 days.';
+END $$;
+
