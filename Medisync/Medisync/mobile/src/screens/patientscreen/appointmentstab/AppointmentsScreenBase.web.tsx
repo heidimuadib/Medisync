@@ -237,7 +237,6 @@ export default function AppointmentsScreenBaseWeb() {
     return (
       <>
         <View style={styles.headerArea}>
-          <Text style={styles.sectionTitle}>Appointments</Text>
            <PatientAppointmentStats
             stats={stats}
             loading={loading}

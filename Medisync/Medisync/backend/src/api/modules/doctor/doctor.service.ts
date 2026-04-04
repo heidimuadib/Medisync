@@ -81,7 +81,7 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     JOIN patients p ON q.patient_id = p.id
     LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE 
-      AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING')
+      AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'DONE', 'CANCELLED', 'SKIPPED')
     ORDER BY q.queue_number ASC`,
     [doctorId]
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
 import { Ticket, Calendar, User } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
@@ -19,6 +19,8 @@ export default function PatientDashboard() {
     nextAppointment,
   } = usePatientDashboard();
 
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const hasNextAppointment = !!nextAppointment;
   const isInQueue = !!(queueStatus as any)?.joined;
 
@@ -43,14 +45,22 @@ export default function PatientDashboard() {
       )}
       <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
         <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
-          <Header
-            userName={user?.first_name}
-            onNotificationsPress={handleNotificationsPress}
-            profilePicture={user?.profile_picture_url}
-            onProfilePress={handleProfilePress}
-          />
+          {isMobile && (
+            <Header
+              userName={user?.first_name}
+              onNotificationsPress={handleNotificationsPress}
+              profilePicture={user?.profile_picture_url}
+              onProfilePress={handleProfilePress}
+            />
+          )}
 
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScrollView 
+            contentContainerStyle={[
+              styles.scrollContent,
+              !isMobile && { paddingTop: 30 } // Give extra space on desktop since header is gone
+            ]} 
+            showsVerticalScrollIndicator={false}
+          >
 
             {/* Summary Cards */}
             <View style={styles.cardsContainer}>
@@ -71,16 +81,28 @@ export default function PatientDashboard() {
                           const aptDate = dayjs((nextAppointment as any).appointmentDate);
                           const today = dayjs().startOf('day');
                           const tomorrow = today.add(1, 'day');
-                          if (aptDate.isSame(today, 'day')) return 'Today';
-                          if (aptDate.isSame(tomorrow, 'day')) return 'Tomorrow';
-                          return aptDate.format('ddd, MMM D');
+                          const fullDate = aptDate.format('MMM D, YYYY');
+                          
+                          if (aptDate.isSame(today, 'day')) return `Today - ${fullDate}`;
+                          if (aptDate.isSame(tomorrow, 'day')) return `Tomorrow - ${fullDate}`;
+                          return aptDate.format('dddd, MMM D, YYYY');
                         })()
                         : 'No upcoming appointments'}
                     </Text>
                   </View>
                   {hasNextAppointment && (
-                    <View style={styles.statusBadge}>
-                      <Text style={styles.statusText}>{(nextAppointment as any).status}</Text>
+                    <View style={[
+                      styles.statusBadge,
+                      (nextAppointment as any).status === 'PENDING' && { backgroundColor: '#fef3c7' }, // Amber 100
+                      (nextAppointment as any).status === 'APPROVED' && { backgroundColor: '#dcfce7' }  // Green 100
+                    ]}>
+                      <Text style={[
+                        styles.statusText,
+                        (nextAppointment as any).status === 'PENDING' && { color: '#92400e' }, // Amber 800
+                        (nextAppointment as any).status === 'APPROVED' && { color: '#15803d' }  // Green 700
+                      ]}>
+                        {(nextAppointment as any).status}
+                      </Text>
                     </View>
                   )}
                 </View>

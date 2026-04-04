@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import dayjs from 'dayjs';
 import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
@@ -40,6 +42,10 @@ async function fetchProfileCompletionStatus() {
   });
   return Boolean(data?.profile_completed);
 }
+
+// 🚀 Fast Module-Level Memory Cache for Instant Re-mounts
+let MEMORY_CACHE: any[] | null = null;
+const CACHE_KEY = 'medisync_patient_dashboard_cache';
 
 export function usePatientDashboard() {
   // Platform-aware navigation
@@ -101,95 +107,152 @@ export function usePatientDashboard() {
 
   const { patientData, loading: queueLoading, refreshQueue: globalRefreshQueue } = useQueueContext();
   const queueStatus = patientData.status;
-  const [appointments, setAppointments] = useState<any[]>([]);
+
+  // Synchronous initial cache load for Web / Priority memory load for Native
+  const initialCache = Platform.OS === 'web' ? (() => {
+    try {
+      if (MEMORY_CACHE) return MEMORY_CACHE;
+      const cached = localStorage.getItem(CACHE_KEY);
+      const parsed = cached ? JSON.parse(cached) : [];
+      MEMORY_CACHE = parsed;
+      return parsed;
+    } catch { return []; }
+  })() : (MEMORY_CACHE || []);
+
+  const [appointments, setAppointments] = useState<any[]>(initialCache);
   const [loading, setLoading] = useState(false);
+  const isInitialLoad = useRef(true);
+
+  // Load from cache initially (Native only - Web already handled by initializer)
+  useEffect(() => {
+    if (Platform.OS === 'web' && MEMORY_CACHE) return;
+    
+    const restoreCache = async () => {
+      try {
+        if (MEMORY_CACHE && appointments.length === 0) {
+          setAppointments(MEMORY_CACHE);
+          return;
+        }
+        
+        const cached = await AsyncStorage.getItem(CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && Array.isArray(parsed) && appointments.length === 0) {
+            MEMORY_CACHE = parsed;
+            setAppointments(parsed);
+          }
+        }
+      } catch (e) {
+        console.log('[Dashboard] Cache restore failed', e);
+      }
+    };
+    restoreCache();
+  }, [appointments.length]);
 
   // Load queue status - now handled by context, but we can trigger a refresh if needed
   const refreshQueue = useCallback(async () => {
-    return globalRefreshQueue(true);
+    // globalRefreshQueue in context supports silent boolean, but we use it safely here
+    return globalRefreshQueue();
   }, [globalRefreshQueue]);
 
   // Load appointments (APPROVED and PENDING)
   const refreshAppointments = useCallback(async () => {
     try {
-      // Fetch all upcoming appointments (APPROVED and PENDING status)
-      const [approvedRes, pendingRes] = await Promise.all([
-        appointmentService.getPatientAppointments({ status: 'APPROVED' }, 1, 20),
-        appointmentService.getPatientAppointments({ status: 'PENDING' }, 1, 20),
-      ]);
-      const allAppointments = [
-        ...(approvedRes.appointments || []),
-        ...(pendingRes.appointments || []),
-      ];
-      console.log('[Dashboard] Loaded appointments:', allAppointments.length, allAppointments);
+      // Fetch all upcoming appointments in a SINGLE call for speed
+      const response = await appointmentService.getPatientAppointments({ 
+        status: 'APPROVED,PENDING,SCHEDULED,IN_PROGRESS,RESCHEDULED' as any,
+        showUpcoming: true 
+      }, 1, 20);
+      
+      const allAppointments = response.appointments || [];
+      console.log('[Dashboard] Fast-loaded appointments:', allAppointments.length);
+      MEMORY_CACHE = allAppointments; // Update Memory
       setAppointments(allAppointments);
+      
+      // Save to cache
+      try {
+        const json = JSON.stringify(allAppointments);
+        if (Platform.OS === 'web') localStorage.setItem(CACHE_KEY, json);
+        else await AsyncStorage.setItem(CACHE_KEY, json);
+      } catch (e) {}
     } catch (error) {
       console.error('Error loading appointments:', error);
-      setAppointments([]);
+      // Don't clear appointments if network fails - keep stale cache for UX
     }
   }, []);
 
   // Listen for real-time queue updates - handled globally in QueueContext
 
 
-  // Load data on mount - only once
-  useEffect(() => {
-    let mounted = true;
-
-    const loadData = async () => {
-      if (!mounted) return;
+  // Load data on mount and specifically on focus for native
+  const loadData = useCallback(async () => {
+    // Only show loading indicator on the very first mount
+    if (isInitialLoad.current) {
       setLoading(true);
+    }
 
-      try {
-        await Promise.all([
-          refreshQueue(),
-          refreshAppointments()
-        ]);
-      } catch (error) {
-        console.error('Error loading dashboard data:', error);
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    };
+    try {
+      await Promise.all([
+        refreshQueue(),
+        refreshAppointments()
+      ]);
+      isInitialLoad.current = false;
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [refreshQueue, refreshAppointments]);
 
+  // Handle focus for React Navigation (Native)
+  useEffect(() => {
+    if (Platform.OS !== 'web' && nativeNavigation) {
+      const unsubscribe = nativeNavigation.addListener('focus', () => {
+        loadData();
+      });
+      return unsubscribe;
+    }
+    return () => {};
+  }, [nativeNavigation, loadData]);
+
+  // Initial load and periodic refresh
+  useEffect(() => {
     loadData();
 
-    // Fallback polling every 30 seconds to ensure data is fresh (reduced from 5s to prevent reload loop)
+    // Fallback polling every 30 seconds
     const intervalId = setInterval(() => {
-      if (mounted) {
-        refreshQueue();
-      }
+      loadData();
     }, 30000);
 
-    return () => {
-      mounted = false;
-      clearInterval(intervalId);
-    };
-  }, []); // Empty deps - only run once on mount
+    return () => clearInterval(intervalId);
+  }, [loadData]);
 
   // Derive Next Appointment
   const nextAppointment = useMemo(() => {
     if (!appointments || appointments.length === 0) return null;
 
-    const now = new Date();
-    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const now = dayjs();
+    const today = now.startOf('day');
 
     // Filter for future appointments (including today)
     const upcoming = appointments.filter(apt => {
-      const aptDate = new Date(apt.appointmentDate);
-      const aptMidnight = new Date(aptDate.getFullYear(), aptDate.getMonth(), aptDate.getDate()).getTime();
-
+      const aptDate = dayjs(apt.appointmentDate).startOf('day');
+      
       // Check if date is today or future
-      const isTodayOrFuture = aptMidnight >= todayMidnight;
-      return isTodayOrFuture && apt.status !== 'CANCELLED' && apt.status !== 'COMPLETED';
+      const isTodayOrFuture = aptDate.isSame(today) || aptDate.isAfter(today);
+      
+      // Only show actionable statuses on dashboard
+      const activeStatuses = ['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS', 'RESCHEDULED'];
+      return isTodayOrFuture && activeStatuses.includes(apt.status);
     });
 
-    // Sort by date ascending
-    upcoming.sort((a, b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime());
-
-    return upcoming[0] || null;
+    // Sort by date ascending (closest first)
+    // If dates are target-matched, sort by appointment date string
+    return upcoming.sort((a, b) => {
+      const dateA = dayjs(a.appointmentDate).valueOf();
+      const dateB = dayjs(b.appointmentDate).valueOf();
+      return dateA - dateB;
+    })[0] || null;
   }, [appointments]);
 
   // -----------------------------
@@ -314,17 +377,11 @@ export function usePatientDashboard() {
 
   const handleReschedule = useCallback(() => {
     handleActionWithPatientSelection('booking', () => {
-      // On native, we should go specifically to the booking flow if possible, 
-      // but 'Appointments' tab with the list is a safe landing.
-      // If we are "Booking Appointment" because there are no appointments,
-      // we might want to go to the booking screen directly.
-      if (!nextAppointment) {
-        navigate('Appointments', { screen: 'PatientBooking', params: { fromDashboard: true } });
-      } else {
-        navigate('Appointments');
-      }
+      // Land on the Appointments base screen (list/calendar) 
+      // instead of jumping directly to the booking stepper.
+      navigate('Appointments');
     });
-  }, [handleActionWithPatientSelection, navigate, nextAppointment]);
+  }, [handleActionWithPatientSelection, navigate]);
 
   const handleViewAppointment = useCallback(async () => {
     const isComplete = await ensurePatientProfileIsComplete('booking');

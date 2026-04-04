@@ -60,7 +60,10 @@ export default function DoctorDashboard() {
     totalAppointments,
     filled,
     available,
-    queueLength,
+    arrivedCount,
+    finishedCount,
+    cancelledCount,
+    nowServing,
     nextPatientName,
     nextConsultation,
     approvedAppointments,
@@ -89,28 +92,19 @@ export default function DoctorDashboard() {
                 notificationsCount={0}
                 userName={name}
               />
-              <MobileQuickStatsBlock
-                queueLength={queueLength}
-                approvedAppointments={approvedAppointments}
-                completedAppointments={completedAppointments}
-              />
+              <MobileGreetingBlock name={name || 'Doctor'} />
+              <MobileQueueOverviewBlock arrivedCount={arrivedCount} cancelledCount={cancelledCount} finishedCount={finishedCount} nowServing={nowServing} nextPatientName={nextPatientName} />
               <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-              <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
               <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
             </>
           ) : (
             <>
               <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
               <View style={{ paddingHorizontal: 24, marginBottom: 16 }}>
-                <DesktopQuickStatsBlock
-                  queueLength={queueLength}
-                  approvedAppointments={approvedAppointments}
-                  completedAppointments={completedAppointments}
-                />
+                <DesktopQueueOverviewBlock arrivedCount={arrivedCount} cancelledCount={cancelledCount} finishedCount={finishedCount} nowServing={nowServing} nextPatientName={nextPatientName} />
               </View>
               <View style={styles.row}>
                 <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-                <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
               </View>
               <View style={{ paddingHorizontal: 24, marginBottom: 16 }}>
                 <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
@@ -120,7 +114,7 @@ export default function DoctorDashboard() {
         </View>
       </ScrollView>
     );
-  }, [showProfile, isMobile, refreshing, onRefresh, name, totalAppointments, filled, available, queueLength, nextPatientName, nextConsultation, approvedAppointments, completedAppointments, navigate, user]);
+  }, [showProfile, isMobile, refreshing, onRefresh, name, totalAppointments, filled, available, arrivedCount, finishedCount, cancelledCount, nowServing, nextPatientName, nextConsultation, approvedAppointments, completedAppointments, navigate, user]);
 
   return (
     <View

@@ -4,14 +4,12 @@ import { Users, CalendarCheck, CheckCircle } from 'lucide-react-native';
 
 type Props = {
   queueLength: number;
-  approvedAppointments: number;
-  completedAppointments: number;
+  arrivedCount: number;
 };
 
 export default function QuickStatsBlock({
   queueLength,
-  approvedAppointments,
-  completedAppointments,
+  arrivedCount,
 }: Props) {
   const statItems = [
     {
@@ -22,24 +20,16 @@ export default function QuickStatsBlock({
       bg: '#f5f3ff',
     },
     {
-      label: 'Approved',
-      value: approvedAppointments,
+      label: 'Arrived-(related in queue)',
+      value: arrivedCount,
       icon: CalendarCheck,
       color: '#10b981',
       bg: '#ecfdf5',
-    },
-    {
-      label: 'Completed',
-      value: completedAppointments,
-      icon: CheckCircle,
-      color: '#3b82f6',
-      bg: '#eff6ff',
     },
   ];
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Quick Stats</Text>
       <View style={styles.grid}>
         {statItems.map((item) => (
           <View key={item.label} style={styles.statCard}>

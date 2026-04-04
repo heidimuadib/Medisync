@@ -46,24 +46,36 @@ export default function PatientDashboard() {
               <View style={[styles.iconBadge, { backgroundColor: '#eff6ff' }]}>
                 <Calendar {...({ size: 22, color: "#3b82f6" } as any)} />
               </View>
-              <View style={styles.cardHeaderTextContainer}>
-                <Text style={styles.cardTitle}>Next Appointment</Text>
-                <Text style={styles.cardSubtitle}>
-                  {hasNextAppointment
-                    ? (() => {
-                        const aptDate = dayjs((nextAppointment as any).appointmentDate);
-                        const today = dayjs().startOf('day');
-                        const tomorrow = today.add(1, 'day');
-                        if (aptDate.isSame(today, 'day')) return 'Today';
-                        if (aptDate.isSame(tomorrow, 'day')) return 'Tomorrow';
-                        return aptDate.format('ddd, MMM D');
-                      })()
-                    : 'No upcoming appointments'}
-                </Text>
-              </View>
+                <View style={styles.cardHeaderTextContainer}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>Next Appointment</Text>
+                  <Text style={styles.cardSubtitle} numberOfLines={1}>
+                        {hasNextAppointment
+                          ? (() => {
+                            const aptDate = dayjs((nextAppointment as any).appointmentDate);
+                            const today = dayjs().startOf('day');
+                            const tomorrow = today.add(1, 'day');
+                            const fullDate = aptDate.format('MMM D, YYYY');
+                            
+                            if (aptDate.isSame(today, 'day')) return `Today - ${fullDate}`;
+                            if (aptDate.isSame(tomorrow, 'day')) return `Tomorrow - ${fullDate}`;
+                            return aptDate.format('ddd, MMM D, YYYY');
+                          })()
+                          : 'No upcoming appointments'}
+                  </Text>
+                </View>
               {hasNextAppointment && (
-                <View style={styles.statusBadge}>
-                  <Text style={styles.statusText}>{(nextAppointment as any).status}</Text>
+                <View style={[
+                  styles.statusBadge, 
+                  (nextAppointment as any).status === 'PENDING' && { backgroundColor: '#fef3c7' }, // Amber 100
+                  (nextAppointment as any).status === 'APPROVED' && { backgroundColor: '#dcfce7' }  // Green 100
+                ]}>
+                  <Text style={[
+                    styles.statusText,
+                    (nextAppointment as any).status === 'PENDING' && { color: '#92400e' }, // Amber 800
+                    (nextAppointment as any).status === 'APPROVED' && { color: '#15803d' }  // Green 700
+                  ]}>
+                    {(nextAppointment as any).status}
+                  </Text>
                 </View>
               )}
             </View>
@@ -181,37 +193,38 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   iconBadge: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 12,
   },
   cardHeaderTextContainer: {
     flex: 1,
+    marginRight: 8,
   },
   cardTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '800',
     color: '#0f172a',
   },
   cardSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#64748b',
-    marginTop: 3,
+    marginTop: 2,
     fontWeight: '500',
   },
   statusBadge: {
-    backgroundColor: '#dbeafe',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    minWidth: 70,
+    alignItems: 'center',
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
-    color: '#1d4ed8',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

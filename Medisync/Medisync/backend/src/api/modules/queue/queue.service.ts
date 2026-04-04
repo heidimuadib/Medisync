@@ -91,7 +91,7 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE 
-      AND q.status IN ('ARRIVED', 'CALLING', 'SERVING', 'DONE')
+      AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'DONE', 'CANCELLED', 'SKIPPED')
     ORDER BY q.queue_number ASC`,
     [doctorId]
   );
@@ -141,8 +141,11 @@ export const getQueueStats = async (doctorId: string) => {
   return {
     total: combinedQueue.length,
     waiting: combinedQueue.filter(p => p.status === 'WAITING').length,
-      serving: combinedQueue.filter(p => p.status === 'SERVING').length,
-    finished: combinedQueue.filter(p => p.status === 'DONE').length,
+    arrived: combinedQueue.filter(p => p.status === 'ARRIVED').length,
+    serving: combinedQueue.filter(p => p.status === 'SERVING').length,
+    done: combinedQueue.filter(p => p.status === 'DONE').length,
+    cancelled: combinedQueue.filter(p => p.status === 'CANCELLED').length,
+    skipped: combinedQueue.filter(p => p.status === 'SKIPPED').length,
     walkInCount: combinedQueue.filter(p => p.queue_type === 'walk-in').length,
     scheduledCount: combinedQueue.filter(p => p.queue_type === 'scheduled').length
   };

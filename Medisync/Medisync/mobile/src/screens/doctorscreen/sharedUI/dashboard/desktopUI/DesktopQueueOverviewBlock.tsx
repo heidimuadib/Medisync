@@ -2,33 +2,36 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Users, User } from 'lucide-react-native';
 
-type Props = { length: number; nextPatientName?: string };
+type Props = { 
+  arrivedCount: number;
+  cancelledCount: number;
+  finishedCount: number;
+  nextPatientName?: string 
+};
 
-export default function DesktopQueueOverviewBlock({ length, nextPatientName }: Props) {
+export default function DesktopQueueOverviewBlock({ arrivedCount, cancelledCount, finishedCount, nextPatientName }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Users size={20} {...({ color: '#8b5cf6' } as any)} />
-        <Text style={styles.title}>Queue Overview</Text>
+        <View style={styles.titleWrap}>
+          <Users size={18} {...({ color: '#8b5cf6' } as any)} />
+          <Text style={styles.title}>QUEUE STATUS</Text>
+        </View>
       </View>
 
       <View style={styles.content}>
-        <View style={styles.mainStat}>
-          <Text style={styles.queueValue}>{length}</Text>
-          <Text style={styles.queueLabel}>Patients Waiting</Text>
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.nextPatientContainer}>
-          <Text style={styles.nextLabel}>Next Patient</Text>
-          <View style={styles.nextPatientRow}>
-            <View style={styles.avatarPlaceholder}>
-              <User size={16} {...({ color: '#64748b' } as any)} />
-            </View>
-            <Text style={styles.nextPatientName} numberOfLines={1}>
-              {nextPatientName || 'None'}
-            </Text>
+        <View style={styles.statsGrid}>
+          <View style={[styles.statItem, { backgroundColor: '#eff6ff' }]}>
+            <Text style={[styles.statValue, { color: '#2563eb' }]}>{arrivedCount}</Text>
+            <Text style={styles.statLabel}>Arrived</Text>
+          </View>
+          <View style={[styles.statItem, { backgroundColor: '#fef2f2' }]}>
+            <Text style={[styles.statValue, { color: '#dc2626' }]}>{cancelledCount}</Text>
+            <Text style={styles.statLabel}>Cancelled</Text>
+          </View>
+          <View style={[styles.statItem, { backgroundColor: '#f0fdf4' }]}>
+            <Text style={[styles.statValue, { color: '#16a34a' }]}>{finishedCount}</Text>
+            <Text style={styles.statLabel}>Finished</Text>
           </View>
         </View>
       </View>
@@ -53,68 +56,53 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 20,
+  },
+  titleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#0f172a',
-  },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  mainStat: {
-    alignItems: 'flex-start',
-  },
-  queueValue: {
-    fontSize: 32,
+    fontSize: 14,
     fontWeight: '700',
     color: '#0f172a',
-    lineHeight: 38,
-  },
-  queueLabel: {
-    fontSize: 13,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-  divider: {
-    width: 1,
-    height: 40,
-    backgroundColor: '#e2e8f0',
-    marginHorizontal: 16,
-  },
-  nextPatientContainer: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  nextLabel: {
-    fontSize: 11,
-    textTransform: 'uppercase',
-    color: '#94a3b8',
     letterSpacing: 0.5,
-    marginBottom: 4,
-    fontWeight: '600',
   },
-  nextPatientRow: {
+  quote: {
+    fontSize: 11,
+    fontStyle: 'italic',
+    color: '#64748b',
+    flex: 1,
+    textAlign: 'right',
+    marginLeft: 20,
+  },
+  content: {
+    width: '100%',
+  },
+  statsGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
-  avatarPlaceholder: {
-    width: 24,
-    height: 24,
+  statItem: {
+    flex: 1,
+    padding: 16,
     borderRadius: 12,
-    backgroundColor: '#f1f5f9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nextPatientName: {
-    fontSize: 14,
+  statValue: {
+    fontSize: 24,
+    fontWeight: '800',
+    lineHeight: 28,
+  },
+  statLabel: {
+    fontSize: 11,
     fontWeight: '600',
-    color: '#334155',
-    flex: 1,
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginTop: 4,
   },
 });

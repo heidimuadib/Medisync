@@ -18,6 +18,7 @@ import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScre
 import PatientChatScreen from '../../screens/patientscreen/messagestab/ChatScreen.web';
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 import PatientCallScreen from '../../screens/patientscreen/calls/CallScreen';
+import { NotificationPopover } from '../../screens/patientscreen/sharedUI/dashboard/NotificationPopover';
 
 interface MenuItem {
   id: string;
@@ -140,16 +141,7 @@ function NavigatorInner() {
               )}
             </div>
             
-            <button
-              className="top-nav-action-btn"
-              onClick={() => {
-                console.log('Notifications clicked');
-              }}
-            >
-              <span className="top-nav-action-inner">
-                <Bell size={20} {...({ color: '#050505' } as any)} />
-              </span>
-            </button>
+            <NotificationPopover />
 
             <button
               className="top-nav-profile"

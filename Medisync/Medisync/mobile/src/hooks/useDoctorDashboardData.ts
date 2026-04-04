@@ -8,7 +8,10 @@ export interface DashboardStats {
   totalAppointments: number;
   filled: number;
   available: number;
-  queueLength: number;
+  arrivedCount: number;
+  finishedCount: number;
+  cancelledCount: number;
+  nowServing: string;
   nextPatientName: string;
   nextConsultation: string;
   activePatients: number;
@@ -34,7 +37,10 @@ export const useDoctorDashboardData = () => {
     totalAppointments: 0,
     filled: 0,
     available: 0,
-    queueLength: 0,
+    arrivedCount: 0,
+    finishedCount: 0,
+    cancelledCount: 0,
+    nowServing: '',
     nextPatientName: '',
     nextConsultation: '',
     activePatients: 0,
@@ -101,11 +107,24 @@ export const useDoctorDashboardData = () => {
       // Handle both formats: direct array or object with queue property
       const queueItems = doctorData?.queue || [];
         
+      const arrivedQueue = queueItems.filter((item: any) => item.status === 'ARRIVED');
+      const finishedQueue = queueItems.filter((item: any) => item.status === 'DONE');
+      const cancelledQueue = queueItems.filter((item: any) => item.status === 'CANCELLED');
+
+      const servingQueue = queueItems.filter((item: any) => 
+        item.status === 'IN_PROGRESS' || item.status === 'SERVING' || item.status === 'CONSULTING'
+      );
+      
       const waitingQueue = queueItems.filter((item: any) => 
         item.status === 'WAITING' || item.status === 'ARRIVED' || item.status === 'CALLING'
       );
+
+      const nowServing = servingQueue.length > 0
+        ? (servingQueue[0].patient_name || servingQueue[0].patientName || 'None')
+        : 'None';
+
       const nextPatient = waitingQueue.length > 0
-        ? (waitingQueue[0].patient_name || waitingQueue[0].patientName || 'Unknown')
+        ? (waitingQueue[0].patient_name || waitingQueue[0].patientName || 'None')
         : 'None';
 
       const upcomingAppointments = appointmentItems
@@ -132,7 +151,10 @@ export const useDoctorDashboardData = () => {
         filled: completedToday,
         // Remaining = scheduled - completed (never includes cancelled-only)
         available: remainingToday,
-        queueLength: waitingQueue.length,
+        arrivedCount: doctorData?.stats?.arrived || 0,
+        finishedCount: doctorData?.stats?.done || 0,
+        cancelledCount: doctorData?.stats?.cancelled || 0,
+        nowServing: nowServing,
         nextPatientName: nextPatient,
         nextConsultation,
         activePatients: queueItems.length + totalToday,

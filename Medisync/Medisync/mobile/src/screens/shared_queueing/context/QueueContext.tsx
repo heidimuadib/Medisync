@@ -7,6 +7,9 @@ import { PatientQueueEntry, PatientQueueStats, QueueStatus, QueueType, QueueErro
 
 const PATIENT_QUEUE_CACHE_KEY = 'medisync_patient_queue_cache';
 
+// 🚀 Fast Module-Level Memory Cache for Instant Re-mounts
+let MEMORY_QUEUE_CACHE: any | null = null;
+
 // Cross-platform cache helpers
 const saveQueueCache = async (data: any) => {
   try {
@@ -76,15 +79,25 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const { user, isAuthenticated } = useAuth();
   const { socket, isConnected } = useSocket();
   
-  // States
+  // States with synchronous initial cache load for Web / Priority memory load for Native
+  const initialCache = Platform.OS === 'web' ? (() => {
+    try {
+      if (MEMORY_QUEUE_CACHE) return MEMORY_QUEUE_CACHE;
+      const json = localStorage.getItem(PATIENT_QUEUE_CACHE_KEY);
+      const parsed = json ? JSON.parse(json) : null;
+      MEMORY_QUEUE_CACHE = parsed;
+      return parsed;
+    } catch { return null; }
+  })() : MEMORY_QUEUE_CACHE;
+
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<QueueError | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   
   // Patient specific
-  const [patientQueue, setPatientQueue] = useState<PatientQueueEntry[]>([]);
-  const [patientStats, setPatientStats] = useState<PatientQueueStats | any>(null);
+  const [patientQueue, setPatientQueue] = useState<PatientQueueEntry[]>(initialCache?.queue || []);
+  const [patientStats, setPatientStats] = useState<PatientQueueStats | any>(initialCache?.stats || null);
 
   // Doctor specific
   const [doctorQueue, setDoctorQueue] = useState<DoctorQueueEntry[]>([]);
@@ -101,16 +114,20 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Restore cached patient queue on mount for instant display
   useEffect(() => {
     if (cacheRestoredRef.current) return;
-    cacheRestoredRef.current = true;
-    if (user?.role === 'PATIENT') {
-      loadQueueCache().then((cached) => {
-        if (cached && cached.queue && cached.queue.length > 0 && !isInitialLoadDone.current) {
+    
+    const restore = async () => {
+      const cached = await loadQueueCache();
+      if (cached) {
+        if (cached.queue && cached.queue.length > 0 && !isInitialLoadDone.current) {
           setPatientQueue(cached.queue);
           setPatientStats(cached.stats);
         }
-      });
-    }
-  }, [user?.role]);
+      }
+      cacheRestoredRef.current = true;
+    };
+    
+    restore();
+  }, []); // Run regardless of user state to show cached data asap
 
   const loadQueueData = useCallback(async (reset = false, silent = false) => {
     if (!isAuthenticated || !user) return;
@@ -167,11 +184,13 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             isNext: queueStatus.peopleAhead === 0,
           };
           setPatientStats(newStats);
-          // Persist to cache for instant restore on next page load
-          saveQueueCache({ queue: [mappedQueueStatus], stats: newStats });
+          // Update memory and disk cache
+          MEMORY_QUEUE_CACHE = { queue: [mappedQueueStatus], stats: newStats };
+          saveQueueCache(MEMORY_QUEUE_CACHE);
         } else {
           setPatientQueue([]);
           setPatientStats(null);
+          MEMORY_QUEUE_CACHE = null;
           // Clear stale cache when patient is no longer in queue
           clearQueueCache();
         }
