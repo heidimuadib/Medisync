@@ -1,14 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Bell, Sun, Moon, CloudSun } from 'lucide-react-native';
+import { Sun, Moon, CloudSun } from 'lucide-react-native';
 
 type Props = {
   onPressProfile: () => void;
-  onPressNotifications?: () => void;
-  notificationsCount?: number;
+  userName?: string;
 };
 
-export default function DesktopHeaderBlock({ onPressProfile, onPressNotifications, notificationsCount = 0, userName }: Props & { userName?: string }) {
+export default function DesktopHeaderBlock({ onPressProfile, userName }: Props) {
   const displayName = (userName && userName.trim().length > 0) ? userName : 'Doctor';
   const initial = displayName.charAt(0).toUpperCase();
 
@@ -26,6 +25,8 @@ export default function DesktopHeaderBlock({ onPressProfile, onPressNotification
     Icon = Moon;
     color = '#6366f1';
   }
+
+  const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <View style={styles.header}>
@@ -47,23 +48,24 @@ export default function DesktopHeaderBlock({ onPressProfile, onPressNotification
           <Text style={styles.userName}>{displayName}</Text>
         </View>
       </TouchableOpacity>
-      <View style={styles.actions}>
-        <TouchableOpacity
-          style={[styles.iconBtn, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
-          onPress={onPressNotifications}
-        >
-          <Bell size={18} {...({ color: '#64748b' } as any)} />
-          {notificationsCount > 0 ? (
-            <View style={styles.badge}><Text style={styles.badgeText}>{notificationsCount}</Text></View>
-          ) : null}
-        </TouchableOpacity>
+
+      <View style={styles.dateBlock}>
+        <Text style={styles.date}>{dateStr}</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  header: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    padding: 20, 
+    backgroundColor: '#ffffff', 
+    borderBottomWidth: 1, 
+    borderBottomColor: '#e2e8f0' 
+  },
   profileContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,12 +93,29 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0f172a',
   },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  iconBtn: { position: 'relative', marginLeft: 16 },
-  badge: { position: 'absolute', top: -6, right: -6, backgroundColor: '#ef4444', minWidth: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  badgeText: { color: '#ffffff', fontSize: 10, fontWeight: '700' },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#3b82f6', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#ffffff', fontWeight: '700' },
+  dateBlock: {
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 100,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  date: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  avatar: { 
+    width: 40, 
+    height: 40, 
+    borderRadius: 20, 
+    backgroundColor: '#3b82f6', 
+    alignItems: 'center', 
+    justifyContent: 'center' 
+  },
+  avatarText: { 
+    color: '#ffffff', 
+    fontWeight: '700' 
+  },
 });
-
-

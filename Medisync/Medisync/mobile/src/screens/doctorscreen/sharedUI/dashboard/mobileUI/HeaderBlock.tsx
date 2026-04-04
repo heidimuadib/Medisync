@@ -1,16 +1,14 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Sun, Moon, CloudSun } from 'lucide-react-native';
+import { Sun, Moon, CloudSun } from 'lucide-react-native';
 
 type Props = {
   onPressProfile: () => void;
-  onPressNotifications?: () => void;
-  notificationsCount?: number;
   userName?: string;
 };
 
-export default function HeaderBlock({ onPressProfile, onPressNotifications, notificationsCount = 0, userName }: Props) {
+export default function HeaderBlock({ onPressProfile, userName }: Props) {
   const displayName = (userName && userName.trim().length > 0) ? userName : 'Doctor';
   const initial = displayName.charAt(0).toUpperCase();
 
@@ -29,6 +27,8 @@ export default function HeaderBlock({ onPressProfile, onPressNotifications, noti
     color = '#6366f1';
   }
 
+  const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
@@ -44,23 +44,15 @@ export default function HeaderBlock({ onPressProfile, onPressNotifications, noti
             <View style={styles.titleRow}>
               <Text style={styles.greet}>{`Good ${part},`}</Text>
               <View style={styles.iconWrapper}>
-                <Icon size={18} {...({ color } as any)} />
+                <Icon size={18} {...({ color: color } as any)} />
               </View>
             </View>
             <Text style={styles.userName}>{displayName}</Text>
           </View>
         </TouchableOpacity>
 
-        <View style={styles.actions}>
-          <TouchableOpacity
-            style={[styles.iconBtn, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
-            onPress={onPressNotifications}
-          >
-            <Bell size={20} {...({ color: '#64748b' } as any)} />
-            {notificationsCount > 0 ? (
-              <View style={styles.badge}><Text style={styles.badgeText}>{notificationsCount}</Text></View>
-            ) : null}
-          </TouchableOpacity>
+        <View style={styles.dateBlock}>
+          <Text style={styles.dateText}>{dateStr}</Text>
         </View>
       </View>
     </SafeAreaView>
@@ -106,38 +98,27 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#1e293b',
     letterSpacing: -0.5,
   },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  iconBtn: { 
-    position: 'relative',
-    padding: 8,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    shadowColor: '#64748b',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+  dateBlock: {
+     backgroundColor: '#ffffff',
+     paddingHorizontal: 12,
+     paddingVertical: 6,
+     borderRadius: 100,
+     borderWidth: 1,
+     borderColor: '#e2e8f0',
+     shadowColor: '#000',
+     shadowOpacity: 0.05,
+     shadowRadius: 4,
+     shadowOffset: { width: 0, height: 2 },
+     elevation: 2,
   },
-  badge: { 
-    position: 'absolute', 
-    top: -2, 
-    right: -2, 
-    backgroundColor: '#ef4444', 
-    minWidth: 18, 
-    height: 18, 
-    borderRadius: 9, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    borderWidth: 2,
-    borderColor: '#F0F4F8',
-  },
-  badgeText: { 
-    color: '#ffffff', 
-    fontSize: 10, 
-    fontWeight: '700' 
+  dateText: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   avatar: { 
     width: 40, 

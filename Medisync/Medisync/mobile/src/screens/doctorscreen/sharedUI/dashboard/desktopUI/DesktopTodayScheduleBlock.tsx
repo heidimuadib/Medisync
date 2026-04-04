@@ -8,36 +8,34 @@ export default function DesktopTodayScheduleBlock({ total, filled, available }: 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Calendar size={20} {...({ color: '#2563eb' } as any)} />
-        <Text style={styles.title}>Today's Schedule</Text>
+        <View style={styles.titleWrap}>
+          <Calendar size={18} {...({ color: '#6366f1' } as any)} />
+          <Text style={styles.title}>TODAY'S SCHEDULE</Text>
+        </View>
       </View>
-      
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Scheduled</Text>
-          <Text style={styles.statValue}>{total}</Text>
-          <View style={[styles.indicator, { backgroundColor: '#eff6ff' }]}>
-            <Calendar size={14} {...({ color: '#3b82f6' } as any)} />
+
+      <View style={styles.statsGrid}>
+        <View style={[styles.statItem, { backgroundColor: '#f5f3ff' }]}>
+          <Calendar size={20} {...({ color: '#8b5cf6' } as any)} />
+          <View style={styles.statInfo}>
+             <Text style={[styles.statValue, { color: '#6d28d9' }]}>{total}</Text>
+             <Text style={styles.statLabel}>Scheduled</Text>
           </View>
         </View>
 
-        <View style={styles.statDivider} />
-
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Completed</Text>
-          <Text style={[styles.statValue, { color: '#16a34a' }]}>{filled}</Text>
-          <View style={[styles.indicator, { backgroundColor: '#f0fdf4' }]}>
-            <CheckCircle size={14} {...({ color: '#22c55e' } as any)} />
+        <View style={[styles.statItem, { backgroundColor: '#f0fdf4' }]}>
+          <CheckCircle size={20} {...({ color: '#16a34a' } as any)} />
+          <View style={styles.statInfo}>
+             <Text style={[styles.statValue, { color: '#15803d' }]}>{filled}</Text>
+             <Text style={styles.statLabel}>Completed</Text>
           </View>
         </View>
 
-        <View style={styles.statDivider} />
-
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Remaining</Text>
-          <Text style={[styles.statValue, { color: '#ea580c' }]}>{available}</Text>
-          <View style={[styles.indicator, { backgroundColor: '#fff7ed' }]}>
-            <Clock size={14} {...({ color: '#f97316' } as any)} />
+        <View style={[styles.statItem, { backgroundColor: '#fff7ed' }]}>
+          <Clock size={20} {...({ color: '#d97706' } as any)} />
+          <View style={styles.statInfo}>
+             <Text style={[styles.statValue, { color: '#b45309' }]}>{available}</Text>
+             <Text style={styles.statLabel}>Remaining</Text>
           </View>
         </View>
       </View>
@@ -49,55 +47,57 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: 24,
+    padding: 24,
     shadowColor: '#64748b',
-    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
     borderWidth: 1,
     borderColor: '#f1f5f9',
   },
   header: {
+    marginBottom: 20,
+  },
+  titleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
     gap: 10,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#0f172a',
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1e293b',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
-  statsContainer: {
+  statsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    gap: 16,
   },
   statItem: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    padding: 20,
+    borderRadius: 20,
+    gap: 16,
+  },
+  statInfo: {
+    flex: 1,
+  },
+  statValue: {
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 30,
   },
   statLabel: {
     fontSize: 12,
+    fontWeight: '600',
     color: '#64748b',
-    fontWeight: '500',
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  indicator: {
-    padding: 6,
-    borderRadius: 12,
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: '#e2e8f0',
+    marginTop: 2,
+    letterSpacing: 0.3,
   },
 });
 

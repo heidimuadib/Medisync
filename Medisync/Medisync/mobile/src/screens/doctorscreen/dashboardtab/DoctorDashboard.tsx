@@ -75,7 +75,6 @@ export default function DoctorDashboard() {
             {!showProfile && (
               <DesktopHeaderBlock
                 onPressProfile={() => setShowProfile((prev) => !prev)}
-                notificationsCount={0}
                 userName={name}
               />
             )}
@@ -84,7 +83,7 @@ export default function DoctorDashboard() {
             ) : (
               <>
                 <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
-                  <DesktopQueueOverviewBlock arrivedCount={arrivedCount} cancelledCount={cancelledCount} finishedCount={finishedCount} nowServing={nowServing} nextPatientName={nextPatientName} />
+                  <DesktopQueueOverviewBlock arrivedCount={arrivedCount} cancelledCount={cancelledCount} finishedCount={finishedCount} />
                 </View>
                 <View style={styles.row}>
                   <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
@@ -106,7 +105,6 @@ export default function DoctorDashboard() {
       {!showProfile && (
         <MobileHeaderBlock
           onPressProfile={() => setShowProfile((prev) => !prev)}
-          notificationsCount={0}
           userName={name}
         />
       )}
@@ -122,7 +120,7 @@ export default function DoctorDashboard() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         >
-          <MobileQueueOverviewBlock arrivedCount={arrivedCount} cancelledCount={cancelledCount} finishedCount={finishedCount} nowServing={nowServing} nextPatientName={nextPatientName} />
+          <MobileQueueOverviewBlock arrivedCount={arrivedCount} cancelledCount={cancelledCount} finishedCount={finishedCount} />
           <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
           <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
         </ScrollView>

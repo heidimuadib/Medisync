@@ -71,13 +71,6 @@ export default function DoctorBottomTabNavigator() {
             <TabIcon icon={Calendar} focused={focused} color="#3b82f6" inactiveColor="#94a3b8" />
           ),
           tabBarLabel: 'Appointments',
-          tabBarBadge: approvedCount > 0 ? approvedCount : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: '#ef4444',
-            color: 'white',
-            fontSize: 10,
-            fontWeight: 'bold',
-          }
         }}
       />
       <Tab.Screen
@@ -98,13 +91,6 @@ export default function DoctorBottomTabNavigator() {
             <TabIcon icon={MessageCircle} focused={focused} color="#3b82f6" inactiveColor="#94a3b8" />
           ),
           tabBarLabel: 'Messages',
-          tabBarBadge: totalUnreadCount > 0 ? totalUnreadCount : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: '#ef4444',
-            color: 'white',
-            fontSize: 10,
-            fontWeight: 'bold',
-          }
         }}
       />
     </Tab.Navigator>

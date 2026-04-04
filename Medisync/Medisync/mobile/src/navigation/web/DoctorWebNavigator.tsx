@@ -158,11 +158,6 @@ function NavigatorInner() {
                         {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
                         style={styles.topNavIcon}
                       />
-                      {item.id === 'appointments' && approvedCount > 0 && (
-                        <View style={[styles.badge, { top: -8, right: -8, minWidth: 16, height: 16 }]}>
-                          <Text style={[styles.badgeText, { fontSize: 8 }]}>{approvedCount > 99 ? '99+' : approvedCount}</Text>
-                        </View>
-                      )}
                     </View>
                     <Text style={[
                       styles.topNavLabel,
@@ -186,28 +181,12 @@ function NavigatorInner() {
                 >
                   <View style={styles.topNavActionInner}>
                     <MessageCircle size={20} {...({ color: '#050505', fill: showMessagesDropdown ? '#e7f3ff' : 'transparent' } as any)} />
-                    {totalUnreadCount > 0 && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
-                      </View>
-                    )}
                   </View>
                 </TouchableOpacity>
                 {showMessagesDropdown && (
                   <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
                 )}
               </View>
-
-              <TouchableOpacity
-                style={styles.topNavActionBtn}
-                onPress={() => {
-                  console.log('Notifications clicked');
-                }}
-              >
-                <View style={styles.topNavActionInner}>
-                  <Bell size={20} {...({ color: '#050505' } as any)} />
-                </View>
-              </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.topNavProfile}
@@ -273,16 +252,6 @@ function NavigatorInner() {
                       {...({ color: activeScreen === item.id ? '#3b82f6' : '#94a3b8' } as any)}
                       style={styles.bottomNavIcon}
                     />
-                    {(item.id === 'dashboard' || item.id === 'messages') && totalUnreadCount > 0 && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
-                      </View>
-                    )}
-                    {item.id === 'appointments' && approvedCount > 0 && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{approvedCount > 99 ? '99+' : approvedCount}</Text>
-                      </View>
-                    )}
                   </View>
                   <Text style={[
                     styles.bottomNavLabel,

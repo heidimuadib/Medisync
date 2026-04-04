@@ -8,36 +8,25 @@ export default function TodayScheduleBlock({ total, filled, available }: Props) 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Calendar size={18} {...({ color: '#2563eb' } as any)} />
-        <Text style={styles.title}>Today's Schedule</Text>
+        <View style={styles.titleWrap}>
+          <Calendar size={16} {...({ color: '#6366f1' } as any)} />
+          <Text style={styles.title}>TODAY'S SCHEDULE</Text>
+        </View>
       </View>
-      
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
-          <Text style={styles.statValue}>{total}</Text>
-          <Text style={styles.statLabel}>Scheduled</Text>
-          <View style={[styles.indicator, { backgroundColor: '#eff6ff' }]}>
-            <Calendar size={12} {...({ color: '#3b82f6' } as any)} />
+
+      <View style={styles.content}>
+        <View style={styles.statsGrid}>
+          <View style={[styles.statItem, { backgroundColor: '#f5f3ff' }]}>
+            <Text style={[styles.statValue, { color: '#6d28d9' }]}>{total}</Text>
+            <Text style={styles.statLabel}>Sched</Text>
           </View>
-        </View>
-
-        <View style={styles.statDivider} />
-
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: '#16a34a' }]}>{filled}</Text>
-          <Text style={styles.statLabel}>Completed</Text>
-          <View style={[styles.indicator, { backgroundColor: '#f0fdf4' }]}>
-            <CheckCircle size={12} {...({ color: '#22c55e' } as any)} />
+          <View style={[styles.statItem, { backgroundColor: '#f0fdf4' }]}>
+            <Text style={[styles.statValue, { color: '#15803d' }]}>{filled}</Text>
+            <Text style={styles.statLabel}>Done</Text>
           </View>
-        </View>
-
-        <View style={styles.statDivider} />
-
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: '#ea580c' }]}>{available}</Text>
-          <Text style={styles.statLabel}>Remaining</Text>
-          <View style={[styles.indicator, { backgroundColor: '#fff7ed' }]}>
-            <Clock size={12} {...({ color: '#f97316' } as any)} />
+          <View style={[styles.statItem, { backgroundColor: '#fff7ed' }]}>
+            <Text style={[styles.statValue, { color: '#b45309' }]}>{available}</Text>
+            <Text style={styles.statLabel}>Rem</Text>
           </View>
         </View>
       </View>
@@ -49,59 +38,58 @@ const styles = StyleSheet.create({
   card: { 
     backgroundColor: '#ffffff', 
     padding: 20, 
-    borderRadius: 20, 
+    borderRadius: 24, 
     marginHorizontal: 20, 
     marginBottom: 16,
     shadowColor: '#64748b',
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
-    gap: 10,
+    marginBottom: 16,
   },
-  title: { 
-    fontWeight: '700', 
-    fontSize: 16,
-    color: '#0f172a' 
-  },
-  statsContainer: {
+  titleWrap: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 16,
-    padding: 16,
+    gap: 8,
+  },
+  title: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1e293b',
+    letterSpacing: 0.5,
+  },
+  content: {
+    width: '100%',
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    gap: 8,
   },
   statItem: {
     flex: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderRadius: 14,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
   },
-  statLabel: { 
-    fontSize: 11, 
+  statValue: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  statLabel: {
+    fontSize: 9,
+    fontWeight: '700',
     color: '#64748b',
-    fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-  },
-  statValue: { 
-    fontSize: 24, 
-    fontWeight: '800', 
-    color: '#0f172a',
-  },
-  indicator: {
-    padding: 6,
-    borderRadius: 10,
-    marginTop: 4,
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: '#e2e8f0',
+    marginTop: 2,
   },
 });
