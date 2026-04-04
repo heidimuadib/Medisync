@@ -180,8 +180,19 @@ export function NotificationPopover() {
       );
     };
 
-    // Listen for queue call notifications
+    // Listen for queue call notifications — only fire for THIS patient
     const handleQueueCalled = (data: any) => {
+      // OWNERSHIP CHECK: verify the call is actually for the current user
+      const calledPatientUserId =
+        data?.queueEntry?.patient_user_id ||
+        data?.patientUserId ||
+        data?.patient_user_id;
+      if (calledPatientUserId && calledPatientUserId !== user.id) {
+        // This call is for a different patient — ignore silently
+        console.log('[NotificationPopover] Ignoring queue:patient_called for different patient:', calledPatientUserId);
+        return;
+      }
+
       const notification: Notification = {
         id: `queue-called-${Date.now()}`,
         user_id: user.id,
@@ -202,8 +213,18 @@ export function NotificationPopover() {
       );
     };
 
-    // Listen for queue recall notifications
+    // Listen for queue recall notifications — only fire for THIS patient
     const handleQueueRecalled = (data: any) => {
+      // OWNERSHIP CHECK: verify the recall is actually for the current user
+      const recalledPatientUserId =
+        data?.queueEntry?.patient_user_id ||
+        data?.patientUserId ||
+        data?.patient_user_id;
+      if (recalledPatientUserId && recalledPatientUserId !== user.id) {
+        console.log('[NotificationPopover] Ignoring queue:patient_recalled for different patient:', recalledPatientUserId);
+        return;
+      }
+
       const notification: Notification = {
         id: `queue-recall-${Date.now()}`,
         user_id: user.id,

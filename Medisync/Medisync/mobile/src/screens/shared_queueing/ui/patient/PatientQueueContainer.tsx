@@ -353,36 +353,25 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     socket.on('queue:updated', handleDoctorQueueUpdate);
     socket.on('queue:update', handleDoctorQueueUpdate);
     socket.on('queue:status:changed', handleDoctorQueueUpdate);
-    socket.on('queue:patient_joined', handleDoctorQueueUpdate);
-    socket.on('queue:patient:joined', handleDoctorQueueUpdate);
-    socket.on('queue:patient_left', handleDoctorQueueUpdate);
-    socket.on('queue:patient:left', handleDoctorQueueUpdate);
-    socket.on('queue:patient_removed', handleDoctorQueueUpdate);
-    socket.on('queue:patient:removed', handleDoctorQueueUpdate);
+    // Note: queue:patient_joined/left/removed are intentionally NOT listened to here.
+    // Patients only need position updates, not cross-patient activity events.
     socket.on('queue:patient_arrived', handleDoctorQueueUpdate);
     socket.on('queue:patient:arrived', handleDoctorQueueUpdate);
     socket.on('queue:completed', handleDoctorQueueUpdate);
     socket.on('queue:skipped', handleDoctorQueueUpdate);
     socket.on('queue:patient_added', handleDoctorQueueUpdate);
-    socket.on('queue:global_update', handleDoctorQueueUpdate);
+    // Note: queue:global_update is a staff-only event — NOT listened to by patients.
 
     return () => {
       socket.off('queue:status_update', handleDoctorQueueUpdate);
       socket.off('queue:updated', handleDoctorQueueUpdate);
       socket.off('queue:update', handleDoctorQueueUpdate);
       socket.off('queue:status:changed', handleDoctorQueueUpdate);
-      socket.off('queue:patient_joined', handleDoctorQueueUpdate);
-      socket.off('queue:patient:joined', handleDoctorQueueUpdate);
-      socket.off('queue:patient_left', handleDoctorQueueUpdate);
-      socket.off('queue:patient:left', handleDoctorQueueUpdate);
-      socket.off('queue:patient_removed', handleDoctorQueueUpdate);
-      socket.off('queue:patient:removed', handleDoctorQueueUpdate);
       socket.off('queue:patient_arrived', handleDoctorQueueUpdate);
       socket.off('queue:patient:arrived', handleDoctorQueueUpdate);
       socket.off('queue:completed', handleDoctorQueueUpdate);
       socket.off('queue:skipped', handleDoctorQueueUpdate);
       socket.off('queue:patient_added', handleDoctorQueueUpdate);
-      socket.off('queue:global_update', handleDoctorQueueUpdate);
     };
   }, [socket, isConnected, selectedDoctor?.id, loadPublicQueue]);
 

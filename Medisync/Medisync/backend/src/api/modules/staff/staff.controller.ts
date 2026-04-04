@@ -1795,6 +1795,7 @@ export const callPatient = async (req: Request, res: Response) => {
             // Notify the specific patient privately
             io.to(`queue:patient:${patientUserId}`).emit('queue:patient_recalled', {
               queueEntry: currentQueueEntry,
+              patientUserId,
               message: `Recall: Please proceed to the consultation room immediately.`
             });
             
@@ -1814,7 +1815,10 @@ export const callPatient = async (req: Request, res: Response) => {
               const doctorUserId = doctorResult.rows[0].user_id;
               const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
               io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
-              io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_recalled', {
+              // Use a doctor-specific event name to avoid triggering patient notification handlers
+              // (patients join queue:doctor:X for public visibility but must NOT get call alerts)
+              io.to(`queue:doctor:${doctorUserId}`).emit('queue:doctor_update', {
+                action: 'patient_recalled',
                 queueEntry: currentQueueEntry,
                 message: `Recall: Q-${currentQueueEntry.queue_number}`
               });
@@ -1871,8 +1875,11 @@ export const callPatient = async (req: Request, res: Response) => {
       try {
         const io = (global as any).io;
         if (io) {
+          // Include patientUserId so the mobile ownership check can confirm
+          // this notification belongs to the recipient and reject it if not
           io.to(`queue:patient:${patientUserId}`).emit('queue:patient_called', {
             queueEntry,
+            patientUserId,
             message: `You are being called! Please proceed to the consultation room.`
           });
           
@@ -1888,11 +1895,13 @@ export const callPatient = async (req: Request, res: Response) => {
           
           // Notify the specific patient privately (Already done above with message)
 
-          // Notify doctor room
+          // Notify doctor room — use queue:doctor_update (NOT queue:patient_called) so that
+          // patients who join queue:doctor:X for public queue visibility don't get call alerts
           const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
           if (doctorResult.rows.length > 0) {
             const doctorUserId = doctorResult.rows[0].user_id;
-            io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_called', {
+            io.to(`queue:doctor:${doctorUserId}`).emit('queue:doctor_update', {
+              action: 'patient_called',
               queueEntry,
               message: `Now Calling: Q-${queueEntry.queue_number}`
             });

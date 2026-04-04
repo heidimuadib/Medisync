@@ -77,7 +77,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         newSocket.emit('join', { room: `user:${userId}` });
         
         // Join the patient queue room for call/recall notifications
+        // This is the room the backend targets with queue:patient_called events
         console.log(`[SocketContext] Emitting join for room: queue:patient:${userId}`);
+        newSocket.emit('join', { room: `queue:patient:${userId}` });
+        newSocket.emit('queue:patient:join', { patientUserId: userId });
+        
         // Join staff room for real-time updates if user is staff
         const storedUser = await secureStorage.getItem('user');
         if (storedUser) {
