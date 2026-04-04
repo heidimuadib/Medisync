@@ -24,6 +24,7 @@ import {
   Select,
   FormControl,
   InputLabel,
+  LinearProgress,
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -1144,26 +1145,41 @@ export default function POSSales() {
             overflow: 'hidden',
             bgcolor: 'rgba(255, 255, 255, 0.8)',
             backdropFilter: 'blur(20px)',
+            position: 'relative'
           }}
         >
-          {loading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
-              <CircularProgress sx={{ color: '#3b82f6' }} />
+          {loading && (
+            <Box sx={{ 
+              position: 'absolute', 
+              top: 0, 
+              left: 0, 
+              right: 0, 
+              height: 2, 
+              zIndex: 20 
+            }}>
+              <LinearProgress color="primary" sx={{ height: 2 }} />
             </Box>
-          ) : sales.length === 0 ? (
-            <Box sx={{ p: 6, textAlign: 'center' }}>
-              <Typography variant="h6" sx={{ color: '#1e293b', mb: 1, fontWeight: 700 }}>
-                No sales found
-              </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
-                {searchTerm || startDate || endDate || selectedPaymentType || (isAdmin && selectedCashier)
-                  ? 'Try adjusting your filters or search terms'
-                  : 'Sales will appear here once transactions are completed'}
-              </Typography>
-            </Box>
-          ) : (
-            <Table stickyHeader>
-              <TableHead>
+          )}
+          
+          <Box sx={{ 
+            transition: 'opacity 0.2s ease',
+            opacity: loading ? 0.75 : 1,
+            filter: loading ? 'blur(1px)' : 'none'
+          }}>
+            {sales.length === 0 && !loading ? (
+              <Box sx={{ p: 6, textAlign: 'center' }}>
+                <Typography variant="h6" sx={{ color: '#1e293b', mb: 1, fontWeight: 700 }}>
+                  No sales found
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#64748b' }}>
+                  {searchTerm || startDate || endDate || selectedPaymentType || (isAdmin && selectedCashier)
+                    ? 'Try adjusting your filters or search terms'
+                    : 'Sales will appear here once transactions are completed'}
+                </Typography>
+              </Box>
+            ) : (
+              <Table stickyHeader>
+                <TableHead>
                 <TableRow>
                   <TableCell sx={{
                     fontWeight: 800,
@@ -1307,7 +1323,8 @@ export default function POSSales() {
               </TableBody>
             </Table>
           )}
-        </TableContainer>
+        </Box>
+      </TableContainer>
       </Box>
 
       {/* Pagination */}

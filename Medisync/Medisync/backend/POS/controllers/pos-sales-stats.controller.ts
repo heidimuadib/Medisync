@@ -224,6 +224,7 @@ export const getCashiers = async (req: Request, res: Response) => {
     }
     
     // Stable query using positional ordering for Render compatibility
+    // Exclude SUPERADMIN from the cashier filter as they are the auditing entity
     const cashiersQuery = `
       SELECT 
         u.id,
@@ -232,6 +233,7 @@ export const getCashiers = async (req: Request, res: Response) => {
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
       WHERE u.id IN (SELECT DISTINCT created_by FROM pos_sales)
+      AND u.role != 'SUPERADMIN'
       ORDER BY 2 ASC
     `;
     
