@@ -778,21 +778,20 @@ export default function registerSocketHandlers(io: Server) {
             // Find ALL clinical team members related to this user ID
             const teamQuery = `
               WITH team_lookup AS (
-                -- 1. If uId is a doctor (check users table role for robustness)
-                SELECT id as doctor_user_id FROM users WHERE id = $1 AND role = 'DOCTOR'
+                -- 1. If uId is a doctor (find their user_id via doctors table or users table)
+                SELECT user_id as d_user_id FROM doctors WHERE user_id = $1 OR id::text = $1
                 UNION
-                -- 2. If uId is a doctor (check doctors table)
-                SELECT user_id as doctor_user_id FROM doctors WHERE user_id = $1
+                SELECT id as d_user_id FROM users WHERE id = $1 AND role = 'DOCTOR'
                 UNION
-                -- 3. If uId is staff, get their assigned doctor
-                SELECT assigned_doctor_id as doctor_user_id FROM staff WHERE user_id = $1
+                -- 2. If uId is staff, get their assigned doctor's user_id
+                SELECT assigned_doctor_id as d_user_id FROM staff WHERE user_id = $1
               ),
               members AS (
                 -- Get all staff for those doctors
-                SELECT user_id FROM staff WHERE assigned_doctor_id IN (SELECT doctor_user_id FROM team_lookup)
+                SELECT user_id FROM staff WHERE assigned_doctor_id IN (SELECT d_user_id FROM team_lookup)
                 UNION
-                -- Get the doctors themselves
-                SELECT doctor_user_id as user_id FROM team_lookup
+                -- Get the doctors themselves (find by user_id linked to found doctor_user_id group)
+                SELECT d_user_id as user_id FROM team_lookup
                 UNION
                 -- Always include the original uId
                 SELECT CAST($1 AS UUID) as user_id
