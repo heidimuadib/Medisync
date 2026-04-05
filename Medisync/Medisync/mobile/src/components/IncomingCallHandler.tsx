@@ -38,6 +38,7 @@ export default function IncomingCallHandler() {
     offer: any;
     type: 'audio' | 'video';
     sentViaStaffId?: string;
+    roomId?: string;
   } | null>(null);
   const [hasSelectedStaff, setHasSelectedStaff] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
@@ -140,6 +141,7 @@ export default function IncomingCallHandler() {
       offer: any;
       type: 'audio' | 'video';
       sentViaStaffId?: string;
+      roomId?: string;
     }) => {
       // Don't show incoming call modal if I am the one who started it
       if (user?.id && String(data.from) === String(user.id)) {
@@ -150,7 +152,8 @@ export default function IncomingCallHandler() {
       console.log('[IncomingCallHandler] 📞 Received call:offer event:', {
         from: data.fromName || data.from,
         type: data.type,
-        sentViaStaffId: data.sentViaStaffId
+        sentViaStaffId: data.sentViaStaffId,
+        roomId: data.roomId
       });
       setIncomingCall(data);
     };
@@ -160,18 +163,35 @@ export default function IncomingCallHandler() {
       setIncomingCall(null);
     };
 
-    console.log('[IncomingCallHandler] Subscribing to call:offer on globalSocket:', globalSocket.id, '| connected:', globalSocket.connected);
+    console.log('[IncomingCallHandler] Subscribing to call events on globalSocket:', globalSocket.id);
     globalSocket.on('call:offer', handleOffer);
     globalSocket.on('call:ended', handleClearCall);
     globalSocket.on('call:dismissed', handleClearCall);
+    globalSocket.on('call:declined', handleClearCall);
+
+    // 🔥 STATE SOURCE OF TRUTH: If we have an incoming call, periodically check if it's still alive
+    // This handles cases where we missed a termination event (e.g. backgrounded app)
+    let checkInterval: any = null;
+    if (incomingCall?.roomId) {
+      console.log('[IncomingCallHandler] 🩺 Validating active call with server:', incomingCall.roomId);
+      globalSocket.emit('call:check_status', { roomId: incomingCall.roomId });
+      
+      checkInterval = setInterval(() => {
+        if (incomingCall?.roomId && globalSocket.connected) {
+          globalSocket.emit('call:check_status', { roomId: incomingCall.roomId });
+        }
+      }, 5000); // Check every 5s while modal is up
+    }
 
     return () => {
       console.log('[IncomingCallHandler] Unsubscribing from call events');
+      if (checkInterval) clearInterval(checkInterval);
       globalSocket.off('call:offer', handleOffer);
       globalSocket.off('call:ended', handleClearCall);
       globalSocket.off('call:dismissed', handleClearCall);
+      globalSocket.off('call:declined', handleClearCall);
     };
-  }, [globalSocket, user]);
+  }, [globalSocket, user, incomingCall?.roomId]);
 
   const handleAccept = () => {
     if (!incomingCall) {
