@@ -239,8 +239,11 @@ export default function IncomingCallHandler() {
 
   const handleDecline = async () => {
     if (globalSocket && incomingCall) {
-      console.log('[IncomingCallHandler] Declining call from:', incomingCall.from);
-      globalSocket.emit('call:end', { targetId: incomingCall.from });
+      console.log('[IncomingCallHandler] Declining call from:', incomingCall.from, 'Room:', incomingCall.roomId);
+      globalSocket.emit('call:end', { 
+        targetId: incomingCall.from,
+        roomId: incomingCall.roomId 
+      });
     }
     setIncomingCall(null);
   };

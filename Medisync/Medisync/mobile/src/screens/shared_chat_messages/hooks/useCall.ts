@@ -265,6 +265,8 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
   }, [isSpeakerOn, setSpeaker]);
 
   const startCall = useCallback(async (type: 'audio' | 'video' = 'video') => {
+    const finalRoomId = roomId || `chat_${[userId, targetId].sort().join('-')}`;
+
     // Always reset the WebRTC stack before starting a new call to avoid stuck peer connections
     console.log('[useCall] Starting call. Type:', type, 'Target:', targetId, 'wasInCall:', inCall, 'hasSocket:', !!socket);
 
@@ -277,8 +279,8 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     try {
       // Proactively tell the other side the previous call is over to avoid stuck busy state
       if (socket && targetId) {
-        console.log('[useCall] Emitting call:end pre-start to clear remote state');
-        socket.emit('call:end', { targetId, from: userId });
+        console.log('[useCall] Emitting call:end pre-start to clear remote state. Room:', finalRoomId);
+        socket.emit('call:end', { targetId, from: userId, roomId: finalRoomId });
       }
       webrtcEndCall();
     } catch (e) {
