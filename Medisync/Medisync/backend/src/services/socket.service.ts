@@ -172,31 +172,6 @@ class SocketService {
       // Find staff recipient to use as fallback for sentViaStaffId
       const staffRecipient = recipientsWithRoles.find(r => r.role === 'staff')?.user_id;
 
-      // 🔑 RESOLVE Profile ID for sentViaStaffId (Required for Doctor/Staff frontend filtering)
-      let finalSentViaStaffId = message.sent_via_staff_id || staffRecipient;
-      if (finalSentViaStaffId) {
-        try {
-          const profileRes = await pool.query('SELECT id FROM staff WHERE user_id = $1', [finalSentViaStaffId]);
-          if (profileRes.rows.length > 0) {
-            finalSentViaStaffId = profileRes.rows[0].id;
-          }
-        } catch (profileErr) {
-          console.warn('⚠️ Could not resolve staff profile for broadcast:', profileErr);
-        }
-      }
-
-      // 🔑 CALCULATE roomId (Stable filtering for frontend)
-      // Standard roomId logic: chat_[InitiatorID]_[PatientID]
-      // For doctor-via-staff: chat_[StaffProfileID]_[PatientID]
-      let calculatedRoomId = '';
-      if (finalSentViaStaffId && patientRecipient) {
-        calculatedRoomId = `chat_${finalSentViaStaffId}_${patientRecipient}`;
-      } else if (senderIdStr && firstOther) {
-        // Fallback: order IDs to match standard chat room creation
-        const ids = [senderIdStr, firstOther].sort();
-        calculatedRoomId = `chat_${ids[0]}_${ids[1]}`;
-      }
-
       // Find sender role - look in recipients first, but fallback to a fresh DB query if not found
       let senderRoleRaw = recipientsWithRoles.find(r => r.user_id === senderIdStr)?.role;
       if (!senderRoleRaw) {
@@ -219,8 +194,7 @@ class SocketService {
         senderId: senderIdStr,
         senderRole: senderRole,
         receiverId: firstOther,
-        sentViaStaffId: finalSentViaStaffId,
-        roomId: calculatedRoomId,
+        sentViaStaffId: message.sent_via_staff_id || staffRecipient,
         timestamp: message.created_at,
         ts: Date.now(),
       } as any;

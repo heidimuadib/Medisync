@@ -152,38 +152,41 @@ export const getMessages = async (req: Request, res: Response) => {
     const offset = (Number(page) - 1) * Number(limit);
     const maxLimit = Math.min(Number(limit), 100); // Cap at 100 messages per request
 
-    // RESOLVE TARGET USER ID AND STAFF ID
-    // ------------------------------------
+    // RESOLVE TARGET USER ID
+    // ----------------------
     // The frontend might pass a Staff ID or Doctor ID instead of a User ID.
-    // We need to resolve them to the underlying User ID to ensure queries match.
+    // We need to resolve it to the underlying User ID to ensure queries match.
     let targetUserId = otherUserId;
-    let resolvedSentViaStaffId = sentViaStaffId;
 
     try {
-      // Resolve Target User ID
+      // Quick check if it's already a user_id
       const userCheck = await pool.query('SELECT id, role FROM users WHERE id = $1', [otherUserId]);
       if (userCheck.rows.length === 0) {
-        // ... (existing resolution logic)
+        console.log('🔍 otherUserId not found in users table, checking profiles...');
+        // Check Staff
         const staffCheck = await pool.query('SELECT user_id FROM staff WHERE id = $1', [otherUserId]);
         if (staffCheck.rows.length > 0) {
           targetUserId = staffCheck.rows[0].user_id;
+          console.log(`✅ Resolved Staff ID ${otherUserId} to User ID ${targetUserId}`);
         } else {
+          // Check Doctors
           const doctorCheck = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [otherUserId]);
-          if (doctorCheck.rows.length > 0) targetUserId = doctorCheck.rows[0].user_id;
-          else {
+          if (doctorCheck.rows.length > 0) {
+            targetUserId = doctorCheck.rows[0].user_id;
+            console.log(`✅ Resolved Doctor ID ${otherUserId} to User ID ${targetUserId}`);
+          } else {
+            // Check Patients
             const patientCheck = await pool.query('SELECT user_id FROM patients WHERE id = $1', [otherUserId]);
-            if (patientCheck.rows.length > 0) targetUserId = patientCheck.rows[0].user_id;
+            if (patientCheck.rows.length > 0) {
+              targetUserId = patientCheck.rows[0].user_id;
+              console.log(`✅ Resolved Patient ID ${otherUserId} to User ID ${targetUserId}`);
+            } else {
+              console.warn(`⚠️ Could not resolve ID ${otherUserId} to any User ID`);
+            }
           }
         }
-      }
-
-      // 🔑 Resolve sentViaStaffId (CRITICAL for Doctor-Via-Staff context filtering)
-      if (sentViaStaffId) {
-        const staffProfileCheck = await pool.query('SELECT user_id FROM staff WHERE id = $1', [sentViaStaffId]);
-        if (staffProfileCheck.rows.length > 0) {
-          resolvedSentViaStaffId = staffProfileCheck.rows[0].user_id;
-          console.log(`✅ Resolved sentViaStaffId Profile ${sentViaStaffId} to User ID ${resolvedSentViaStaffId}`);
-        }
+      } else {
+        console.log(`✅ ID ${otherUserId} is a direct User ID (Role: ${userCheck.rows[0].role})`);
       }
     } catch (err) {
       console.warn('⚠️ Error checking ID resolution:', err);
@@ -253,7 +256,7 @@ export const getMessages = async (req: Request, res: Response) => {
           ORDER BY m.created_at DESC
           LIMIT $3 OFFSET $4
         `;
-        queryParams = [currentUserId, targetUserId, maxLimit, offset, resolvedSentViaStaffId];
+        queryParams = [currentUserId, targetUserId, maxLimit, offset, sentViaStaffId];
       } else if (currentUserRole === 'STAFF') {
         // Resolve assigned doctor for this staff member
         const staffInfo = await pool.query('SELECT assigned_doctor_id FROM staff WHERE user_id = $1', [currentUserId]);
@@ -361,7 +364,7 @@ export const getMessages = async (req: Request, res: Response) => {
           ORDER BY m.created_at DESC
           LIMIT $4 OFFSET $5
         `;
-        queryParams = [currentUserId, targetUserId, resolvedSentViaStaffId, maxLimit, offset];
+        queryParams = [currentUserId, targetUserId, sentViaStaffId, maxLimit, offset];
       } else if (currentUserRole === 'PATIENT') {
         // Patient viewing messages with a staff member
 
@@ -497,7 +500,7 @@ export const getMessages = async (req: Request, res: Response) => {
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
         `;
-        countParams = [currentUserId, targetUserId, resolvedSentViaStaffId];
+        countParams = [currentUserId, targetUserId, sentViaStaffId];
       } else if (currentUserRole === 'STAFF') {
         countQuery = `
           SELECT COUNT(*) as total

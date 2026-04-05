@@ -437,11 +437,15 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				// For patient → staff messages: check if receiverId matches selected staff
 				const isPatientToStaff = msg.receiverId === selectedStaff.id && msg.senderId === contact?.id;
 
+				// For DOCTOR → patient messages via staff:
+				const isDoctorViaStaff = msg.senderId === user.id && msgStaffId === selectedStaff.id;
+
 				// Show message if:
 				// 1. Staff sent the message, OR
-				// 2. Message was sent via staff, OR  
-				// 3. Patient sent to this staff member directly
-				if (!isStaffMessage && !isViaStaff && !isPatientToStaff) {
+				// 2. Message was sent via staff, OR
+				// 3. Patient sent to this staff member directly, OR
+				// 4. Doctor sent it via this staff member
+				if (!isStaffMessage && !isViaStaff && !isPatientToStaff && !isDoctorViaStaff) {
 					return;
 				}
 			}
