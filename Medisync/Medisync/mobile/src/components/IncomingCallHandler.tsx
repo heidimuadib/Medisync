@@ -233,8 +233,12 @@ export default function IncomingCallHandler() {
     setIncomingCall(null);
   };
 
-  // Only show UI if we have a call AND (not a doctor OR has a staff selected)
-  const shouldShowModal = !!incomingCall && (user?.role !== 'DOCTOR' || hasSelectedStaff);
+  // Only show UI if we have a call 
+  // AND (not a doctor OR the incoming call aligns with our current staff context)
+  const isCorrectStaffForDoctor = user?.role === 'DOCTOR' && 
+                                (incomingCall?.sentViaStaffId === selectedStaffId || !incomingCall?.sentViaStaffId);
+  
+  const shouldShowModal = !!incomingCall && (user?.role !== 'DOCTOR' || (hasSelectedStaff && isCorrectStaffForDoctor));
 
   if (!shouldShowModal) return null;
 

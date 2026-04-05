@@ -715,7 +715,17 @@ export default function registerSocketHandlers(io: Server) {
         const callerResult = await pool.query(callerQuery, [user.id]);
         const callerInfo = callerResult.rows[0] || {};
 
-        io.to(`user:${data.targetId}`).emit('call:offer', {
+        // ➕ TEAM SYNC (SIGNALING): In MediSync, if a Patient calls a Staff/Doctor,
+        // we should notify the entire team (Staff + Doctor) so either can pick up.
+        const teamSyncQuery = `
+          SELECT assigned_doctor_id, user_id as staff_user_id 
+          FROM staff 
+          WHERE user_id = $1 OR assigned_doctor_id = $1
+          LIMIT 1
+        `;
+        const teamRes = await pool.query(teamSyncQuery, [data.targetId]);
+        
+        const payload = {
           from: user.id,
           fromName: callerInfo.caller_name || 'Someone',
           fromAvatar: callerInfo.profile_picture_url,
@@ -723,7 +733,21 @@ export default function registerSocketHandlers(io: Server) {
           type: data.type,
           sentViaStaffId: data.sentViaStaffId || data.sent_via_staff_id,
           roomId: roomId
-        });
+        };
+
+        if (teamRes.rows.length > 0) {
+            const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
+            // Ensure payload knows which staff channel this is for (if not already set)
+            if (!payload.sentViaStaffId && staff_user_id) {
+              payload.sentViaStaffId = staff_user_id;
+            }
+            
+            if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:offer', payload);
+            if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:offer', payload);
+        } else {
+            // Standard single-target broadcast for patients or independent users
+            io.to(`user:${data.targetId}`).emit('call:offer', payload);
+        }
       } catch (error) {
         console.error('Error fetching caller info:', error);
         io.to(`user:${data.targetId}`).emit('call:offer', {
