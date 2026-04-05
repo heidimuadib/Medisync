@@ -17,6 +17,9 @@ import AppointmentsScreenBaseWeb from '../../screens/patientscreen/appointmentst
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen.web';
 import PatientChatScreen from '../../screens/patientscreen/messagestab/ChatScreen.web';
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
+import PatientProfileSettingsScreen from '../../screens/sharedprofile/PatientProfileSettingsScreen';
+import ProfileInformationScreen from '../../screens/sharedprofile/profileInformation';
+import SecurityScreen from '../../screens/sharedprofile/SecurityScreen';
 import PatientCallScreen from '../../screens/patientscreen/calls/CallScreen';
 import { NotificationPopover } from '../../screens/patientscreen/sharedUI/dashboard/NotificationPopover';
 
@@ -40,7 +43,7 @@ const bottomNavItems: MenuItem[] = allMenuItems;
 function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
+  const { activeScreen, setActiveScreen, callParams, setCallParams, screenParams } = useWebNav();
   const { user, logout } = useAuth();
   const [showMessagesDropdown, setShowMessagesDropdown] = React.useState(false);
   const [showLogoutModal, setShowLogoutModal] = React.useState(false);
@@ -53,6 +56,14 @@ function NavigatorInner() {
 
   if (activeScreen === 'chat') {
     ActiveComponent = PatientChatScreen;
+  } else if (activeScreen === 'profile-info') {
+    ActiveComponent = PatientProfileSettingsScreen;
+    // Pass screenParams as route.params for web
+    componentProps = { route: { params: screenParams || {} } };
+  } else if (activeScreen === 'profile-family') {
+    ActiveComponent = ProfileInformationScreen;
+  } else if (activeScreen === 'security') {
+    ActiveComponent = SecurityScreen;
   } else if (activeScreen === 'call' && callParams) {
     ActiveComponent = PatientCallScreen;
     const handleEndCall = () => {

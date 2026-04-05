@@ -7,7 +7,8 @@ import {
   verifyEmail,
   resendVerificationEmail,
   initiateSignup,
-  completeSignup
+  completeSignup,
+  changePassword
 } from './auth.service.js';
 import { updateUserProfile } from '../users/user.model.js';
 import { verifyGoogleToken, handleGoogleAuth } from '../../../services/google-auth.service.js';
@@ -265,4 +266,26 @@ export const completeProfileController = async (req: Request, res: Response) => 
   }
 };
 
+export const changePasswordController = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
 
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: 'Current password and new password are required' });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: 'New password must be at least 8 characters' });
+    }
+
+    const result = await changePassword(userId, currentPassword, newPassword);
+    res.json(result);
+  } catch (error: any) {
+    res.status(400).json({ message: error.message });
+  }
+};

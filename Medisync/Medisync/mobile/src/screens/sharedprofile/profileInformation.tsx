@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { usePatient } from '../../context/PatientContext';
 import { useAppointmentSocket } from '../shared_appointments/hooks';
+import { useWebNav } from '../../navigation/web/WebNavContext';
 import { Ionicons } from '@expo/vector-icons';
 
 // Safe gradient wrapper - falls back to solid color on native
@@ -154,7 +155,8 @@ const PatientCard = ({ patient, onPress, isSelf }: { patient: any; onPress: () =
 };
 
 const ProfileInformationScreen = () => {
-  const navigation = useNavigation();
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
+  const webNav = useWebNav();
   const { patients, loadPatients } = usePatient();
 
   // 🔥 REAL-TIME: Set up socket listeners for patient updates
@@ -169,9 +171,9 @@ const ProfileInformationScreen = () => {
     loadPatients();
   }, []);
 
-  // Separate self from dependents
+  // Separate self from family members
   const selfPatient = patients.find(p => p.relationship_to_user === 'SELF');
-  const dependents = patients.filter(p => p.relationship_to_user !== 'SELF');
+  const familyMembers = patients.filter(p => p.relationship_to_user !== 'SELF');
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -183,7 +185,13 @@ const ProfileInformationScreen = () => {
         style={styles.headerGradient}
       >
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.backButton} onPress={() => {
+            if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
+              navigation.goBack();
+            } else if (webNav) {
+              webNav.setActiveScreen('profile');
+            }
+          }}>
             <Ionicons name="arrow-back" size={24} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.title}>Family Profiles</Text>
@@ -198,8 +206,8 @@ const ProfileInformationScreen = () => {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{dependents.length}</Text>
-            <Text style={styles.statLabel}>Dependents</Text>
+            <Text style={styles.statNumber}>{familyMembers.length}</Text>
+            <Text style={styles.statLabel}>Family Members</Text>
           </View>
         </View>
       </SafeGradient>
@@ -208,7 +216,13 @@ const ProfileInformationScreen = () => {
         {/* Add Dependent Button */}
         <TouchableOpacity
           style={styles.addButton}
-          onPress={() => navigation.navigate('PatientProfileSettingsScreen', { addNew: true, relationship_to_user: 'DEPENDENT' })}
+          onPress={() => {
+            if (navigation) {
+              navigation.navigate('PatientProfileSettingsScreen', { addNew: true, relationship_to_user: 'DEPENDENT' });
+            } else if (webNav) {
+              webNav.navigateTo('profile-info' as any, { addNew: true, relationship_to_user: 'DEPENDENT' });
+            }
+          }}
           activeOpacity={0.8}
         >
           <View style={styles.addButtonIcon}>
@@ -216,7 +230,7 @@ const ProfileInformationScreen = () => {
           </View>
           <View style={styles.addButtonTextWrap}>
             <Text style={styles.addButtonTitle}>Add Family Member</Text>
-            <Text style={styles.addButtonSubtitle}>Register a dependent patient</Text>
+            <Text style={styles.addButtonSubtitle}>Register a new family profile</Text>
           </View>
           <Ionicons name="add-circle" size={28} color="#3b82f6" />
         </TouchableOpacity>
@@ -232,42 +246,54 @@ const ProfileInformationScreen = () => {
             </View>
             <PatientCard 
               patient={selfPatient} 
-              onPress={() => navigation.navigate('PatientProfileSettingsScreen', { patientId: selfPatient.id })}
+              onPress={() => {
+                if (navigation) {
+                  navigation.navigate('PatientProfileSettingsScreen', { patientId: selfPatient.id });
+                } else if (webNav) {
+                  webNav.navigateTo('profile-info' as any, { patientId: selfPatient.id });
+                }
+              }}
               isSelf={true}
             />
           </View>
         )}
 
-        {/* Dependents Section */}
-        {dependents.length > 0 && (
+        {/* Family Members Section */}
+        {familyMembers.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={[styles.sectionIconWrap, { backgroundColor: '#FEF3C7' }]}>
                 <Ionicons name="people" size={18} color="#d97706" />
               </View>
-              <Text style={styles.sectionTitle}>Dependents</Text>
+              <Text style={styles.sectionTitle}>Family Members</Text>
               <View style={styles.countBadge}>
-                <Text style={styles.countText}>{dependents.length}</Text>
+                <Text style={styles.countText}>{familyMembers.length}</Text>
               </View>
             </View>
-            {dependents.map((patient) => (
+            {familyMembers.map((patient) => (
               <PatientCard 
                 key={patient.id}
                 patient={patient} 
-                onPress={() => navigation.navigate('PatientProfileSettingsScreen', { patientId: patient.id })}
+                onPress={() => {
+                  if (navigation) {
+                    navigation.navigate('PatientProfileSettingsScreen', { patientId: patient.id });
+                  } else if (webNav) {
+                    webNav.navigateTo('profile-info' as any, { patientId: patient.id });
+                  }
+                }}
                 isSelf={false}
               />
             ))}
           </View>
         )}
 
-        {/* Empty State for Dependents */}
-        {dependents.length === 0 && (
+        {/* Empty State for Family Members */}
+        {familyMembers.length === 0 && (
           <View style={styles.emptyState}>
             <View style={styles.emptyIcon}>
               <Ionicons name="people-outline" size={48} color="#cbd5e1" />
             </View>
-            <Text style={styles.emptyTitle}>No Dependents Yet</Text>
+            <Text style={styles.emptyTitle}>No Family Profiles Yet</Text>
             <Text style={styles.emptySubtitle}>
               Add family members to manage their healthcare appointments together
             </Text>

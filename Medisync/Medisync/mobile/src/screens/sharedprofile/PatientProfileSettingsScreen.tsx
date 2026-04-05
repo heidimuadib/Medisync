@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { usePatient } from '../../context/PatientContext';
+import { useWebNav } from '../../navigation/web/WebNavContext';
 import { useAppointmentSocket } from '../shared_appointments/hooks';
 import Input from '../lsmobileandweb/sharedUI/components/Input';
 import Button from '../lsmobileandweb/sharedUI/components/Button';
@@ -154,9 +155,10 @@ function parseAddress(address: string) {
   };
 }
 
-export default function PatientProfileSettingsScreen() {
-  const navigation = useNavigation();
-  const route = useRoute();
+export default function PatientProfileSettingsScreen(props: any) {
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
+  const webNav = useWebNav();
+  const route = Platform.OS !== 'web' ? (useRoute() as any) : (props?.route || { params: {} });
   const { user, setUserState, refreshUser } = useAuth();
   const { addPatient, loadPatients, updatePatient } = usePatient();
   const [loading, setLoading] = useState(false);
@@ -320,7 +322,7 @@ export default function PatientProfileSettingsScreen() {
       const formattedAddress = `${profile.barangayName || ''}, ${profile.cityName || ''}, ${profile.provinceName || ''}`.replace(/^, |, ,/g, '').replace(/, $/, '');
       
       if (addNew) {
-        // Creating a new dependent patient
+        // Creating a new family member patient
         const patientData = {
           first_name: profile.first_name,
           middle_name: profile.middle_name,
@@ -329,14 +331,18 @@ export default function PatientProfileSettingsScreen() {
           date_of_birth: profile.date_of_birth,
           gender: profile.gender,
           address: formattedAddress,
-          relationship_to_user: (profile.relationship_to_user as any) || 'DEPENDENT'
+          relationship_to_user: (profile.relationship_to_user as any) || 'FAMILY'
         };
 
         await addPatient(patientData);
-        Alert.alert('Success', 'Dependent patient added successfully!');
-        navigation.goBack();
+        Alert.alert('Success', 'Family member added successfully!');
+        if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
+          navigation.goBack();
+        } else if (webNav) {
+          webNav.setActiveScreen('profile-family');
+        }
       } else if (patientId) {
-        // 🔥 FIX: Updating existing patient (dependent)
+        // 🔥 FIX: Updating existing patient (family member)
         const patientData = {
           first_name: profile.first_name,
           middle_name: profile.middle_name,
@@ -350,7 +356,11 @@ export default function PatientProfileSettingsScreen() {
 
         await updatePatient(patientId, patientData);
         Alert.alert('Success', 'Patient information updated successfully!');
-        navigation.goBack();
+        if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
+          navigation.goBack();
+        } else if (webNav) {
+          webNav.setActiveScreen('profile-family');
+        }
       } else {
         // Updating existing user profile
         const response = await axios.post(getApiUrl('/auth/complete-profile'), {
@@ -378,7 +388,11 @@ export default function PatientProfileSettingsScreen() {
         }
 
         Alert.alert('Success', 'Profile updated successfully!');
-        navigation.goBack();
+        if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
+          navigation.goBack();
+        } else if (webNav) {
+          webNav.setActiveScreen('profile');
+        }
       }
     } catch (error: any) {
       console.error('Profile update error:', error);
@@ -601,7 +615,16 @@ const RelationshipPickerModal = ({
         style={styles.headerGradient}
       >
         <View style={styles.headerBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity 
+            style={styles.backBtn} 
+            onPress={() => {
+              if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
+                navigation.goBack();
+              } else if (webNav) {
+                webNav.setActiveScreen('profile');
+              }
+            }}
+          >
             <Ionicons name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>

@@ -7,6 +7,9 @@ export type WebActiveScreen =
   | 'appointments'
   | 'messages'
   | 'profile'
+  | 'profile-info'
+  | 'profile-family'
+  | 'security'
   | 'chat'
   | 'queue'
   | 'patients'
@@ -32,6 +35,9 @@ export interface FloatingChat {
 interface WebNavContextValue {
   activeScreen: WebActiveScreen;
   setActiveScreen: (s: WebActiveScreen) => void;
+  screenParams: Record<string, any>;
+  setScreenParams: (p: Record<string, any>) => void;
+  navigateTo: (screen: WebActiveScreen, params?: Record<string, any>) => void;
   callParams: WebCallParams | null;
   setCallParams: (p: WebCallParams | null) => void;
   // Legacy support for doctor/patient specific fields if needed
@@ -53,10 +59,17 @@ const WebNavContext = createContext<WebNavContextValue | undefined>(undefined);
 
 export function WebNavProvider({ children }: { children: ReactNode }) {
   const [activeScreen, setActiveScreen] = useState<WebActiveScreen>('home');
+  const [screenParams, setScreenParams] = useState<Record<string, any>>({});
   const [callParams, setCallParams] = useState<WebCallParams | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
   const [floatingChats, setFloatingChats] = useState<FloatingChat[]>([]);
+
+  const navigateTo = (screen: WebActiveScreen, params?: Record<string, any>) => {
+    if (params) setScreenParams(params);
+    else setScreenParams({});
+    setActiveScreen(screen);
+  };
   const [msgSelectedStaff, setMsgSelectedStaff] = useState<any | null>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -141,6 +154,9 @@ export function WebNavProvider({ children }: { children: ReactNode }) {
     <WebNavContext.Provider value={{
       activeScreen,
       setActiveScreen,
+      screenParams,
+      setScreenParams,
+      navigateTo,
       callParams,
       setCallParams,
       selectedDoctor,
@@ -166,6 +182,9 @@ export function useWebNav(): WebNavContextValue {
     return {
       activeScreen: 'home',
       setActiveScreen: () => { },
+      screenParams: {},
+      setScreenParams: () => { },
+      navigateTo: () => { },
       callParams: null,
       setCallParams: () => { },
       selectedContact: null,

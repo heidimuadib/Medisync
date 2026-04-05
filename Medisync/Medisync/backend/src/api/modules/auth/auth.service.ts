@@ -280,4 +280,22 @@ export const cleanupExpiredUnverifiedUsers = async () => {
   }
 };
 
+export const changePassword = async (userId: string, currentPassword: string, newPassword: string) => {
+  const { findUserById } = await import('../users/user.model.js');
+  const user = await findUserById(userId);
+  if (!user) {
+    throw new Error('User not found');
+  }
 
+  // Verify current password
+  const isMatch = await bcrypt.compare(currentPassword, user.password_hash || '');
+  if (!isMatch) {
+    throw new Error('Current password is incorrect');
+  }
+
+  // Hash new password and update
+  const password_hash = await bcrypt.hash(newPassword, 10);
+  await updateUser(userId, { password_hash });
+
+  return { message: 'Password changed successfully' };
+};

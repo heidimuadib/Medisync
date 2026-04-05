@@ -10,7 +10,8 @@ import {
   completeSignupController,
   getCurrentUserController,
   googleAuthController,
-  completeProfileController
+  completeProfileController,
+  changePasswordController
 } from '../modules/auth/auth.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 import rateLimit from 'express-rate-limit';
@@ -50,5 +51,8 @@ router.post('/complete-profile', protect, completeProfileController);
 
 // Get current user (protected route)
 router.get('/me', protect, getCurrentUserController);
+
+// Change password (protected route)
+router.post('/change-password', protect, changePasswordController);
 
 export default router;

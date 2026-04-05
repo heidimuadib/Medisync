@@ -15,6 +15,10 @@ import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import LogoutModal from '../../components/LogoutModal';
+import { useWebNav } from '../../navigation/web/WebNavContext';
+import { useAuth } from '../../context/AuthContext';
+import { usePatient } from '../../context/PatientContext';
+import { useAppointmentSocket } from '../shared_appointments/hooks';
 
 // Safe gradient wrapper - falls back to solid color on native if LinearGradient fails
 let LinearGradientComponent: React.ComponentType<any> | null = null;
@@ -201,8 +205,10 @@ const QuickAction = ({
 
 export default function ProfileScreen({ onClose }: ProfileScreenProps) {
   const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
+  const webNav = useWebNav();
+  const { user } = useAuth();
+  const { patients, loadPatients } = usePatient();
   const {
-    user,
     displayName,
     isDoctor,
     isPatient,
@@ -240,7 +246,21 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
     manageDoctorFinancials,
   } = useProfileLogic();
 
-   const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  // 🔥 REAL-TIME: Set up socket listeners for patient updates
+  useAppointmentSocket(() => {
+    // Refresh patients when appointments/patients are updated
+    console.log('🔥 Real-time event - refreshing patient list in Profile');
+    loadPatients();
+  });
+
+  useEffect(() => {
+    if (isPatient) {
+      loadPatients();
+    }
+  }, [isPatient]);
+
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   // Calculate profile completion
@@ -261,8 +281,8 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
       onClose();
     } else if (navigation && typeof navigation.goBack === 'function') {
       navigation.goBack();
-    } else if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.history.back();
+    } else if (webNav) {
+      webNav.setActiveScreen('profile');
     }
   };
 
@@ -363,16 +383,36 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   <Text style={styles.statValue}>{profileCompletion}%</Text>
                   <Text style={styles.statLabel}>Complete</Text>
                 </View>
+                {!isPatient && (
+                  <>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statBox}>
+                      <Text style={styles.statValue}>0</Text>
+                      <Text style={styles.statLabel}>Visits</Text>
+                    </View>
+                  </>
+                )}
                 <View style={styles.statDivider} />
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>0</Text>
-                  <Text style={styles.statLabel}>Visits</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>Active</Text>
-                  <Text style={styles.statLabel}>Status</Text>
-                </View>
+                {isPatient ? (
+                  <View style={styles.statBox}>
+                    <Text style={styles.statValue}>{Math.max(0, patients.length - 1)}</Text>
+                    <Text style={styles.statLabel}>Family</Text>
+                  </View>
+                ) : (
+                  <View style={styles.statBox}>
+                    <Text style={styles.statValue}>Active</Text>
+                    <Text style={styles.statLabel}>Status</Text>
+                  </View>
+                )}
+                {isPatient && (
+                  <>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statBox}>
+                      <Text style={styles.statValue}>Active</Text>
+                      <Text style={styles.statLabel}>Status</Text>
+                    </View>
+                  </>
+                )}
               </View>
             </SafeGradient>
 
@@ -387,29 +427,31 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
               )}
               scrollEventThrottle={16}
             >
-              {/* Quick Actions Grid - Only Records and Prescriptions */}
-              <View style={styles.quickActionsCard}>
-                <QuickAction
-                  icon="document-text-outline"
-                  label="Records"
-                  color="#8b5cf6"
-                  onPress={() => {
-                    if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('MedicalRecords');
-                    }
-                  }}
-                />
-                <QuickAction
-                  icon="medical-outline"
-                  label="Prescriptions"
-                  color="#10b981"
-                  onPress={() => {
-                    if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('Prescriptions');
-                    }
-                  }}
-                />
-              </View>
+              {/* Quick Actions Grid - Only for Doctors/Staff */}
+              {!isPatient && (
+                <View style={styles.quickActionsCard}>
+                  <QuickAction
+                    icon="document-text-outline"
+                    label="Records"
+                    color="#8b5cf6"
+                    onPress={() => {
+                      if (navigation && typeof navigation.navigate === 'function') {
+                        navigation.navigate('MedicalRecords');
+                      }
+                    }}
+                  />
+                  <QuickAction
+                    icon="medical-outline"
+                    label="Prescriptions"
+                    color="#10b981"
+                    onPress={() => {
+                      if (navigation && typeof navigation.navigate === 'function') {
+                        navigation.navigate('Prescriptions');
+                      }
+                    }}
+                  />
+                </View>
+              )}
 
               {/* Profile Completion Banner */}
               {profileCompletion < 100 && (
@@ -419,6 +461,8 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   onPress={() => {
                     if (navigation && typeof navigation.navigate === 'function') {
                       navigation.navigate('ProfileInformation');
+                    } else if (webNav) {
+                      webNav.setActiveScreen('profile-info');
                     }
                   }}
                 >
@@ -449,7 +493,23 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   iconColor="#3b82f6"
                   onPress={() => {
                     if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('PatientProfileSettingsScreen');
+                    } else if (webNav) {
+                      webNav.setActiveScreen('profile-info');
+                    }
+                  }}
+                />
+                <NavRow
+                  label="Family Profiles"
+                  subtitle="Add & manage family members"
+                  icon="people-outline"
+                  iconBgColor="#FEF3C7"
+                  iconColor="#d97706"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
                       navigation.navigate('ProfileInformation');
+                    } else if (webNav) {
+                      webNav.setActiveScreen('profile-family');
                     }
                   }}
                 />
@@ -466,13 +526,15 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   onPress={() => {
                     if (navigation && typeof navigation.navigate === 'function') {
                       navigation.navigate('SecurityScreen');
+                    } else if (webNav) {
+                      webNav.setActiveScreen('security');
                     }
                   }}
                 />
               </ProfileSection>
 
-              {/* Medical Information Section - Only for Patients */}
-              {isPatient && (
+              {/* Medical Information Section - Only for Doctors/Staff (Patients manage this elsewhere now) */}
+              {!isPatient && isDoctor && (
                 <ProfileSection title="Health Profile" icon="heart-outline" iconBgColor="#FEE2E2" iconColor="#dc2626">
                   <NavRow
                     label="Medical History"
@@ -531,65 +593,71 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                 </ProfileSection>
               )}
 
-              {/* Documents Section */}
-              <ProfileSection title="Documents" icon="folder-outline" iconBgColor="#FEF3C7" iconColor="#d97706">
-                <NavRow
-                  label="All Documents"
-                  subtitle="View all your files"
-                  icon="documents-outline"
-                  iconBgColor="#F3F4F6"
-                  iconColor="#6B7280"
-                  onPress={() => { }}
-                />
-                <NavRow
-                  label="Prescriptions"
-                  subtitle="Current & past prescriptions"
-                  icon="receipt-outline"
-                  iconBgColor="#DBEAFE"
-                  iconColor="#3b82f6"
-                  onPress={() => { }}
-                />
-                <NavRow
-                  label="Lab Results"
-                  subtitle="Test reports & diagnostics"
-                  icon="flask-outline"
-                  iconBgColor="#F3E8FF"
-                  iconColor="#8b5cf6"
-                  onPress={() => { }}
-                />
-              </ProfileSection>
+              {/* Documents Section - Only for non-patients */}
+              {!isPatient && (
+                <ProfileSection title="Documents" icon="folder-outline" iconBgColor="#FEF3C7" iconColor="#d97706">
+                  <NavRow
+                    label="All Documents"
+                    subtitle="View all your files"
+                    icon="documents-outline"
+                    iconBgColor="#F3F4F6"
+                    iconColor="#6B7280"
+                    onPress={() => { }}
+                  />
+                  <NavRow
+                    label="Prescriptions"
+                    subtitle="Current & past prescriptions"
+                    icon="receipt-outline"
+                    iconBgColor="#DBEAFE"
+                    iconColor="#3b82f6"
+                    onPress={() => { }}
+                  />
+                  <NavRow
+                    label="Lab Results"
+                    subtitle="Test reports & diagnostics"
+                    icon="flask-outline"
+                    iconBgColor="#F3E8FF"
+                    iconColor="#8b5cf6"
+                    onPress={() => { }}
+                  />
+                </ProfileSection>
+              )}
 
-              {/* Preferences Section */}
-              <ProfileSection title="Preferences" icon="options-outline" iconBgColor="#E0E7FF" iconColor="#4f46e5">
-                <NavRow
-                  label="App Preferences"
-                  subtitle="Notifications, language, theme"
-                  icon="settings-outline"
-                  iconBgColor="#E0E7FF"
-                  iconColor="#6366f1"
-                  onPress={() => {
-                    if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('PreferencesScreen');
-                    }
-                  }}
-                />
-              </ProfileSection>
+              {/* Preferences Section - Only for non-patients */}
+              {!isPatient && (
+                <ProfileSection title="Preferences" icon="options-outline" iconBgColor="#E0E7FF" iconColor="#4f46e5">
+                  <NavRow
+                    label="App Preferences"
+                    subtitle="Notifications, language, theme"
+                    icon="settings-outline"
+                    iconBgColor="#E0E7FF"
+                    iconColor="#6366f1"
+                    onPress={() => {
+                      if (navigation && typeof navigation.navigate === 'function') {
+                        navigation.navigate('PreferencesScreen');
+                      }
+                    }}
+                  />
+                </ProfileSection>
+              )}
 
-              {/* Support Section */}
-              <ProfileSection title="Support" icon="help-circle-outline" iconBgColor="#DBEAFE" iconColor="#3b82f6">
-                <NavRow
-                  label="Help & Support"
-                  subtitle="FAQs, contact us, about"
-                  icon="help-buoy-outline"
-                  iconBgColor="#DBEAFE"
-                  iconColor="#3b82f6"
-                  onPress={() => {
-                    if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('SupportScreen');
-                    }
-                  }}
-                />
-              </ProfileSection>
+              {/* Support Section - Only for non-patients */}
+              {!isPatient && (
+                <ProfileSection title="Support" icon="help-circle-outline" iconBgColor="#DBEAFE" iconColor="#3b82f6">
+                  <NavRow
+                    label="Help & Support"
+                    subtitle="FAQs, contact us, about"
+                    icon="help-buoy-outline"
+                    iconBgColor="#DBEAFE"
+                    iconColor="#3b82f6"
+                    onPress={() => {
+                      if (navigation && typeof navigation.navigate === 'function') {
+                        navigation.navigate('SupportScreen');
+                      }
+                    }}
+                  />
+                </ProfileSection>
+              )}
 
               {/* Logout Section */}
               <View style={styles.logoutSection}>
@@ -782,6 +850,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
     marginTop: -12,
+    zIndex: 1,
   },
   scrollContent: {
     paddingTop: 20,

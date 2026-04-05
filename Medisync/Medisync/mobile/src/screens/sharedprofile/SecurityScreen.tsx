@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Input from '../lsmobileandweb/sharedUI/components/Input';
 import { useAuth } from '../../context/AuthContext';
+import { useWebNav } from '../../navigation/web/WebNavContext';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/networkConfig';
 import * as SecureStore from 'expo-secure-store';
@@ -135,6 +136,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 
 export default function SecurityScreen() {
   const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
+  const webNav = useWebNav();
   const { user } = useAuth();
   
   // State
@@ -199,8 +201,8 @@ export default function SecurityScreen() {
     setChangingPassword(true);
     try {
       const token = Platform.OS === 'web' 
-        ? localStorage.getItem('authToken')
-        : await SecureStore.getItemAsync('authToken');
+        ? localStorage.getItem('access_token')
+        : await SecureStore.getItemAsync('access_token');
         
       await axios.post(
         getApiUrl('/auth/change-password'),
@@ -255,7 +257,16 @@ export default function SecurityScreen() {
         style={styles.headerGradient}
       >
         <View style={styles.headerBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation ? navigation.goBack() : window.history.back()}>
+          <TouchableOpacity 
+            style={styles.backBtn} 
+            onPress={() => {
+              if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
+                navigation.goBack();
+              } else if (webNav) {
+                webNav.setActiveScreen('profile');
+              }
+            }}
+          >
             <Ionicons name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
@@ -269,8 +280,8 @@ export default function SecurityScreen() {
       </SafeGradient>
 
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Security Status */}
-        <SecurityStatus score={calculateSecurityScore()} />
+        {/* Security Status - Hide for patients */}
+        {user?.role !== 'PATIENT' && <SecurityStatus score={calculateSecurityScore()} />}
 
         {/* Authentication Section */}
         <Section title="Authentication">
@@ -282,131 +293,140 @@ export default function SecurityScreen() {
             subtitle="Last changed 30 days ago"
             onPress={() => setPasswordModalVisible(true)}
           />
-          <SettingRow
-            icon="key-outline"
-            iconBgColor="#D1FAE5"
-            iconColor="#059669"
-            title="Two-Factor Authentication"
-            subtitle={twoFactorEnabled ? 'Enabled • Authenticator App' : 'Add extra security'}
-            rightElement={
-              <Switch
-                value={twoFactorEnabled}
-                onValueChange={handleTwoFactorToggle}
-                trackColor={{ false: '#e2e8f0', true: '#86efac' }}
-                thumbColor={twoFactorEnabled ? '#22c55e' : '#f4f4f5'}
+          {user?.role !== 'PATIENT' && (
+            <>
+              <SettingRow
+                icon="key-outline"
+                iconBgColor="#D1FAE5"
+                iconColor="#059669"
+                title="Two-Factor Authentication"
+                subtitle={twoFactorEnabled ? 'Enabled • Authenticator App' : 'Add extra security'}
+                rightElement={
+                  <Switch
+                    value={twoFactorEnabled}
+                    onValueChange={handleTwoFactorToggle}
+                    trackColor={{ false: '#e2e8f0', true: '#86efac' }}
+                    thumbColor={twoFactorEnabled ? '#22c55e' : '#f4f4f5'}
+                  />
+                }
+                showChevron={false}
               />
-            }
-            showChevron={false}
-          />
-          <SettingRow
-            icon="finger-print-outline"
-            iconBgColor="#FCE7F3"
-            iconColor="#db2777"
-            title="Biometric Login"
-            subtitle={biometricEnabled ? 'Enabled' : 'Use Face ID or fingerprint'}
-            rightElement={
-              <Switch
-                value={biometricEnabled}
-                onValueChange={setBiometricEnabled}
-                trackColor={{ false: '#e2e8f0', true: '#fbcfe8' }}
-                thumbColor={biometricEnabled ? '#db2777' : '#f4f4f5'}
+              <SettingRow
+                icon="finger-print-outline"
+                iconBgColor="#FCE7F3"
+                iconColor="#db2777"
+                title="Biometric Login"
+                subtitle={biometricEnabled ? 'Enabled' : 'Use Face ID or fingerprint'}
+                rightElement={
+                  <Switch
+                    value={biometricEnabled}
+                    onValueChange={setBiometricEnabled}
+                    trackColor={{ false: '#e2e8f0', true: '#fbcfe8' }}
+                    thumbColor={biometricEnabled ? '#db2777' : '#f4f4f5'}
+                  />
+                }
+                showChevron={false}
               />
-            }
-            showChevron={false}
-          />
+            </>
+          )}
         </Section>
 
-        {/* Activity Section */}
-        <Section title="Activity">
-          <SettingRow
-            icon="phone-portrait-outline"
-            iconBgColor="#DBEAFE"
-            iconColor="#3b82f6"
-            title="Active Sessions"
-            subtitle={`${sessions.length} devices logged in`}
-            onPress={() => setSessionModalVisible(true)}
-          />
-          <SettingRow
-            icon="notifications-outline"
-            iconBgColor="#FEF3C7"
-            iconColor="#d97706"
-            title="Login Alerts"
-            subtitle="Get notified of new logins"
-            rightElement={
-              <Switch
-                value={loginAlertsEnabled}
-                onValueChange={setLoginAlertsEnabled}
-                trackColor={{ false: '#e2e8f0', true: '#fde68a' }}
-                thumbColor={loginAlertsEnabled ? '#d97706' : '#f4f4f5'}
+        {/* Hide these sections for patients */}
+        {user?.role !== 'PATIENT' && (
+          <>
+            {/* Activity Section */}
+            <Section title="Activity">
+              <SettingRow
+                icon="phone-portrait-outline"
+                iconBgColor="#DBEAFE"
+                iconColor="#3b82f6"
+                title="Active Sessions"
+                subtitle={`${sessions.length} devices logged in`}
+                onPress={() => setSessionModalVisible(true)}
               />
-            }
-            showChevron={false}
-          />
-          <SettingRow
-            icon="time-outline"
-            iconBgColor="#F3E8FF"
-            iconColor="#9333ea"
-            title="Login History"
-            subtitle="View past login attempts"
-            onPress={() => Alert.alert('Login History', 'Coming soon!')}
-          />
-        </Section>
+              <SettingRow
+                icon="notifications-outline"
+                iconBgColor="#FEF3C7"
+                iconColor="#d97706"
+                title="Login Alerts"
+                subtitle="Get notified of new logins"
+                rightElement={
+                  <Switch
+                    value={loginAlertsEnabled}
+                    onValueChange={setLoginAlertsEnabled}
+                    trackColor={{ false: '#e2e8f0', true: '#fde68a' }}
+                    thumbColor={loginAlertsEnabled ? '#d97706' : '#f4f4f5'}
+                  />
+                }
+                showChevron={false}
+              />
+              <SettingRow
+                icon="time-outline"
+                iconBgColor="#F3E8FF"
+                iconColor="#9333ea"
+                title="Login History"
+                subtitle="View past login attempts"
+                onPress={() => Alert.alert('Login History', 'Coming soon!')}
+              />
+            </Section>
 
-        {/* Privacy Section */}
-        <Section title="Privacy">
-          <SettingRow
-            icon="eye-off-outline"
-            iconBgColor="#E0E7FF"
-            iconColor="#4f46e5"
-            title="Data Privacy"
-            subtitle="Control how your data is used"
-            onPress={() => Alert.alert('Data Privacy', 'Coming soon!')}
-          />
-          <SettingRow
-            icon="download-outline"
-            iconBgColor="#D1FAE5"
-            iconColor="#059669"
-            title="Download My Data"
-            subtitle="Export your account data"
-            onPress={() => Alert.alert('Download Data', 'Coming soon!')}
-          />
-        </Section>
+            {/* Privacy Section */}
+            <Section title="Privacy">
+              <SettingRow
+                icon="eye-off-outline"
+                iconBgColor="#E0E7FF"
+                iconColor="#4f46e5"
+                title="Data Privacy"
+                subtitle="Control how your data is used"
+                onPress={() => Alert.alert('Data Privacy', 'Coming soon!')}
+              />
+              <SettingRow
+                icon="download-outline"
+                iconBgColor="#D1FAE5"
+                iconColor="#059669"
+                title="Download My Data"
+                subtitle="Export your account data"
+                onPress={() => Alert.alert('Download Data', 'Coming soon!')}
+              />
+            </Section>
 
-        {/* Danger Zone */}
-        <Section title="Danger Zone">
-          <SettingRow
-            icon="log-out-outline"
-            iconBgColor="#FEE2E2"
-            iconColor="#dc2626"
-            title="Sign Out All Devices"
-            subtitle="Log out from all sessions"
-            onPress={() => Alert.alert(
-              'Sign Out All Devices',
-              'This will log you out from all devices except this one.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Sign Out All', style: 'destructive', onPress: () => Alert.alert('Success', 'All other sessions have been terminated.') }
-              ]
-            )}
-            danger
-          />
-          <SettingRow
-            icon="trash-outline"
-            iconBgColor="#FEE2E2"
-            iconColor="#dc2626"
-            title="Delete Account"
-            subtitle="Permanently delete your account"
-            onPress={() => Alert.alert(
-              'Delete Account',
-              'This action is irreversible. All your data will be permanently deleted.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Contact Support', 'Please contact support to delete your account.') }
-              ]
-            )}
-            danger
-          />
-        </Section>
+            {/* Danger Zone */}
+            <Section title="Danger Zone">
+              <SettingRow
+                icon="log-out-outline"
+                iconBgColor="#FEE2E2"
+                iconColor="#dc2626"
+                title="Sign Out All Devices"
+                subtitle="Log out from all sessions"
+                onPress={() => Alert.alert(
+                  'Sign Out All Devices',
+                  'This will log you out from all devices except this one.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Sign Out All', style: 'destructive', onPress: () => Alert.alert('Success', 'All other sessions have been terminated.') }
+                  ]
+                )}
+                danger
+              />
+              <SettingRow
+                icon="trash-outline"
+                iconBgColor="#FEE2E2"
+                iconColor="#dc2626"
+                title="Delete Account"
+                subtitle="Permanently delete your account"
+                onPress={() => Alert.alert(
+                  'Delete Account',
+                  'This action is irreversible. All your data will be permanently deleted.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Contact Support', 'Please contact support to delete your account.') }
+                  ]
+                )}
+                danger
+              />
+            </Section>
+          </>
+        )}
 
         {/* Footer */}
         <View style={styles.footer}>

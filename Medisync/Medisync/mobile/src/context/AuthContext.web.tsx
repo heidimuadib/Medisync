@@ -178,7 +178,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     refreshUser: async () => {
       try {
-        const response = await axios.get(getApiUrl('/auth/me'));
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+          console.warn('No access_token found, skipping refresh');
+          return;
+        }
+        const response = await axios.get(getApiUrl('/auth/me'), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
         const userData = response.data as User; // The endpoint returns user data directly
         localStorage.setItem('user', JSON.stringify(userData));
         setUser(userData);
