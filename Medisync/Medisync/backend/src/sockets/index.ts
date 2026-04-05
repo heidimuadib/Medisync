@@ -763,8 +763,8 @@ export default function registerSocketHandlers(io: Server) {
 
     // ➕ TEAM SYNC: Helper to notify ALL team members (Doctor + Staff) to dismiss UI
     const broadcastToTeam = async (uId: string, currentUserId: string, roomId: string) => {
+        if (!uId) return;
         try {
-            // Find ALL staff records where this user is either the staff member or the assigned doctor
             const teamQuery = `
               SELECT assigned_doctor_id, user_id as staff_user_id 
               FROM staff 
@@ -772,15 +772,14 @@ export default function registerSocketHandlers(io: Server) {
             `;
             const teamRes = await pool.query(teamQuery, [uId]);
             
-            // Collect all unique user IDs in the team
             const teamUserIds = new Set<string>();
             teamRes.rows.forEach(row => {
                if (row.assigned_doctor_id) teamUserIds.add(String(row.assigned_doctor_id));
                if (row.staff_user_id) teamUserIds.add(String(row.staff_user_id));
             });
 
-            // Emit to every team member's personal room
             teamUserIds.forEach(id => {
+                console.log(`[Socket] 📡 Team-Sync dismissal to user:${id} (caused by ${currentUserId})`);
                 io.to(`user:${id}`).emit('call:dismissed', { from: currentUserId, roomId });
                 io.to(`user:${id}`).emit('CALL_DECLINED', { from: currentUserId, roomId });
             });
@@ -792,24 +791,30 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('call:respond', (data: { targetId: string; answer: any; roomId?: string }) => {
       if (!user) return;
       const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
-      console.log(`📞 Call respond from ${user.id} to ${data.targetId}`);
+      console.log(`📞 Call respond from ${user.id} to ${data.targetId} (Room: ${roomId})`);
 
-      // Update call status to active
-      const call = activeCalls.get(roomId);
-      if (call) {
-          call.status = 'active';
-          activeCalls.set(roomId, call);
+      // 1. Get original session participants if they exist
+      const activeCall = activeCalls.get(roomId);
+      const originalCaller = activeCall?.initiatorId;
+      const originalTarget = activeCall?.targetId;
+
+      if (activeCall) {
+          activeCall.status = 'active';
+          activeCalls.set(roomId, activeCall);
       }
 
+      // 2. Notify the other side of the answer
       io.to(`user:${data.targetId}`).emit('call:answer', {
         from: user.id,
         answer: data.answer,
         roomId: roomId
       });
 
-      // Notify teams of both sides to ensure modals are cleared everywhere
+      // 3. Notify everyone involved (and their teams) that the "Incoming" state is over
       broadcastToTeam(user.id, user.id, roomId);
       broadcastToTeam(data.targetId, user.id, roomId);
+      if (originalCaller) broadcastToTeam(originalCaller, user.id, roomId);
+      if (originalTarget) broadcastToTeam(originalTarget, user.id, roomId);
 
       socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: user.id, roomId });
     });
@@ -817,17 +822,25 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('call:end', (data: { targetId: string; roomId?: string }) => {
         if (!user) return;
         const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
-        console.log(`📞 [Socket] Call end from ${user.id} to ${data.targetId} in ${roomId}`);
+        console.log(`📞 [Socket] Call end from ${user.id} to ${data.targetId} (Room: ${roomId})`);
         
-        // 1. Clear session from registry
+        // 1. Get original session participants BEFORE clearing
+        const activeCall = activeCalls.get(roomId);
+        const originalCaller = activeCall?.initiatorId;
+        const originalTarget = activeCall?.targetId;
+
+        // 2. Clear session
         activeCalls.delete(roomId);
         
-        // 2. Notify the other participant
+        // 3. Notify the explicit target
         io.to(`user:${data.targetId}`).emit('call:ended', { from: user.id, roomId });
 
-        // ➕ TEAM SYNC: Ensure ALL team members involved on either side clear their UI.
+        // 4. Session-aware broadcast: Identify everyone who was ringing and clear them
+        // This solves the Maria/Smith case: if Smith ends Bob's call to Maria, Maria must be notified.
         broadcastToTeam(user.id, user.id, roomId);
         broadcastToTeam(data.targetId, user.id, roomId);
+        if (originalCaller) broadcastToTeam(originalCaller, user.id, roomId);
+        if (originalTarget) broadcastToTeam(originalTarget, user.id, roomId);
 
         // Notify this user's other devices
         socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: data.targetId, roomId });
