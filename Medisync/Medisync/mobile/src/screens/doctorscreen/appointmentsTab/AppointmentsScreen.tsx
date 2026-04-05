@@ -89,24 +89,18 @@ export default function AppointmentsScreen() {
   }, [refreshAppointments]);
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
-    // Check if this is a calendar day click (has appointments)
-    if (appointment.appointmentDate) {
-      const aptDate = appointment.appointmentDate;
-      const appointmentsOnDay = appointments.filter(a => a.appointmentDate === aptDate);
-      
-      if (appointmentsOnDay.length > 1) {
-        setMultipleAppointmentsModal(appointmentsOnDay);
-        setMultipleAppointmentsDate(aptDate);
-      } else if (appointmentsOnDay.length === 1) {
-        setSelectedAppointment(appointmentsOnDay[0] as DoctorAppointment);
-        setModalVisible(true);
-      }
-    } else {
-      // Normal single appointment press from list
-      setSelectedAppointment(appointment as DoctorAppointment);
-      setModalVisible(true);
+    // Check if this was a calendar day click (using special flags from AppointmentCalendar)
+    const anyApt = appointment as any;
+    if (anyApt._isMultipleAppointments && anyApt._allAppointments) {
+      setMultipleAppointmentsModal(anyApt._allAppointments);
+      setMultipleAppointmentsDate(appointment.appointmentDate);
+      return;
     }
-  }, [appointments]);
+
+    // Normal single appointment press from list or solo calendar entry
+    setSelectedAppointment(appointment as DoctorAppointment);
+    setModalVisible(true);
+  }, []);
 
   const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
     const doctorAppointment = appointment as DoctorAppointment;
@@ -221,7 +215,7 @@ export default function AppointmentsScreen() {
             <View style={styles.headerTop}>
               <View>
                 <Text style={styles.pageTitle}>Appointments</Text>
-                <Text style={styles.pageSubtitle}>Manage your patient consultations</Text>
+                <Text style={styles.pageSubtitle}>Manage your appointments</Text>
               </View>
               <View style={styles.dateBadge}>
                 <Calendar size={12} {...({ color: '#3B82F6' } as any)} />
@@ -371,17 +365,17 @@ const styles = StyleSheet.create({
   /* Header & Stats Container */
   headerStatsContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 8,
+    borderRadius: 0,
+    marginHorizontal: 0,
+    marginTop: 2,
+    marginBottom: 6,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: 8,
+    paddingBottom: 4,
     zIndex: 10,
   },
 
@@ -390,7 +384,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingHorizontal: 20,
+    paddingHorizontal: 0,
     marginBottom: 8,
   },
   pageTitle: {
@@ -409,7 +403,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 0,
     marginBottom: 8,
     marginTop: 6,
   },

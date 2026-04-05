@@ -578,9 +578,6 @@ export default function MedicalRecordModal({
     }
   };
 
-  const handleScan = () => {
-    Alert.alert('Scanner Integration', 'Scanner integration coming soon. Please upload the file instead.');
-  };
 
   const takePhoto = async () => {
     try {
@@ -1309,10 +1306,6 @@ export default function MedicalRecordModal({
               <Text style={styles.sectionTitle}>Laboratory Results</Text>
               
               <View style={styles.labControls}>
-                <TouchableOpacity style={styles.labBtnSm} onPress={handleScan}>
-                  <MaterialIcons name="document-scanner" size={18} color="#64748b" />
-                  <Text style={styles.labBtnTextSm}>Scan Result</Text>
-                </TouchableOpacity>
 
                 <View style={styles.row}>
                   <TouchableOpacity style={[styles.labBtnSm, { flex: 1, marginRight: 8 }]} onPress={takePhoto}>

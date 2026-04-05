@@ -335,10 +335,15 @@ export default function StaffAppointmentScreen() {
             {/* ── Header ── */}
             <View style={styles.headerTop}>
               <View>
-                <Text style={styles.pageTitle}>Appointment Management</Text>
-                <Text style={styles.pageSubtitle}>Monitor and manage upcoming consultations</Text>
+                <Text style={styles.pageTitle}>Appointments</Text>
+                <Text style={styles.pageSubtitle}>Manage your appointments</Text>
               </View>
-
+              <View style={styles.dateBadge}>
+                <Calendar size={12} {...({ color: '#3B82F6' } as any)} />
+                <Text style={styles.dateBadgeText}>
+                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                </Text>
+              </View>
             </View>
 
             {/* Stats Overview */}
@@ -535,8 +540,8 @@ const styles = StyleSheet.create({
   /* Header & Stats Container */
   headerStatsContainer: {
     backgroundColor: StaffTheme.colors.cardBackground,
-    borderRadius: 12,
-    marginHorizontal: 12,
+    borderRadius: 0,
+    marginHorizontal: 0,
     marginTop: 0,
     marginBottom: 4,
     shadowColor: '#000',
@@ -544,8 +549,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
 
   /* Header */
@@ -553,7 +558,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingHorizontal: 20,
+    paddingHorizontal: 0,
     marginBottom: 8,
   },
   pageTitle: {
@@ -572,9 +577,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 0,
     marginBottom: 8,
     marginTop: 6,
+  },
+  dateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 6,
+  },
+  dateBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3B82F6',
   },
 
 

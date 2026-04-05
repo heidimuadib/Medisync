@@ -17,6 +17,7 @@ import AppointmentCalendar from '../../shared_appointments/ui/shared/Appointment
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/doctor';
 import MultipleAppointmentsModal from '../../shared_appointments/ui/shared/MultipleAppointmentsModal';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
+import { Calendar } from 'lucide-react-native';
 
 export default function AppointmentsScreen() {
   const { user } = useAuth();
@@ -77,24 +78,18 @@ export default function AppointmentsScreen() {
   }, [refreshAppointments]);
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
-    // Check if this is a calendar day click (has appointments)
-    if (appointment.appointmentDate) {
-      const aptDate = appointment.appointmentDate;
-      const appointmentsOnDay = appointments.filter(a => a.appointmentDate === aptDate);
-      
-      if (appointmentsOnDay.length > 1) {
-        setMultipleAppointmentsModal(appointmentsOnDay);
-        setMultipleAppointmentsDate(aptDate);
-      } else if (appointmentsOnDay.length === 1) {
-        setSelectedAppointment(appointmentsOnDay[0] as DoctorAppointment);
-        setModalVisible(true);
-      }
-    } else {
-      // Normal single appointment press from list
-      setSelectedAppointment(appointment as DoctorAppointment);
-      setModalVisible(true);
+    // Check if this was a calendar day click (using special flags from AppointmentCalendar)
+    const anyApt = appointment as any;
+    if (anyApt._isMultipleAppointments && anyApt._allAppointments) {
+      setMultipleAppointmentsModal(anyApt._allAppointments);
+      setMultipleAppointmentsDate(appointment.appointmentDate);
+      return;
     }
-  }, [appointments]);
+
+    // Normal single appointment press from list or solo calendar entry
+    setSelectedAppointment(appointment as DoctorAppointment);
+    setModalVisible(true);
+  }, []);
 
   const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
     const docAppt = appointment as DoctorAppointment;
@@ -133,31 +128,7 @@ export default function AppointmentsScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     // Instant view mode change - no delay
     setViewMode(mode);
-
-    if (mode === 'card') {
-      // Card view: Clear date filters immediately to show all months
-      // This ensures card view always shows all months, not just current calendar month
-      setFilters(prev => {
-        const newFilters = { ...prev };
-        delete newFilters.dateFrom;
-        delete newFilters.dateTo;
-        return newFilters;
-      });
-    } else {
-      // Calendar view: Set to current month
-      InteractionManager.runAfterInteractions(() => {
-        const y = new Date().getFullYear();
-        const m = new Date().getMonth();
-        setCurrentMonth(m);
-        setCurrentYear(y);
-        // Set date filters for calendar view (but don't block UI)
-        setFilters(prev => ({
-          ...prev,
-          dateFrom: `${y}-${String(m + 1).padStart(2, '0')}-01`,
-          dateTo: new Date(y, m + 1, 0).toISOString().split('T')[0],
-        }));
-      });
-    }
+    // Keep internal filters same, no need to clear dates
   }, []);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {
@@ -195,15 +166,30 @@ export default function AppointmentsScreen() {
       )}
       <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
         <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
-          {/* Fixed Stats Section */}
-          <View style={styles.fixedHeader}>
-            <AppointmentStats
-              stats={stats}
-              loading={loading}
-              variant="compact"
-              userRole={UserRole.DOCTOR}
-              doctorName={doctorDisplayName}
-            />
+          {/* Fixed Header & Stats Section */}
+          <View style={styles.headerStatsContainer}>
+            <View style={styles.headerTop}>
+              <View>
+                <Text style={styles.pageTitle}>Appointments</Text>
+                <Text style={styles.pageSubtitle}>Manage your appointments</Text>
+              </View>
+              <View style={styles.dateBadge}>
+                <Calendar size={12} {...({ color: '#3B82F6' } as any)} />
+                <Text style={styles.dateBadgeText}>
+                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ paddingHorizontal: 16 }}>
+              <AppointmentStats
+                stats={stats}
+                loading={loading}
+                variant="compact"
+                userRole={UserRole.DOCTOR}
+                doctorName={doctorDisplayName}
+              />
+            </View>
           </View>
 
           {/* Fixed Filters Section */}
@@ -346,11 +332,55 @@ const styles = StyleSheet.create({
   },
   nativeOuter: { flex: 1 },
   nativeInner: { flex: 1 },
-  fixedHeader: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
+  /* Header & Stats Container */
+  headerStatsContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+    paddingTop: 10,
+    paddingBottom: 8,
     zIndex: 10,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 8,
+    marginTop: 6,
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1e293b',
+    letterSpacing: -0.5,
+    marginBottom: 0,
+  },
+  pageSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  dateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 6,
+  },
+  dateBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3B82F6',
   },
   fixedFilters: {
     paddingHorizontal: 16,

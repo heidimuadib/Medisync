@@ -180,12 +180,7 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   // Apply local date range filter (defensive) so UI month/year always respected
   // BUT: For doctor card view, always show all months (ignore date filters)
   const dateFilteredAppointments = useMemo(() => {
-    // Doctor card view should always show all months - ignore date filters
-    if (userRole === UserRole.DOCTOR && variant === 'list') {
-      return sortedAppointments; // Always all months for doctor card view
-    }
-
-    // For other views, respect date filters if they exist
+    // Respect date filters if they exist
     if (!filters?.dateFrom || !filters?.dateTo) return sortedAppointments;
     const from = filters.dateFrom;
     const to = filters.dateTo;

@@ -119,21 +119,21 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
       case AppointmentStatus.SCHEDULED:
         return '#10B981'; // Green - Scheduled
       case AppointmentStatus.PENDING:
-        return '#F59E0B'; // Amber - Pending
-      case AppointmentStatus.CANCELLED:
+        return '#CBD5E1'; // Light Gray - Pending
       case AppointmentStatus.REJECTED:
-        return '#EF4444'; // Red - Cancelled/Rejected
+        return '#7C3AED'; // Purple - Rejected
+      case AppointmentStatus.CANCELLED:
+        return '#EF4444'; // Red - Cancelled
       case AppointmentStatus.COMPLETED:
-        return '#3B82F6'; // Blue - Completed
+        return '#3B82F6'; // Blue - Done
       case AppointmentStatus.NO_SHOW:
-        return '#DC2626'; // Dark Red - No Show
+        return '#F97316'; // Orange - No Show
       case AppointmentStatus.IN_PROGRESS:
         return '#8B5CF6'; // Purple - In Progress
       default:
         return '#6B7280'; // Gray
     }
   };
-
   const getAppointmentStatusIcon = (status: AppointmentStatus) => {
     switch (status) {
       case AppointmentStatus.APPROVED:
@@ -250,19 +250,19 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
             <Text style={styles.legendText}>Sched</Text>
           </View>
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
-            <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-            <Text style={styles.legendText}>Pend</Text>
-          </View>
-          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
             <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
             <Text style={styles.legendText}>Done</Text>
           </View>
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
-            <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-            <Text style={styles.legendText}>Rej/Can</Text>
+            <View style={[styles.legendDot, { backgroundColor: '#7C3AED' }]} />
+            <Text style={styles.legendText}>Rejected</Text>
           </View>
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
-            <View style={[styles.legendDot, { backgroundColor: '#DC2626' }]} />
+            <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+            <Text style={styles.legendText}>Cancelled</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#F97316' }]} />
             <Text style={styles.legendText}>NoShow</Text>
           </View>
         </View>
@@ -441,8 +441,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    width: '32%',
-    paddingHorizontal: 4,
+    width: '24%', // Adjust for 5 items
+    paddingHorizontal: 2,
     marginBottom: 8,
   },
   legendItemLarge: {

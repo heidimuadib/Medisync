@@ -84,33 +84,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const upcoming = scheduled + approved;
 
   // Get motivational greeting based on time and appointments
-  const getMotivationalGreeting = () => {
-    const now = new Date();
-    const hour = now.getHours();
-
-    // Determine time of day
-    let timeGreeting = '';
-    if (hour < 12) {
-      timeGreeting = 'Good morning';
-    } else if (hour < 17) {
-      timeGreeting = 'Good afternoon';
-    } else {
-      timeGreeting = 'Good evening';
-    }
-
-    // Determine appointment message
-    let appointmentMessage = '';
-    if (today > 0) {
-      appointmentMessage = `Ready for today's appointments?`;
-    } else {
-      appointmentMessage = 'You have no appointments today.';
-    }
-
-    return {
-      greeting: `${timeGreeting}, ${doctorName}`,
-      message: appointmentMessage
-    };
-  };
 
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -120,22 +93,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const [currentYear] = React.useState(new Date().getFullYear());
   const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
-  // Get current date and time for display
-  const getCurrentDateTime = () => {
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric'
-    });
-    const timeStr = now.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
-    return { date: dateStr, time: timeStr };
-  };
 
   // Helper to render individual stat card
   const renderStatCard = (item: any, isTall: boolean = false) => {
@@ -146,57 +103,53 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     return (
       <View style={[
         styles.statCard,
-        styles.staffStatCardCompact,
+        isTall ? styles.statCardTall : styles.statCardStandard,
         {
-          backgroundColor: (isActive && !!onStatPress) ? item.bgColor : '#F3F4F6', // Dynamic if clickable, else unified
-          borderRadius: 12,
-          paddingVertical: isTall ? 12 : 5,
-          paddingHorizontal: 6,
+          backgroundColor: (isActive && !!onStatPress) ? item.bgColor : '#F8FAFC',
+          borderRadius: 14,
+          paddingVertical: isTall ? 14 : 8,
+          paddingHorizontal: 8,
           alignItems: 'center',
           justifyContent: 'center',
-          gap: isTall ? 4 : 0,
-          borderWidth: !!onStatPress && isActive ? 1.5 : 0,
-          borderColor: !!onStatPress && isActive ? item.color : 'transparent',
-          minHeight: isTall ? (62 * 2 + 6) : 62, // Double height + gap
-          flex: 1,
+          borderWidth: 1.5,
+          borderColor: (isActive && !!onStatPress) ? item.color : '#F1F5F9',
           width: '100%',
-          // Subtle glow for active item
-          shadowColor: !!onStatPress && isActive ? item.color : 'transparent',
+          // Subtle shadow
+          shadowColor: item.color,
           shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: !!onStatPress && isActive ? 0.2 : 0,
+          shadowOpacity: isActive ? 0.15 : 0.05,
           shadowRadius: 4,
-          elevation: !!onStatPress && isActive ? 3 : 0,
+          elevation: isActive ? 3 : 1,
         }
       ]}>
         <View style={{
-          width: isTall ? 32 : 22,
-          height: isTall ? 32 : 22,
-          borderRadius: isTall ? 10 : 6,
-          backgroundColor: (isActive && !!onStatPress) ? '#FFFFFF' : item.bgColor,
+          width: isTall ? 36 : 28,
+          height: isTall ? 36 : 28,
+          borderRadius: isTall ? 12 : 8,
+          backgroundColor: item.bgColor,
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: isTall ? 8 : 2,
+          marginBottom: isTall ? 10 : 4,
         }}>
-          <IconComponent size={isTall ? 18 : 12} color={item.color} strokeWidth={(isActive && !!onStatPress) ? 3 : 2.5} />
+          <IconComponent size={isTall ? 20 : 16} color={item.color} strokeWidth={2.5} />
         </View>
         <Text style={{
-          color: (isActive && !!onStatPress) ? item.color : '#000000',
-          fontSize: isTall ? 24 : 14,
+          color: '#1E293B',
+          fontSize: isTall ? 28 : 18,
           fontWeight: '900',
-          letterSpacing: -0.2,
-          lineHeight: isTall ? 28 : 16,
+          letterSpacing: -0.5,
+          lineHeight: isTall ? 32 : 22,
           marginBottom: isTall ? 4 : 1,
         }}>
           {item.value || '0'}
         </Text>
         <Text style={{
-          fontSize: isTall ? 9 : 7.2,
-          fontWeight: '900',
-          color: isActive ? item.color : '#000000',
+          fontSize: isTall ? 10 : 9,
+          fontWeight: '700',
+          color: '#64748B',
           textTransform: 'uppercase',
-          letterSpacing: 0.2,
+          letterSpacing: 0.5,
           textAlign: 'center',
-          lineHeight: isTall ? 11 : 8.5,
         }}>
           {item.label}
         </Text>
@@ -216,27 +169,26 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     } else if (userRole === UserRole.STAFF) {
       return [
         { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
-        { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
-        { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: FileText },
-        { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#DC2626', bgColor: '#FEF2F2', icon: AlertCircle },
-        { key: 'rejected,cancelled' as const, label: 'Rejected/Cancelled', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'pending' as const, label: 'Pend', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
+        { key: 'approved' as const, label: 'Sched', value: approved, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'completed' as const, label: 'Done', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: CheckCircle2 },
+        { key: 'noshow' as const, label: 'NoShow', value: noShow, color: '#DC2626', bgColor: '#FEF2F2', icon: AlertCircle },
+        { key: 'rejected,cancelled' as const, label: 'Rej/Can', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     } else {
       // Doctor stats - 6 stats in 2 rows (3 per row)
       return [
         { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
-        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB', icon: TrendingUp },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
-        { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#F97316', bgColor: '#FFF7ED', icon: AlertCircle },
+        { key: 'upcoming' as const, label: 'Sched', value: upcoming, color: '#10B981', bgColor: '#ECFDF5', icon: TrendingUp },
+        { key: 'completed' as const, label: 'Done', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: CheckCircle2 },
+        { key: 'noshow' as const, label: 'NoShow', value: noShow, color: '#F97316', bgColor: '#FFF7ED', icon: AlertCircle },
+        { key: 'rejected' as const, label: 'Rejected', value: rejected, color: '#7C3AED', bgColor: '#F5F3FF', icon: XCircle },
         { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     }
   };
 
   const statItems = getStatItems();
-  const greeting = getMotivationalGreeting();
-  const currentDateTime = getCurrentDateTime();
 
   // Always render the UI, but show loading indicator when refreshing
   const containerStyle = variant === 'compact' ? styles.compactContainer :
@@ -319,29 +271,12 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       finalContainerStyle,
       (isStaffCompact || isDoctorCompact) && styles.staffContainerCompact
     ]}>
-      {/* Regular Greeting for Doctors (non-compact) */}
-      {userRole === UserRole.DOCTOR && !isDoctorCompact && (
-        <View style={styles.greetingSection}>
-          <View style={[styles.greetingRow, variant === 'compact' && { marginBottom: 2 }]}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={[styles.greetingText, variant === 'compact' && { fontSize: 14 }]}>
-                {greeting.greeting}
-                <Text style={{ color: '#64748B', fontWeight: '500' }}> — {greeting.message}</Text>
-              </Text>
-            </View>
-            <View style={styles.greetingRight}>
-              <Text style={[styles.dateText, variant === 'compact' && { fontSize: 11 }]}>{currentDateTime.date}</Text>
-              <Text style={[styles.timeText, variant === 'compact' && { fontSize: 12 }]}>{currentDateTime.time}</Text>
-            </View>
-          </View>
-        </View>
-      )}
 
       {/* Entire Premium Redesign for Patient */}
       {userRole === UserRole.PATIENT && (
         <View style={styles.patientPremiumWrapper}>
           <View style={styles.patientPremiumHeader}>
-            <Text style={styles.patientPremiumTitle}>Appointment Overview</Text>
+            <Text style={styles.patientPremiumTitle}>Appointments</Text>
             
             <TouchableOpacity 
               style={styles.filterPillCombined} 
@@ -459,21 +394,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
           styles.staffStatsMainContainer,
           isDoctorCompact && styles.doctorStatsMainContainer
         ]}>
-          {/* Compact Greeting for Doctors - inside container */}
-          {isDoctorCompact && (
-            <View style={styles.doctorGreetingCompact}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.doctorGreetingTextCompact}>
-                  {greeting.greeting}
-                  <Text style={{ color: '#64748B', fontWeight: '500', fontSize: 12 }}> • {greeting.message}</Text>
-                </Text>
-              </View>
-              <View style={styles.doctorDateTimeCompact}>
-                <Text style={styles.doctorDateCompact}>{currentDateTime.date}</Text>
-                <Text style={styles.doctorTimeCompact}>{currentDateTime.time}</Text>
-              </View>
-            </View>
-          )}
 
           <View style={[
             styles.statsGrid,
@@ -482,41 +402,29 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             isDoctorCompact && styles.doctorStatsGridCompact
           ]}>
             {isDoctorCompact ? (
-              <View style={{ flexDirection: 'row', width: '100%', gap: 6 }}>
-                {/* Column 1: Left */}
-                <View style={{ flex: 1, gap: 6 }}>
-                  {[statItems[0], statItems[2]].map((item) => (
+              <View style={{ width: '100%', gap: 2, paddingHorizontal: 0 }}>
+                {/* Row 1: 3 Items (Upcoming Centered) */}
+                <View style={{ flexDirection: 'row', gap: 2 }}>
+                  {[statItems[0], statItems[1], statItems[3]].map((item) => (
                     <TouchableOpacity
                       key={item.key}
+                      style={{ flex: 1 }}
                       activeOpacity={onStatPress ? 0.7 : 1}
                       onPress={() => onStatPress && onStatPress(item.key as any)}
-                      style={{ width: '100%' }}
                     >
                       {renderStatCard(item, false)}
                     </TouchableOpacity>
                   ))}
                 </View>
 
-                {/* Column 2: Featured (Upcoming) */}
-                <View style={{ flex: 1.2 }}>
-                  <TouchableOpacity
-                    key={statItems[1].key}
-                    activeOpacity={onStatPress ? 0.7 : 1}
-                    onPress={() => onStatPress && onStatPress(statItems[1].key as any)}
-                    style={{ width: '100%', height: '100%' }}
-                  >
-                    {renderStatCard(statItems[1], true)}
-                  </TouchableOpacity>
-                </View>
-
-                {/* Column 3: Right */}
-                <View style={{ flex: 1, gap: 6 }}>
-                  {[statItems[3], statItems[4]].map((item) => (
+                {/* Row 2: 3 Items (Rejected Centered) */}
+                <View style={{ flexDirection: 'row', gap: 2 }}>
+                  {[statItems[2], statItems[4], statItems[5]].map((item) => (
                     <TouchableOpacity
                       key={item.key}
+                      style={{ flex: 1 }}
                       activeOpacity={onStatPress ? 0.7 : 1}
                       onPress={() => onStatPress && onStatPress(item.key as any)}
-                      style={{ width: '100%' }}
                     >
                       {renderStatCard(item, false)}
                     </TouchableOpacity>
@@ -895,19 +803,20 @@ const styles = StyleSheet.create({
   statItem: {
     paddingHorizontal: 0,
   },
+  statCardStandard: {
+    height: 72,
+  },
+  statCardTall: {
+    height: 146, // (72 * 2) + 2 gap
+  },
   statCard: {
-    padding: 8,
-    borderRadius: 10,
+    padding: 0,
+    borderRadius: 6,
     alignItems: 'center',
-    minHeight: 20,
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.08)',
+    borderColor: '#F1F5F9',
   },
   statValue: {
     fontSize: 22,

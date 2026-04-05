@@ -8,7 +8,6 @@ import { CreateRecordData, MedicalRecord, UpdateRecordData, MedicalVitals } from
 import ICDAutocomplete from './ICDAutocomplete';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import ScannerIcon from '@mui/icons-material/Scanner';
 import PreviewIcon from '@mui/icons-material/Preview';
 import CloseIcon from '@mui/icons-material/Close';
 import PrescriptionModal from './PrescriptionModal';
@@ -106,9 +105,6 @@ export default function RecordForm({
     }
   }, [form.attachments]);
 
-  const handleScanPlaceholder = () => {
-    alert("Scanner integration coming soon. Please upload the file instead.");
-  };
 
   useEffect(() => {
     if (record) {
@@ -589,21 +585,6 @@ export default function RecordForm({
               </Typography>
               
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<ScannerIcon />}
-                  onClick={handleScanPlaceholder}
-                  sx={{ 
-                    borderRadius: '8px', 
-                    textTransform: 'none',
-                    borderColor: '#cbd5e1',
-                    color: '#64748b',
-                    py: 0.5
-                  }}
-                >
-                  Scan
-                </Button>
 
                 {isMobile && (
                   <Button

@@ -305,11 +305,11 @@ export default function AdminAppointments() {
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
                 }}>
-                  Appointment Management
+                  Appointments
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
                   <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#3b82f6', boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)', animation: 'pulse 2s infinite' }} />
-                  Operational Control Center
+                  Manage your appointments
                 </Typography>
               </Box>
 
