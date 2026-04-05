@@ -768,23 +768,29 @@ export default function registerSocketHandlers(io: Server) {
     const broadcastToTeam = async (uId: string, currentUserId: string, roomId: string) => {
         if (!uId) return;
         try {
-            // Find the entire team associated with this user ID (Doctor or Staff)
+            // Find ALL clinical team members related to this user ID
             const teamQuery = `
-              WITH team_info AS (
-                -- If uId is a staff member, get their doctor and other staff of that doctor
-                SELECT assigned_doctor_id FROM staff WHERE user_id = $1
+              WITH team_lookup AS (
+                -- 1. If uId is a doctor (check users table role for robustness)
+                SELECT id as doctor_user_id FROM users WHERE id = $1 AND role = 'DOCTOR'
                 UNION
-                -- If uId is a doctor, get their ID
-                SELECT user_id as assigned_doctor_id FROM doctors WHERE user_id = $1
+                -- 2. If uId is a doctor (check doctors table)
+                SELECT user_id as doctor_user_id FROM doctors WHERE user_id = $1
+                UNION
+                -- 3. If uId is staff, get their assigned doctor
+                SELECT assigned_doctor_id as doctor_user_id FROM staff WHERE user_id = $1
               ),
-              final_team AS (
-                -- All staff assigned to the found doctors
-                SELECT user_id FROM staff WHERE assigned_doctor_id IN (SELECT assigned_doctor_id FROM team_info)
+              members AS (
+                -- Get all staff for those doctors
+                SELECT user_id FROM staff WHERE assigned_doctor_id IN (SELECT doctor_user_id FROM team_lookup)
                 UNION
-                -- The doctors themselves
-                SELECT assigned_doctor_id as user_id FROM team_info
+                -- Get the doctors themselves
+                SELECT doctor_user_id as user_id FROM team_lookup
+                UNION
+                -- Always include the original uId
+                SELECT CAST($1 AS UUID) as user_id
               )
-              SELECT DISTINCT user_id FROM final_team WHERE user_id IS NOT NULL;
+              SELECT DISTINCT user_id FROM members WHERE user_id IS NOT NULL;
             `;
             const teamRes = await pool.query(teamQuery, [uId]);
             const teamUserIds = new Set<string>(teamRes.rows.map(row => String(row.user_id)));
@@ -794,7 +800,7 @@ export default function registerSocketHandlers(io: Server) {
             teamUserIds.forEach(id => {
                 // Important: Don't skip the person who triggered it, let them receive the sync too
                 // (except for the sender socket who already handled it locally)
-                console.log(`🐞 [DEBUG BACKEND] 📡 Emitting 'call:dismissed' & 'CALL_DECLINED' to user:${id} (origin: ${currentUserId})`);
+                console.log(`🐞 [DEBUG BACKEND] 📡 Emitting dismissal events to user:${id} (origin: ${currentUserId})`);
                 io.to(`user:${id}`).emit('call:dismissed', { from: currentUserId, roomId });
                 io.to(`user:${id}`).emit('call:ended', { from: currentUserId, roomId });
                 io.to(`user:${id}`).emit('CALL_DECLINED', { from: currentUserId, roomId });
