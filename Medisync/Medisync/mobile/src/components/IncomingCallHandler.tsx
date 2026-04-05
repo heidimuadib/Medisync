@@ -172,6 +172,20 @@ export default function IncomingCallHandler() {
         return;
       }
 
+      // Ensure we never show the modal if we are already in the process of making a call
+      if (nativeNavigation) {
+        try {
+          const state = nativeNavigation.getState();
+          const currentRoute = state?.routes[state.index]?.name;
+          if (currentRoute === 'Call' || currentRoute === 'DoctorCall' || currentRoute === 'StaffCall') {
+            console.log(`[IncomingCallHandler] 📞 Ignoring offer because we are actively on the ${currentRoute} screen`);
+            return;
+          }
+        } catch (e) {
+          console.warn('[IncomingCallHandler] Could not verify native navigation state', e);
+        }
+      }
+
       console.log('[IncomingCallHandler] 📞 Received call:offer event:', {
         from: data.fromName || data.from,
         type: data.type,
