@@ -3,11 +3,11 @@ import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform, Image } from
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import { useChatSocket } from '../screens/shared_chat_messages/hooks/useChatSocket';
+import { useSocket } from '../context/SocketContext';
+import axios from 'axios';
 import { secureStorage } from '../utils/secureStorage';
 import { getBackendUrl } from '../utils/networkConfig';
 import { useWebNav } from '../navigation/web/WebNavContext';
-import { sendMessageViaAPI } from '../screens/shared_chat_messages/services/chat.service';
 
 export default function IncomingCallHandler() {
   const { user } = useAuth();
@@ -30,7 +30,7 @@ export default function IncomingCallHandler() {
     }
   }
 
-  const [token, setToken] = useState<string | null>(null);
+  const { socket: globalSocket } = useSocket();
   const [incomingCall, setIncomingCall] = useState<{
     from: string;
     fromName?: string;
@@ -41,6 +41,8 @@ export default function IncomingCallHandler() {
   } | null>(null);
   const [hasSelectedStaff, setHasSelectedStaff] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
+  const [assignedStaffIds, setAssignedStaffIds] = useState<string[]>([]);
+  const [isLoadingAssigned, setIsLoadingAssigned] = useState(false);
 
   // Buffer for Doctor staff selection check
   useEffect(() => {
@@ -54,40 +56,35 @@ export default function IncomingCallHandler() {
         if (Platform.OS === 'web') {
           const raw = typeof window !== 'undefined' ? localStorage.getItem('doctor_selected_staff') : null;
           const hasStaff = !!(raw && raw !== 'null');
-          setHasSelectedStaff(hasStaff);
           if (hasStaff) {
             try {
               const parsed = JSON.parse(raw!);
               setSelectedStaffId(parsed.id || null);
+              setHasSelectedStaff(true);
             } catch {
               setSelectedStaffId(null);
             }
           } else {
-            setSelectedStaffId(null);
+            // Keep previous selectedStaffId if missing from local but arrived via API
+            if (!selectedStaffId) setHasSelectedStaff(false);
           }
         } else {
           try {
-            const SecureStore: any = await import('expo-secure-store');
-            const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
-            if (typeof getItemAsync === 'function') {
-              const raw = await getItemAsync('doctor_selected_staff');
-              const hasStaff = !!(raw && raw !== 'null');
-              setHasSelectedStaff(hasStaff);
-              if (hasStaff) {
-                try {
-                  const parsed = JSON.parse(raw!);
-                  setSelectedStaffId(parsed.id || null);
-                } catch {
-                  setSelectedStaffId(null);
-                }
-              } else {
+            const raw = await secureStorage.getItem('doctor_selected_staff');
+            const hasStaff = !!(raw && raw !== 'null');
+            if (hasStaff) {
+              try {
+                const parsed = JSON.parse(raw!);
+                setSelectedStaffId(parsed.id || null);
+                setHasSelectedStaff(true);
+              } catch {
                 setSelectedStaffId(null);
               }
+            } else {
+              if (!selectedStaffId) setHasSelectedStaff(false);
             }
           } catch (e) {
-            // Fallback for native if secure store fails or is missing
             setHasSelectedStaff(false);
-            setSelectedStaffId(null);
           }
         }
       } catch (e) {
@@ -95,49 +92,46 @@ export default function IncomingCallHandler() {
       }
     };
 
+    // Initial check
     checkStaff();
-    const interval = setInterval(checkStaff, 2000); // Poll every 2s for changes
+    const interval = setInterval(checkStaff, 3000); // Poll every 3s
+    return () => clearInterval(interval);
+  }, [user?.role, selectedStaffId]);
 
-    if (Platform.OS === 'web') {
-      window.addEventListener('storage', checkStaff);
-    }
-
-    return () => {
-      clearInterval(interval);
-      if (Platform.OS === 'web') {
-        window.removeEventListener('storage', checkStaff);
-      }
-    };
-  }, [user]);
-
+  // 🔥 TEAM SYNC: For Doctors, auto-fetch their assigned staff members
+  // This ensures that even if they haven't "selected" a staff in Chat, 
+  // they can still receive calls for their team.
   useEffect(() => {
-    secureStorage.getItem('access_token').then(t => setToken(t || null));
-  }, []);
-
-  const { socket } = useChatSocket(token);
-
-  useEffect(() => {
-    if (socket) {
-      console.log('[IncomingCallHandler] Socket state changed. Connected:', socket.connected, 'ID:', socket.id);
-
-      const onConnect = () => console.log('[IncomingCallHandler] Socket connected manually:', socket.id);
-      const onDisconnect = (reason: string) => console.log('[IncomingCallHandler] Socket disconnected:', reason);
-
-      socket.on('connect', onConnect);
-      socket.on('disconnect', onDisconnect);
-
-      return () => {
-        socket.off('connect', onConnect);
-        socket.off('disconnect', onDisconnect);
+    if (user?.role === 'DOCTOR' && user?.id && !isLoadingAssigned) {
+      const fetchAssigned = async () => {
+        setIsLoadingAssigned(true);
+        try {
+          // Use the existing messaging contacts endpoint which contains staff
+          const res = await axios.get(getBackendUrl() + '/api/chat/contacts', {
+            headers: { Authorization: `Bearer ${await secureStorage.getItem('access_token')}` }
+          });
+          const staff = res.data?.filter((c: any) => c.role === 'STAFF').map((c: any) => c.id);
+          if (staff && staff.length > 0) {
+            console.log('[IncomingCallHandler] 🩺 Auto-loaded assigned staff:', staff);
+            setAssignedStaffIds(staff);
+            // If nothing is selected, default to the first one for visibility check
+            if (!selectedStaffId) {
+              setSelectedStaffId(staff[0]);
+              setHasSelectedStaff(true);
+            }
+          }
+        } catch (e) {
+          console.warn('[IncomingCallHandler] 🩺 Failed to auto-load assigned staff');
+        } finally {
+          setIsLoadingAssigned(false);
+        }
       };
+      fetchAssigned();
     }
-  }, [socket]);
+  }, [user?.role, user?.id]);
 
   useEffect(() => {
-    if (!socket || !user) {
-      console.log('[IncomingCallHandler] Waiting for socket/user...', { hasSocket: !!socket, hasUser: !!user });
-      return;
-    }
+    if (!globalSocket) return;
 
     const handleOffer = async (data: {
       from: string;
@@ -153,17 +147,9 @@ export default function IncomingCallHandler() {
         return;
       }
 
-      if (user?.role === 'DOCTOR') {
-        // We now allow setting incomingCall even if no staff is selected yet.
-        // The UI will be hidden until hasSelectedStaff becomes true via the polling effect.
-        console.log('[IncomingCallHandler] 📞 Received offer for Doctor. hasSelectedStaff status:', hasSelectedStaff, 'SentViaStaffId:', data.sentViaStaffId);
-      }
-
       console.log('[IncomingCallHandler] 📞 Received call:offer event:', {
-        from: data.from,
-        fromName: data.fromName,
+        from: data.fromName || data.from,
         type: data.type,
-        hasOffer: !!data.offer,
         sentViaStaffId: data.sentViaStaffId
       });
       setIncomingCall(data);
@@ -174,18 +160,18 @@ export default function IncomingCallHandler() {
       setIncomingCall(null);
     };
 
-    console.log('[IncomingCallHandler] Subscribing to call:offer on socket:', socket.id, '| connected:', socket.connected);
-    socket.on('call:offer', handleOffer);
-    socket.on('call:ended', handleClearCall);
-    socket.on('call:dismissed', handleClearCall);
+    console.log('[IncomingCallHandler] Subscribing to call:offer on globalSocket:', globalSocket.id, '| connected:', globalSocket.connected);
+    globalSocket.on('call:offer', handleOffer);
+    globalSocket.on('call:ended', handleClearCall);
+    globalSocket.on('call:dismissed', handleClearCall);
 
     return () => {
       console.log('[IncomingCallHandler] Unsubscribing from call events');
-      socket.off('call:offer', handleOffer);
-      socket.off('call:ended', handleClearCall);
-      socket.off('call:dismissed', handleClearCall);
+      globalSocket.off('call:offer', handleOffer);
+      globalSocket.off('call:ended', handleClearCall);
+      globalSocket.off('call:dismissed', handleClearCall);
     };
-  }, [socket, user]);
+  }, [globalSocket, user]);
 
   const handleAccept = () => {
     if (!incomingCall) {
@@ -226,19 +212,22 @@ export default function IncomingCallHandler() {
   };
 
   const handleDecline = async () => {
-    if (socket && incomingCall) {
+    if (globalSocket && incomingCall) {
       console.log('[IncomingCallHandler] Declining call from:', incomingCall.from);
-      socket.emit('call:end', { targetId: incomingCall.from });
+      globalSocket.emit('call:end', { targetId: incomingCall.from });
     }
     setIncomingCall(null);
   };
 
   // Only show UI if we have a call 
   // AND (not a doctor OR the incoming call aligns with our current staff context)
+  // For doctors, we also check against their entire assigned team (assignedStaffIds)
   const isCorrectStaffForDoctor = user?.role === 'DOCTOR' && 
-                                (incomingCall?.sentViaStaffId === selectedStaffId || !incomingCall?.sentViaStaffId);
+                                (incomingCall?.sentViaStaffId === selectedStaffId || 
+                                 assignedStaffIds.includes(incomingCall?.sentViaStaffId || '') ||
+                                 !incomingCall?.sentViaStaffId);
   
-  const shouldShowModal = !!incomingCall && (user?.role !== 'DOCTOR' || (hasSelectedStaff && isCorrectStaffForDoctor));
+  const shouldShowModal = !!incomingCall && (user?.role !== 'DOCTOR' || isCorrectStaffForDoctor);
 
   if (!shouldShowModal) return null;
 
