@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 // @ts-ignore - Temporary fix for TypeScript language server issue
-import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import * as Notifications from 'expo-notifications';
 import { useAuth } from '../context/AuthContext';
 import { LoadingScreen } from './shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -37,48 +36,12 @@ const Stack = createNativeStackNavigator();
          const { isAuthenticated, user, isInitializing } = useAuth();
          const [hasSeenProfileCompletion, setHasSeenProfileCompletion] = useState<boolean | null>(null);
 
-          const navigationRef = useNavigationContainerRef();
+         // Reset flag whenever user changes
+         useEffect(() => {
+           setHasSeenProfileCompletion(null);
+         }, [user?.id]);
 
-          // Reset flag whenever user changes
-          useEffect(() => {
-            setHasSeenProfileCompletion(null);
-          }, [user?.id]);
-          
-          // --- PUSH NOTIFICATION CALL HANDLING ---
-          useEffect(() => {
-            if (!isAuthenticated || !user) return;
-
-            const subscription = Notifications.addNotificationResponseReceivedListener(response => {
-              const data = response.notification.request.content.data;
-              console.log('📣 [NOTIFICATION DEBUG] Response received:', JSON.stringify(data, null, 2));
-
-              if (data.type === 'CALL_OFFER' && data.roomId && data.offer) {
-                const screenName = user.role === 'PATIENT' ? 'Call' :
-                                 user.role === 'DOCTOR' ? 'DoctorCall' : 'StaffCall';
-                
-                console.log(`📣 [NOTIFICATION DEBUG] Navigating to ${screenName} for incoming call`);
-                
-                // Allow some time for navigation to be ready
-                setTimeout(() => {
-                  if (navigationRef.isReady()) {
-                    // @ts-ignore
-                    navigationRef.navigate(screenName, {
-                      targetId: data.from,
-                      targetName: data.fromName || 'Incoming Call',
-                      type: data.callType || 'audio',
-                      offer: data.offer,
-                      sentViaStaffId: data.sent_via_staff_id,
-                      roomId: data.roomId
-                    });
-                  }
-                }, 500);
-              }
-            });
-
-            return () => subscription.remove();
-          }, [isAuthenticated, user?.id, user?.role]);
-
-          // Only load flag when authenticated and user?.id exists
+         // Only load flag when authenticated and user?.id exists
          useEffect(() => {
            const checkProfileCompletionStatus = async () => {
              if (user?.id) {
@@ -102,7 +65,7 @@ const Stack = createNativeStackNavigator();
          }
 
          return (
-           <NavigationContainer ref={navigationRef}>
+           <NavigationContainer>
              <Stack.Navigator screenOptions={{ headerShown: false }}>
                {!isAuthenticated ? (
                  <>
