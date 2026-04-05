@@ -45,6 +45,12 @@ export default function IncomingCallHandler() {
   const [assignedStaffIds, setAssignedStaffIds] = useState<string[]>([]);
   const [isLoadingAssigned, setIsLoadingAssigned] = useState(false);
 
+  // Use a ref to prevent AppState loop re-subscriptions
+  const incomingCallRef = React.useRef(incomingCall);
+  useEffect(() => {
+    incomingCallRef.current = incomingCall;
+  }, [incomingCall]);
+
   // Buffer for Doctor staff selection check
   useEffect(() => {
     const checkStaff = async () => {
@@ -131,20 +137,20 @@ export default function IncomingCallHandler() {
     }
   }, [user?.role, user?.id]);
 
-  const handleClearCall = useCallback(() => {
-    console.log('[IncomingCallHandler] 📞 Clearing UI (received disconnect/decline event)');
+  const handleClearCall = useCallback((data?: any) => {
+    console.log('[IncomingCallHandler] 📞 Clearing UI (received disconnect/decline event)', data);
     setIncomingCall(null);
   }, []);
 
   // State Fallback: Check if call is still valid on app focus
   const handleAppStateChange = useCallback((nextAppState: AppStateStatus) => {
     // 🛡️ ONLY check if we are connected. If socket is disconnected, we don't clear the UI
-    // because we don't know the real state.
-    if (nextAppState === 'active' && incomingCall && globalSocket?.connected) {
+    const currentIncomingCall = incomingCallRef.current;
+    if (nextAppState === 'active' && currentIncomingCall && globalSocket?.connected) {
       console.log('[IncomingCallHandler] 🔄 App focused. Verifying call status...');
       // Request immediate state check from server
       globalSocket.emit('call:check-status', { 
-        roomId: incomingCall.roomId || `chat_${[user?.id, incomingCall.from].sort().join('-')}` 
+        roomId: currentIncomingCall.roomId || `chat_${[user?.id, currentIncomingCall.from].sort().join('-')}` 
       }, (response: { active: boolean }) => {
         if (response && response.active === false) {
           console.log('[IncomingCallHandler] 🔄 Server says call is inactive. Force clearing UI.');
@@ -152,7 +158,7 @@ export default function IncomingCallHandler() {
         }
       });
     }
-  }, [incomingCall, globalSocket, user?.id]);
+  }, [globalSocket, user?.id]);
 
   useEffect(() => {
     if (!globalSocket) return;
@@ -211,7 +217,9 @@ export default function IncomingCallHandler() {
       globalSocket.off('call:dismissed', handleClearCall);
       globalSocket.off('CALL_DECLINED', handleClearCall);
     };
-  }, [globalSocket, user, handleAppStateChange, handleClearCall]);
+    // Excluded handleAppStateChange and handleClearCall from deps
+    // to prevent socket re-subscriptions when incomingCall changes.
+  }, [globalSocket, user?.id]);
 
   const handleAccept = () => {
     if (!incomingCall) {
