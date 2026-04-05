@@ -12,7 +12,7 @@ import { useChatContext } from '../../context/ChatContext';
 // Import STAFF screens
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 import { StaffMessagesScreen, StaffChatScreen } from '../../screens/STAFF/messages';
-import { StaffProfileScreen, StaffChangePasswordScreen } from '../../screens/STAFF/profile';
+import { StaffChangePasswordScreen, StaffPersonalInformationScreen, StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 import StaffPatientVitalsScreen from '../../screens/STAFF/patients/StaffPatientVitalsScreen';
@@ -70,6 +70,10 @@ export default function StaffBottomTabNavigator() {
       <Stack.Screen
         name="StaffChangePassword"
         component={StaffChangePasswordScreen}
+      />
+      <Stack.Screen
+        name="StaffPersonalInformation"
+        component={StaffPersonalInformationScreen}
       />
     </Stack.Navigator>
   ), []);

@@ -124,6 +124,15 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         [userId]
       );
       doctorData = rows[0] || null;
+    } else if (user.role === 'STAFF') {
+      const { pool } = await import('../../../config/database.js');
+      const { rows } = await pool.query(
+        `SELECT first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, employee_id, department, job_title 
+         FROM staff 
+         WHERE user_id = $1`,
+        [userId]
+      );
+      doctorData = rows[0] || null; // Reusing doctorData structure for generic merge
     }
 
     const responseData = {
@@ -144,7 +153,6 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         gender: patientData.gender,
         address: patientData.address,
       }),
-      // Include doctor data if available
       ...(doctorData && {
         first_name: doctorData.first_name,
         middle_name: doctorData.middle_name,
@@ -152,6 +160,13 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         specialization: doctorData.specialization,
         license_number: doctorData.license_number,
         ptr: doctorData.ptr,
+        phone_number: doctorData.phone_number,
+        date_of_birth: doctorData.date_of_birth,
+        gender: doctorData.gender,
+        address: doctorData.address,
+        employee_id: doctorData.employee_id,
+        department: doctorData.department,
+        job_title: doctorData.job_title,
       })
     };
 
@@ -237,35 +252,66 @@ export const completeProfileController = async (req: Request, res: Response) => 
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Get the complete user data including patient information
     const { pool } = await import('../../../config/database.js');
-    const completeUserData = await pool.query(`
-      SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
-      FROM users u 
-      LEFT JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
-      WHERE u.id = $1
-      ORDER BY p.created_at ASC
-      LIMIT 1
-    `, [userId]);
 
-    const userWithPatientData = completeUserData.rows[0];
+    if (updatedUser.role === 'STAFF') {
+      // Update staff profile fields
+      await pool.query(
+        `UPDATE staff SET 
+          first_name = COALESCE($1, first_name), 
+          middle_name = COALESCE($2, middle_name), 
+          last_name = COALESCE($3, last_name), 
+          phone_number = COALESCE($4, phone_number), 
+          date_of_birth = COALESCE($5, date_of_birth), 
+          gender = COALESCE($6, gender), 
+          address = COALESCE($7, address), 
+          updated_at = NOW() 
+         WHERE user_id = $8`,
+        [first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, userId]
+      );
+    }
+
+    // Get the complete user data depending on role
+    let completeUserDataResult;
+    if (updatedUser.role === 'STAFF') {
+       completeUserDataResult = await pool.query(`
+         SELECT u.*, s.first_name, s.middle_name, s.last_name, s.phone_number, s.date_of_birth, s.gender, s.address, s.employee_id, s.department, s.job_title
+         FROM users u 
+         LEFT JOIN staff s ON u.id = s.user_id
+         WHERE u.id = $1
+       `, [userId]);
+    } else {
+       completeUserDataResult = await pool.query(`
+         SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
+         FROM users u 
+         LEFT JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
+         WHERE u.id = $1
+         ORDER BY p.created_at ASC
+         LIMIT 1
+       `, [userId]);
+    }
+
+    const userWithFullData = completeUserDataResult.rows[0];
 
     res.json({
       message: 'Profile completed successfully',
       user: {
-        id: userWithPatientData.id,
-        email: userWithPatientData.email,
-        role: userWithPatientData.role,
-        profile_picture_url: userWithPatientData.profile_picture_url,
-        auth_provider: userWithPatientData.auth_provider,
-        profile_completed: userWithPatientData.profile_completed,
-        first_name: userWithPatientData.first_name,
-        middle_name: userWithPatientData.middle_name,
-        last_name: userWithPatientData.last_name,
-        phone_number: userWithPatientData.phone_number,
-        date_of_birth: userWithPatientData.date_of_birth,
-        gender: userWithPatientData.gender,
-        address: userWithPatientData.address,
+        id: userWithFullData.id,
+        email: userWithFullData.email,
+        role: userWithFullData.role,
+        profile_picture_url: userWithFullData.profile_picture_url,
+        auth_provider: userWithFullData.auth_provider,
+        profile_completed: userWithFullData.profile_completed,
+        first_name: userWithFullData.first_name,
+        middle_name: userWithFullData.middle_name,
+        last_name: userWithFullData.last_name,
+        phone_number: userWithFullData.phone_number,
+        date_of_birth: userWithFullData.date_of_birth,
+        gender: userWithFullData.gender,
+        address: userWithFullData.address,
+        employee_id: userWithFullData.employee_id,
+        department: userWithFullData.department,
+        job_title: userWithFullData.job_title,
       }
     });
   } catch (error: any) {

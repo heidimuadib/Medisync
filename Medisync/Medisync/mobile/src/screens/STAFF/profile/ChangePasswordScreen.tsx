@@ -17,11 +17,15 @@ import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
+import { useWebNav } from '../../../navigation/web/WebNavContext';
+import { useToast } from '../../../context/ToastContext';
 import { getApiUrl } from '../../../utils/networkConfig';
 
 export default function StaffChangePasswordScreen() {
   const navigation = useNavigation();
+  const { navigateTo: webNavigate } = useWebNav();
   const { logout } = useAuth();
+  const { showToast } = useToast();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -31,15 +35,15 @@ export default function StaffChangePasswordScreen() {
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
-      Alert.alert('Error', 'Please fill in all fields');
+      showToast('Please fill in all fields', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Error', 'New passwords do not match');
+      showToast('New passwords do not match', 'error');
       return;
     }
     if (newPassword.length < 8) {
-      Alert.alert('Error', 'New password must be at least 8 characters');
+      showToast('New password must be at least 8 characters', 'error');
       return;
     }
 
@@ -55,11 +59,10 @@ export default function StaffChangePasswordScreen() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       
-      Alert.alert('Success', 'Password updated successfully. Please sign in again.', [
-        { text: 'OK', onPress: () => logout() }
-      ]);
+      showToast('Password updated successfully. Please sign in again.', 'success');
+      setTimeout(() => logout(), 1500);
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to update password');
+      showToast(error.response?.data?.message || 'Failed to update password', 'error');
     } finally {
       setLoading(false);
     }
@@ -74,7 +77,13 @@ export default function StaffChangePasswordScreen() {
         <View style={styles.header}>
           <TouchableOpacity 
             style={styles.backBtn} 
-            onPress={() => navigation.goBack()}
+            onPress={() => {
+              if (Platform.OS === 'web' && webNavigate) {
+                webNavigate('profile');
+              } else {
+                navigation.goBack();
+              }
+            }}
           >
             <Ionicons name="arrow-back" size={24} color="#1e293b" />
           </TouchableOpacity>
@@ -217,11 +226,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1.5,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: '#e2e8f0',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     height: 56,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.03,
+        shadowRadius: 2,
+      },
+    }),
   },
   fieldIcon: {
     marginRight: 10,
@@ -235,15 +252,21 @@ const styles = StyleSheet.create({
   submitBtn: {
     backgroundColor: '#3b82f6',
     height: 56,
-    borderRadius: 14,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 12,
-    shadowColor: '#3b82f6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    marginTop: 16,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#3b82f6',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
   },
   btnDisabled: {
     opacity: 0.6,

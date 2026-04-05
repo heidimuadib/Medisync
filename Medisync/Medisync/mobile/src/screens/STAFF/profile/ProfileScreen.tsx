@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
+import { useWebNav } from '../../../navigation/web/WebNavContext';
 import { StaffTheme, LoadingState } from '../shared';
 import ProfileAvatar from '../../../components/ProfileAvatar';
 import LogoutModal from '../../../components/LogoutModal';
@@ -109,18 +110,26 @@ const ProfileSection = ({
 );
 
 export default function StaffProfileScreen({ navigation }: any) {
-   const { user, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const { navigateTo: webNavigate } = useWebNav();
 
   const safeNavigate = useCallback((routeName: string) => {
-    if (navigation && typeof navigation.navigate === 'function') {
+    if (Platform.OS === 'web' && webNavigate) {
+      // Map screen names for web context if needed or use directly
+      const mapping: Record<string, any> = {
+        'StaffPersonalInformation': 'profile-info',
+        'StaffChangePassword': 'security',
+      };
+      webNavigate(mapping[routeName] || routeName);
+    } else if (navigation && typeof navigation.navigate === 'function') {
       navigation.navigate(routeName as never);
     } else {
       Alert.alert('Navigation unavailable', 'Navigation is not available from this screen.');
     }
-  }, [navigation]);
+  }, [navigation, webNavigate]);
 
   // Get display name with fallback
   const getDisplayName = () => {
@@ -135,7 +144,7 @@ export default function StaffProfileScreen({ navigation }: any) {
     return formattedEmail || 'Staff Member';
   };
 
-   const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(() => {
     setShowLogoutModal(true);
   }, []);
 
@@ -148,6 +157,7 @@ export default function StaffProfileScreen({ navigation }: any) {
       alert('Logout failed. Please try again.');
     } finally {
       setLoading(false);
+      setShowLogoutModal(false);
     }
   }, [logout]);
 
@@ -192,7 +202,7 @@ export default function StaffProfileScreen({ navigation }: any) {
               </View>
               <TouchableOpacity
                 style={styles.settingsBtn}
-                onPress={() => safeNavigate('SecurityScreen')}
+                onPress={() => safeNavigate('StaffChangePassword')}
               >
                 <Ionicons name="settings-outline" size={20} color="#fff" />
               </TouchableOpacity>
@@ -240,7 +250,7 @@ export default function StaffProfileScreen({ navigation }: any) {
                 icon="person-outline"
                 iconBgColor="#DBEAFE"
                 iconColor="#3b82f6"
-                onPress={() => Alert.alert('Coming Soon', 'Edit profile feature coming soon!')}
+                onPress={() => safeNavigate('StaffPersonalInformation')}
               />
             </ProfileSection>
 
