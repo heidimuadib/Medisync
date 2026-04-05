@@ -107,19 +107,22 @@ export default function IncomingCallHandler() {
       const fetchAssigned = async () => {
         setIsLoadingAssigned(true);
         try {
-          // Use the existing messaging contacts endpoint which contains staff
-          const res = await axios.get(getBackendUrl() + '/api/chat/contacts', {
+          console.log('[IncomingCallHandler] 🩺 Fetching assigned staff for doctor:', user.id);
+          const res = await axios.get(getBackendUrl() + '/api/chat/staff', {
             headers: { Authorization: `Bearer ${await secureStorage.getItem('access_token')}` }
           });
-          const staff = res.data?.filter((c: any) => c.role === 'STAFF').map((c: any) => c.id);
+          const staff = res.data?.map((s: any) => String(s.id));
           if (staff && staff.length > 0) {
-            console.log('[IncomingCallHandler] 🩺 Auto-loaded assigned staff:', staff);
+            console.log('[IncomingCallHandler] 🩺 Auto-loaded assigned staff IDs:', staff);
             setAssignedStaffIds(staff);
             // If nothing is selected, default to the first one for visibility check
             if (!selectedStaffId) {
+              console.log('[IncomingCallHandler] 🩺 No staff selected, defaulting to staff ID:', staff[0]);
               setSelectedStaffId(staff[0]);
               setHasSelectedStaff(true);
             }
+          } else {
+            console.log('[IncomingCallHandler] 🩺 No assigned staff found for this doctor');
           }
         } catch (e) {
           console.warn('[IncomingCallHandler] 🩺 Failed to auto-load assigned staff');

@@ -899,3 +899,28 @@ export const uploadChatAudio = async (req: Request, res: Response) => {
 };
 
 
+export const getDoctorStaff = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user?.id;
+    if (!doctorUserId) return res.status(401).json({ message: 'Unauthorized' });
+
+    const query = `
+      SELECT 
+        u.id, 
+        s.first_name, 
+        s.last_name, 
+        u.email, 
+        u.profile_picture_url,
+        s.id as staff_profile_id
+      FROM staff s
+      JOIN users u ON s.user_id = u.id
+      JOIN doctors d ON s.assigned_doctor_id = d.id
+      WHERE d.user_id = $1 AND u.is_active = true
+    `;
+    const { rows } = await pool.query(query, [doctorUserId]);
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching doctor staff:', error);
+    res.status(500).json({ message: 'Failed to fetch doctor staff' });
+  }
+};
