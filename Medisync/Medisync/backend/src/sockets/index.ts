@@ -707,9 +707,9 @@ export default function registerSocketHandlers(io: Server) {
               ELSE u.email
             END as caller_name
           FROM users u
-          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
-          LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
-          LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
+          LEFT JOIN patients p ON u.id = p.user_id AND UPPER((u.role)::text) = 'PATIENT'
+          LEFT JOIN doctors d ON u.id = d.user_id AND UPPER((u.role)::text) = 'DOCTOR'
+          LEFT JOIN staff s ON u.id = s.user_id AND UPPER((u.role)::text) = 'STAFF'
           WHERE u.id = $1
         `;
         const callerResult = await pool.query(callerQuery, [user.id]);

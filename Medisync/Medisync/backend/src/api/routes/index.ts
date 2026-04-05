@@ -472,8 +472,8 @@ router.get('/conversations', protect, async (req, res) => {
           COALESCE(un.unread_count, 0)::int AS "unreadCount"
         FROM conversation_latest_msg clm
         JOIN users u ON clm.partner_id = u.id
-        LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
-        LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
+        LEFT JOIN staff s ON u.id = s.user_id AND UPPER((u.role)::text) = 'STAFF'
+        LEFT JOIN doctors d ON u.id = d.user_id AND UPPER((u.role)::text) = 'DOCTOR'
         -- Compute unread count specifically for this conversation partner
         LEFT JOIN LATERAL (
           SELECT COUNT(*)::int AS unread_count
