@@ -25,6 +25,8 @@ export default function PatientCallScreen({ route, navigation }: any) {
   const initialType = (route?.params?.type as 'audio' | 'video') || 'video';
   const sentViaStaffId = route?.params?.sentViaStaffId;
 
+  const hasHandledEndRef = useRef(false);
+
   const {
     isMuted,
     isVideoEnabled,
@@ -49,6 +51,9 @@ export default function PatientCallScreen({ route, navigation }: any) {
     initialType,
     sentViaStaffId,
     onCallEnded: async (duration, wasInitiator) => {
+      if (hasHandledEndRef.current) return;
+      hasHandledEndRef.current = true;
+
       // Only the initiator sends the call summary to avoid duplicates
       if (wasInitiator && targetId) {
         const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';

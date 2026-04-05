@@ -23,6 +23,8 @@ export default function DoctorCallScreen({ route, navigation }: any) {
   const initialOffer = route?.params?.offer || null;
   const initialType = (route?.params?.type as 'audio' | 'video') || 'video';
 
+  const hasHandledEndRef = useRef(false);
+
   const {
     isMuted,
     isVideoEnabled,
@@ -47,6 +49,9 @@ export default function DoctorCallScreen({ route, navigation }: any) {
     initialType,
     sentViaStaffId: route?.params?.sentViaStaffId,
     onCallEnded: async (duration, wasInitiator) => {
+      if (hasHandledEndRef.current) return;
+      hasHandledEndRef.current = true;
+
       // Only the initiator sends the call summary to avoid duplicates
       if (wasInitiator && targetId) {
         const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';

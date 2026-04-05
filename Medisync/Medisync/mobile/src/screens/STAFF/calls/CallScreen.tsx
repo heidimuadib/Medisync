@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useChatSocket } from '../../shared_chat_messages/hooks/useChatSocket';
@@ -23,7 +23,12 @@ export default function StaffCallScreen({ route, navigation }: any) {
   const initialOffer = route?.params?.offer || null;
   const initialType = (route?.params?.type as 'audio' | 'video') || 'video';
 
+  const hasHandledEndRef = useRef(false);
+
   const handleEndCall = useCallback(async (duration?: number, wasInitiator?: boolean) => {
+    if (hasHandledEndRef.current) return;
+    hasHandledEndRef.current = true;
+
     // Only the initiator sends the call summary to avoid duplicates
     if (wasInitiator && targetId) {
       const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';

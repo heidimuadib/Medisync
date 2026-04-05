@@ -761,10 +761,16 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('call:end', (data: { targetId: string; roomId?: string }) => {
         if (!user) return;
         const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
-        console.log(`📞 Call end from ${user.id} in ${roomId}`);
+        console.log(`📞 [Socket] Call end from ${user.id} to ${data.targetId} in ${roomId}`);
         
+        // 1. Clear session from registry
         activeCalls.delete(roomId);
+        
+        // 2. Notify the other participant
         io.to(`user:${data.targetId}`).emit('call:ended', { from: user.id, roomId });
+
+        // 3. Notify this user's other devices (multi-device sync)
+        socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: data.targetId, roomId });
     });
 
     socket.on('call:ice-candidate', (data: { targetId: string; candidate: any }) => {
@@ -786,16 +792,7 @@ export default function registerSocketHandlers(io: Server) {
       });
     });
 
-    socket.on('call:end', (data: { targetId: string }) => {
-      if (!user) return;
-      console.log(`[Socket] Call end from ${user.id} to ${data.targetId}`);
-      // Notify the other person
-      io.to(`user:${data.targetId}`).emit('call:ended', {
-        from: user.id
-      });
-      // Notify this user's other devices to dismiss any ringing modals
-      socket.broadcast.to(`user:${user.id}`).emit('call:dismissed');
-    });
+
 
     // --- End WebRTC Signaling ---
 
