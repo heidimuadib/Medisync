@@ -706,6 +706,21 @@ export const sendMessage = async (req: Request, res: Response) => {
         // for ALL other doctors and staff members involved in the message thread.
         const isTeamOutgoing = senderRole === 'STAFF' || senderRole === 'DOCTOR';
 
+        // ➕ TEAM SYNC: In MediSync, Staff and Doctors operate as a team.
+        // We must ensure the message is associated with the correct Staff channel.
+        if (senderRole === 'DOCTOR' && !sent_via_staff_id && receiverRole === 'PATIENT') {
+          // If a Doctor sends to a patient without a staff ID, try to find their staff member
+          const staffQuery = 'SELECT user_id FROM staff WHERE assigned_doctor_id = $1 LIMIT 1';
+          const staffRes = await client.query(staffQuery, [senderId]);
+          if (staffRes.rows.length > 0) {
+            sent_via_staff_id = staffRes.rows[0].user_id;
+            // Update the message record with the inferred staff ID
+            await client.query('UPDATE messages SET sent_via_staff_id = $1 WHERE id = $2', [sent_via_staff_id, savedMessage.id]);
+            savedMessage.sent_via_staff_id = sent_via_staff_id;
+          }
+        }
+
+        // Add main receiver
         recipients.push({
           user_id: receiverId,
           role: receiverRole,
@@ -722,9 +737,40 @@ export const sendMessage = async (req: Request, res: Response) => {
           });
         }
 
-        // ➕ TEAM SYNC: In Medisync, Staff and Doctors work as a team for each patient.
+        // ➕ TEAM SYNC (RECIPIENTS): Resolve the entire team (Doctor + Staff)
+        // If one is involved, add the other to the recipients so they both see it.
+        const teamStaffId = (senderRole === 'STAFF' ? senderId : (receiverRole === 'STAFF' ? receiverId : sent_via_staff_id));
         
-        // TEAM SYNC read-marking logic starts below...
+        if (teamStaffId) {
+          const teamQuery = `
+            SELECT assigned_doctor_id, user_id as staff_user_id 
+            FROM staff 
+            WHERE user_id = $1 OR assigned_doctor_id = $1
+            LIMIT 1
+          `;
+          const teamRes = await client.query(teamQuery, [teamStaffId]);
+          if (teamRes.rows.length > 0) {
+            const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
+            
+            // Add Doctor if not already there
+            if (assigned_doctor_id && !recipients.some(r => r.user_id === assigned_doctor_id)) {
+              recipients.push({
+                user_id: assigned_doctor_id,
+                role: 'DOCTOR',
+                is_read: isTeamOutgoing
+              });
+            }
+            
+            // Add Staff if not already there
+            if (staff_user_id && !recipients.some(r => r.user_id === staff_user_id)) {
+              recipients.push({
+                user_id: staff_user_id,
+                role: 'STAFF',
+                is_read: isTeamOutgoing
+              });
+            }
+          }
+        }
 
         // 🔑 TEAM SYNC: If a team member sends a message, mark ALL previous unread messages 
         // in this conversation (from the patient) as READ for the entire team.
