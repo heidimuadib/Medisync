@@ -20,6 +20,8 @@ import DoctorQueueScreen from '../../screens/doctorscreen/queuetab/QueueScreen.w
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 import DoctorCallScreen from '../../screens/doctorscreen/calls/CallScreen';
 import MessagesScreen from '../../screens/doctorscreen/messagesTab/MessagesScreen.web';
+import PatientProfileSettingsScreen from '../../screens/sharedprofile/PatientProfileSettingsScreen';
+import SecurityScreen from '../../screens/sharedprofile/SecurityScreen';
 
 interface MenuItem {
   id: string;
@@ -62,6 +64,10 @@ function NavigatorInner() {
 
   if (activeScreen === 'profile') {
     ActiveComponent = ProfileScreen;
+  } else if (activeScreen === 'profile-info') {
+    ActiveComponent = PatientProfileSettingsScreen;
+  } else if (activeScreen === 'security') {
+    ActiveComponent = SecurityScreen;
   } else if (activeScreen === 'call' && callParams) {
     ActiveComponent = DoctorCallScreen;
     const handleEndCall = () => {

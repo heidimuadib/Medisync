@@ -427,31 +427,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
               )}
               scrollEventThrottle={16}
             >
-              {/* Quick Actions Grid - Only for Doctors/Staff */}
-              {!isPatient && (
-                <View style={styles.quickActionsCard}>
-                  <QuickAction
-                    icon="document-text-outline"
-                    label="Records"
-                    color="#8b5cf6"
-                    onPress={() => {
-                      if (navigation && typeof navigation.navigate === 'function') {
-                        navigation.navigate('MedicalRecords');
-                      }
-                    }}
-                  />
-                  <QuickAction
-                    icon="medical-outline"
-                    label="Prescriptions"
-                    color="#10b981"
-                    onPress={() => {
-                      if (navigation && typeof navigation.navigate === 'function') {
-                        navigation.navigate('Prescriptions');
-                      }
-                    }}
-                  />
-                </View>
-              )}
+              {/* Quick Actions Grid - Only for Patients (if any) or removed for Doctors */}
 
               {/* Profile Completion Banner */}
               {profileCompletion < 100 && (
@@ -499,20 +475,22 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     }
                   }}
                 />
-                <NavRow
-                  label="Family Profiles"
-                  subtitle="Add & manage family members"
-                  icon="people-outline"
-                  iconBgColor="#FEF3C7"
-                  iconColor="#d97706"
-                  onPress={() => {
-                    if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('ProfileInformation');
-                    } else if (webNav) {
-                      webNav.setActiveScreen('profile-family');
-                    }
-                  }}
-                />
+                {isPatient && (
+                  <NavRow
+                    label="Family Profiles"
+                    subtitle="Add & manage family members"
+                    icon="people-outline"
+                    iconBgColor="#FEF3C7"
+                    iconColor="#d97706"
+                    onPress={() => {
+                      if (navigation && typeof navigation.navigate === 'function') {
+                        navigation.navigate('ProfileInformation');
+                      } else if (webNav) {
+                        webNav.setActiveScreen('profile-family');
+                      }
+                    }}
+                  />
+                )}
               </ProfileSection>
 
               {/* Security Section */}
@@ -533,131 +511,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                 />
               </ProfileSection>
 
-              {/* Medical Information Section - Only for Doctors/Staff (Patients manage this elsewhere now) */}
-              {!isPatient && isDoctor && (
-                <ProfileSection title="Health Profile" icon="heart-outline" iconBgColor="#FEE2E2" iconColor="#dc2626">
-                  <NavRow
-                    label="Medical History"
-                    subtitle="Conditions, allergies, surgeries"
-                    icon="medical-outline"
-                    iconBgColor="#FEE2E2"
-                    iconColor="#ef4444"
-                    onPress={managePatientMedicalInfo}
-                  />
-                  <NavRow
-                    label="Insurance & Benefits"
-                    subtitle="Coverage details"
-                    icon="card-outline"
-                    iconBgColor="#DBEAFE"
-                    iconColor="#2563eb"
-                    onPress={managePatientInsurance}
-                  />
-                  <NavRow
-                    label="Lifestyle & Wellness"
-                    subtitle="Diet, exercise, habits"
-                    icon="fitness-outline"
-                    iconBgColor="#D1FAE5"
-                    iconColor="#059669"
-                    onPress={managePatientLifestyle}
-                  />
-                </ProfileSection>
-              )}
-
-              {/* Doctor-specific Section */}
-              {isDoctor && (
-                <ProfileSection title="Professional" icon="briefcase-outline" iconBgColor="#F3E8FF" iconColor="#8b5cf6">
-                  <NavRow
-                    label="Professional Information"
-                    subtitle="Credentials, specializations"
-                    icon="school-outline"
-                    iconBgColor="#E0E7FF"
-                    iconColor="#4f46e5"
-                    onPress={manageDoctorProfessionalInfo}
-                  />
-                  <NavRow
-                    label="Practice Management"
-                    subtitle="Schedule, availability"
-                    icon="calendar-outline"
-                    iconBgColor="#DBEAFE"
-                    iconColor="#2563eb"
-                    onPress={manageDoctorPracticeManagement}
-                  />
-                  <NavRow
-                    label="Financial Settings"
-                    subtitle="Billing, payments"
-                    icon="wallet-outline"
-                    iconBgColor="#D1FAE5"
-                    iconColor="#059669"
-                    onPress={manageDoctorFinancials}
-                  />
-                </ProfileSection>
-              )}
-
-              {/* Documents Section - Only for non-patients */}
-              {!isPatient && (
-                <ProfileSection title="Documents" icon="folder-outline" iconBgColor="#FEF3C7" iconColor="#d97706">
-                  <NavRow
-                    label="All Documents"
-                    subtitle="View all your files"
-                    icon="documents-outline"
-                    iconBgColor="#F3F4F6"
-                    iconColor="#6B7280"
-                    onPress={() => { }}
-                  />
-                  <NavRow
-                    label="Prescriptions"
-                    subtitle="Current & past prescriptions"
-                    icon="receipt-outline"
-                    iconBgColor="#DBEAFE"
-                    iconColor="#3b82f6"
-                    onPress={() => { }}
-                  />
-                  <NavRow
-                    label="Lab Results"
-                    subtitle="Test reports & diagnostics"
-                    icon="flask-outline"
-                    iconBgColor="#F3E8FF"
-                    iconColor="#8b5cf6"
-                    onPress={() => { }}
-                  />
-                </ProfileSection>
-              )}
-
-              {/* Preferences Section - Only for non-patients */}
-              {!isPatient && (
-                <ProfileSection title="Preferences" icon="options-outline" iconBgColor="#E0E7FF" iconColor="#4f46e5">
-                  <NavRow
-                    label="App Preferences"
-                    subtitle="Notifications, language, theme"
-                    icon="settings-outline"
-                    iconBgColor="#E0E7FF"
-                    iconColor="#6366f1"
-                    onPress={() => {
-                      if (navigation && typeof navigation.navigate === 'function') {
-                        navigation.navigate('PreferencesScreen');
-                      }
-                    }}
-                  />
-                </ProfileSection>
-              )}
-
-              {/* Support Section - Only for non-patients */}
-              {!isPatient && (
-                <ProfileSection title="Support" icon="help-circle-outline" iconBgColor="#DBEAFE" iconColor="#3b82f6">
-                  <NavRow
-                    label="Help & Support"
-                    subtitle="FAQs, contact us, about"
-                    icon="help-buoy-outline"
-                    iconBgColor="#DBEAFE"
-                    iconColor="#3b82f6"
-                    onPress={() => {
-                      if (navigation && typeof navigation.navigate === 'function') {
-                        navigation.navigate('SupportScreen');
-                      }
-                    }}
-                  />
-                </ProfileSection>
-              )}
+              {/* Documents, Preferences, Support etc have been removed for Doctors to keep UI clean and focused on Account/Security */}
 
               {/* Logout Section */}
               <View style={styles.logoutSection}>

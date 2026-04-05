@@ -118,7 +118,7 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
     } else if (user.role === 'DOCTOR') {
       const { pool } = await import('../../../config/database.js');
       const { rows } = await pool.query(
-        `SELECT first_name, middle_name, last_name, specialization, license_number, ptr 
+        `SELECT first_name, middle_name, last_name, specialization, license_number, ptr, phone_number, date_of_birth, gender, address 
          FROM doctors 
          WHERE user_id = $1`,
         [userId]
@@ -269,6 +269,21 @@ export const completeProfileController = async (req: Request, res: Response) => 
          WHERE user_id = $8`,
         [first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, userId]
       );
+    } else if (updatedUser.role === 'DOCTOR') {
+      // Update doctor profile fields
+      await pool.query(
+        `UPDATE doctors SET 
+          first_name = COALESCE($1, first_name), 
+          middle_name = COALESCE($2, middle_name), 
+          last_name = COALESCE($3, last_name), 
+          phone_number = COALESCE($4, phone_number), 
+          date_of_birth = COALESCE($5, date_of_birth), 
+          gender = COALESCE($6, gender), 
+          address = COALESCE($7, address), 
+          updated_at = NOW() 
+         WHERE user_id = $8`,
+        [first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, userId]
+      );
     }
 
     // Get the complete user data depending on role
@@ -278,6 +293,13 @@ export const completeProfileController = async (req: Request, res: Response) => 
          SELECT u.*, s.first_name, s.middle_name, s.last_name, s.phone_number, s.date_of_birth, s.gender, s.address, s.employee_id, s.department, s.job_title
          FROM users u 
          LEFT JOIN staff s ON u.id = s.user_id
+         WHERE u.id = $1
+       `, [userId]);
+    } else if (updatedUser.role === 'DOCTOR') {
+       completeUserDataResult = await pool.query(`
+         SELECT u.*, d.first_name, d.middle_name, d.last_name, d.phone_number, d.date_of_birth, d.gender, d.address, d.specialization, d.license_number, d.ptr
+         FROM users u 
+         LEFT JOIN doctors d ON u.id = d.user_id
          WHERE u.id = $1
        `, [userId]);
     } else {

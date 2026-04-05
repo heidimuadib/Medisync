@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
@@ -21,8 +20,7 @@ import { useWebNav } from '../../../navigation/web/WebNavContext';
 import { useToast } from '../../../context/ToastContext';
 import { getApiUrl } from '../../../utils/networkConfig';
 
-export default function StaffChangePasswordScreen() {
-  const navigation = useNavigation();
+export default function StaffChangePasswordScreen({ navigation }: any) {
   const { navigateTo: webNavigate } = useWebNav();
   const { logout } = useAuth();
   const { showToast } = useToast();
@@ -50,8 +48,14 @@ export default function StaffChangePasswordScreen() {
     setLoading(true);
     try {
       const token = Platform.OS === 'web' 
-        ? localStorage.getItem('authToken')
-        : await SecureStore.getItemAsync('authToken');
+        ? localStorage.getItem('access_token')
+        : await SecureStore.getItemAsync('access_token');
+        
+      if (!token) {
+        showToast('Session expired. Please log in again.', 'error');
+        setLoading(false);
+        return;
+      }
         
       await axios.post(
         getApiUrl('/auth/change-password'),
@@ -80,7 +84,7 @@ export default function StaffChangePasswordScreen() {
             onPress={() => {
               if (Platform.OS === 'web' && webNavigate) {
                 webNavigate('profile');
-              } else {
+              } else if (navigation?.goBack) {
                 navigation.goBack();
               }
             }}

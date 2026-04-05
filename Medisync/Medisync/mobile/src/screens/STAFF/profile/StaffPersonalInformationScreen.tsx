@@ -9,36 +9,56 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   TextInput,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
 import { useWebNav } from '../../../navigation/web/WebNavContext';
 import { useToast } from '../../../context/ToastContext';
 import { getApiUrl } from '../../../utils/networkConfig';
+import PhilippineAddressSelector from '../../../screens/lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
 
-export default function StaffPersonalInformationScreen() {
-  const navigation = useNavigation();
+export default function StaffPersonalInformationScreen({ navigation }: any) {
   const { navigateTo: webNavigate } = useWebNav();
   const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
 
   const [loading, setLoading] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showGenderPicker, setShowGenderPicker] = useState(false);
+  const [addressModal, setAddressModal] = useState(false);
+
   const [formData, setFormData] = useState({
     first_name: '',
     middle_name: '',
     last_name: '',
     phone_number: '',
     date_of_birth: '',
-    gender: '',
+    gender: 'PREFER_NOT_TO_SAY',
     address: '',
+    province: '',
+    city: '',
+    barangay: '',
+    provinceName: '',
+    cityName: '',
+    barangayName: '',
   });
+
+  const genderOptions = [
+    { label: 'Male', value: 'MALE' },
+    { label: 'Female', value: 'FEMALE' },
+    { label: 'Other', value: 'OTHER' },
+    { label: 'Non-binary', value: 'NON_BINARY' },
+    { label: 'Prefer not to say', value: 'PREFER_NOT_TO_SAY' },
+  ];
 
   useEffect(() => {
     if (user) {
+      const addr = (user as any).address || '';
+      const parts = addr.split(',').map((p: string) => p.trim());
       setFormData({
         first_name: (user as any).first_name || '',
         middle_name: (user as any).middle_name || '',
@@ -46,7 +66,13 @@ export default function StaffPersonalInformationScreen() {
         phone_number: (user as any).phone_number || '',
         date_of_birth: (user as any).date_of_birth ? new Date((user as any).date_of_birth).toISOString().split('T')[0] : '',
         gender: (user as any).gender || 'PREFER_NOT_TO_SAY',
-        address: (user as any).address || '',
+        address: addr,
+        province: '',
+        city: '',
+        barangay: '',
+        provinceName: parts[2] || '',
+        cityName: parts[1] || '',
+        barangayName: parts[0] || '',
       });
     }
   }, [user]);
@@ -56,9 +82,31 @@ export default function StaffPersonalInformationScreen() {
   };
 
   const handlePhoneChange = (value: string) => {
-    // Only allow numbers and limit to 11 digits
     const cleaned = value.replace(/[^0-9]/g, '').slice(0, 11);
     handleChange('phone_number', cleaned);
+  };
+
+  const handleAddressChange = (addr: any) => {
+    setFormData(prev => ({
+      ...prev,
+      province: addr.province,
+      city: addr.city,
+      barangay: addr.barangay,
+      provinceName: addr.provinceName,
+      cityName: addr.cityName,
+      barangayName: addr.barangayName,
+      address: `${addr.barangayName}, ${addr.cityName}, ${addr.provinceName}`
+    }));
+  };
+
+  const formatDateForDisplay = (dateString: string) => {
+    if (!dateString) return 'Select Date';
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    } catch {
+      return dateString;
+    }
   };
 
   const handleSave = async () => {
@@ -76,13 +124,31 @@ export default function StaffPersonalInformationScreen() {
 
     setLoading(true);
     try {
+      // Corrected token key to 'access_token' to match authentication system
       const token = Platform.OS === 'web' 
-        ? localStorage.getItem('authToken')
-        : await SecureStore.getItemAsync('authToken');
+        ? localStorage.getItem('access_token')
+        : await SecureStore.getItemAsync('access_token');
         
+      if (!token) {
+        showToast('Session expired. Please log in again.', 'error');
+        setLoading(false);
+        return;
+      }
+
+      // Only send the fields supported by the complete-profile endpoint
+      const payload = {
+        first_name,
+        middle_name: formData.middle_name,
+        last_name,
+        phone_number,
+        date_of_birth,
+        gender,
+        address
+      };
+
       await axios.post(
         getApiUrl('/auth/complete-profile'),
-        formData,
+        payload,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       
@@ -92,7 +158,7 @@ export default function StaffPersonalInformationScreen() {
       setTimeout(() => {
         if (Platform.OS === 'web' && webNavigate) {
           webNavigate('profile');
-        } else {
+        } else if (navigation?.goBack) {
           navigation.goBack();
         }
       }, 1000);
@@ -115,7 +181,7 @@ export default function StaffPersonalInformationScreen() {
             onPress={() => {
               if (Platform.OS === 'web' && webNavigate) {
                 webNavigate('profile');
-              } else {
+              } else if (navigation?.goBack) {
                 navigation.goBack();
               }
             }}
@@ -200,48 +266,99 @@ export default function StaffPersonalInformationScreen() {
             {/* Date of Birth */}
             <View style={styles.field}>
               <Text style={styles.label}>Date of Birth <Text style={styles.required}>*</Text></Text>
-              <View style={styles.inputWrap}>
+              <TouchableOpacity
+                style={styles.inputWrap}
+                onPress={() => setShowDatePicker(true)}
+                activeOpacity={0.7}
+              >
                 <Ionicons name="calendar-outline" size={20} color="#94a3b8" style={styles.fieldIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="YYYY-MM-DD"
-                  value={formData.date_of_birth}
-                  onChangeText={(val) => handleChange('date_of_birth', val)}
-                  placeholderTextColor="#94a3b8"
-                />
-              </View>
+                <Text style={[styles.input, !formData.date_of_birth && { color: '#94a3b8' }]}>
+                  {formData.date_of_birth ? formatDateForDisplay(formData.date_of_birth) : 'YYYY-MM-DD'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Gender */}
             <View style={styles.field}>
               <Text style={styles.label}>Gender <Text style={styles.required}>*</Text></Text>
-              <View style={styles.inputWrap}>
+              <TouchableOpacity
+                style={styles.inputWrap}
+                onPress={() => setShowGenderPicker(true)}
+                activeOpacity={0.7}
+              >
                 <Ionicons name="male-female-outline" size={20} color="#94a3b8" style={styles.fieldIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="MALE / FEMALE / OTHER"
-                  value={formData.gender}
-                  onChangeText={(val) => handleChange('gender', val)}
-                  autoCapitalize="characters"
-                  placeholderTextColor="#94a3b8"
-                />
-              </View>
+                <Text style={styles.input}>
+                  {genderOptions.find(opt => opt.value === formData.gender)?.label || 'Select Gender'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Address */}
             <View style={styles.field}>
               <Text style={styles.label}>Address <Text style={styles.required}>*</Text></Text>
-              <View style={styles.inputWrap}>
+              <TouchableOpacity
+                style={styles.inputWrap}
+                onPress={() => setAddressModal(true)}
+                activeOpacity={0.7}
+              >
                 <Ionicons name="location-outline" size={20} color="#94a3b8" style={styles.fieldIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Full Address"
-                  value={formData.address}
-                  onChangeText={(val) => handleChange('address', val)}
-                  placeholderTextColor="#94a3b8"
-                />
-              </View>
+                <Text style={[styles.input, !formData.address && { color: '#94a3b8' }]} numberOfLines={1}>
+                  {formData.address || 'Province, City, Barangay'}
+                </Text>
+              </TouchableOpacity>
             </View>
+
+            <DatePickerModal
+              visible={showDatePicker}
+              initialDate={formData.date_of_birth}
+              onClose={() => setShowDatePicker(false)}
+              onConfirm={(date: string) => handleChange('date_of_birth', date)}
+            />
+
+            {/* Gender Picker Modal */}
+            <SelectionModal
+              visible={showGenderPicker}
+              title="Select Gender"
+              options={genderOptions}
+              selectedValue={formData.gender}
+              onClose={() => setShowGenderPicker(false)}
+              onSelect={(val: string) => handleChange('gender', val)}
+            />
+
+            {/* Address Modal */}
+            <Modal
+              visible={addressModal}
+              transparent
+              animationType="slide"
+              onRequestClose={() => setAddressModal(false)}
+            >
+              <View style={styles.modalOverlay}>
+                <View style={styles.modalContent}>
+                  <View style={styles.modalHeader}>
+                    <Text style={styles.modalTitle}>Select Address</Text>
+                    <TouchableOpacity onPress={() => setAddressModal(false)}>
+                      <Ionicons name="close" size={24} color="#64748b" />
+                    </TouchableOpacity>
+                  </View>
+                  <ScrollView style={{ maxHeight: 400 }}>
+                    <PhilippineAddressSelector
+                      onAddressChange={handleAddressChange}
+                      initialAddressNames={{
+                        provinceName: formData.provinceName,
+                        cityName: formData.cityName,
+                        barangayName: formData.barangayName
+                      }}
+                    />
+                  </ScrollView>
+                  <TouchableOpacity
+                    style={styles.modalSubmitBtn}
+                    onPress={() => setAddressModal(false)}
+                  >
+                    <Text style={styles.modalSubmitText}>Confirm Address</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Modal>
 
             <TouchableOpacity 
               style={[styles.submitBtn, loading && styles.btnDisabled]}
@@ -389,4 +506,172 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.3,
   },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    width: '100%',
+    maxWidth: 400,
+    padding: 24,
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1e293b',
+  },
+  modalSubmitBtn: {
+    backgroundColor: '#3b82f6',
+    padding: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  modalSubmitText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  selectionOption: {
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  selectedText: {
+    color: '#3b82f6',
+    fontWeight: '600',
+  },
+  optionText: {
+    fontSize: 15,
+    color: '#1e293b',
+  },
 });
+
+// Helper Components
+interface DatePickerProps {
+  visible: boolean;
+  initialDate: string;
+  onClose: () => void;
+  onConfirm: (date: string) => void;
+}
+
+const DatePickerModal = ({ visible, initialDate, onClose, onConfirm }: DatePickerProps) => {
+  const currentDate = initialDate ? new Date(initialDate) : new Date();
+  const [year, setYear] = useState(currentDate.getFullYear());
+  const [month, setMonth] = useState(currentDate.getMonth() + 1);
+  const [day, setDay] = useState(currentDate.getDate());
+
+  useEffect(() => {
+    if (initialDate && visible) {
+      const d = new Date(initialDate);
+      setYear(d.getFullYear());
+      setMonth(d.getMonth() + 1);
+      setDay(d.getDate());
+    }
+  }, [initialDate, visible]);
+
+  const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+
+  const handleConfirm = () => {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    onConfirm(date);
+    onClose();
+  };
+
+  if (!visible) return null;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Select Birthdate</Text>
+          <View style={{ flexDirection: 'row', height: 200, marginVertical: 20 }}>
+            <ScrollView style={{ flex: 1 }}>
+              {years.map((y: number) => (
+                <TouchableOpacity key={y} onPress={() => setYear(y)} style={[styles.selectionOption, year === y && { backgroundColor: '#eff6ff' }]}>
+                  <Text style={[styles.optionText, year === y && styles.selectedText]}>{y}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <ScrollView style={{ flex: 1 }}>
+              {months.map((m: number) => (
+                <TouchableOpacity key={m} onPress={() => setMonth(m)} style={[styles.selectionOption, month === m && { backgroundColor: '#eff6ff' }]}>
+                  <Text style={[styles.optionText, month === m && styles.selectedText]}>{m}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <ScrollView style={{ flex: 1 }}>
+              {days.map((d: number) => (
+                <TouchableOpacity key={d} onPress={() => setDay(d)} style={[styles.selectionOption, day === d && { backgroundColor: '#eff6ff' }]}>
+                  <Text style={[styles.optionText, day === d && styles.selectedText]}>{d}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <TouchableOpacity onPress={onClose} style={{ flex: 1, padding: 14, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center' }}>
+              <Text style={{ color: '#64748b', fontWeight: '600' }}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleConfirm} style={{ flex: 1, padding: 14, borderRadius: 12, backgroundColor: '#3b82f6', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontWeight: '600' }}>Confirm</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+interface SelectionProps {
+  visible: boolean;
+  title: string;
+  options: { label: string; value: string }[];
+  selectedValue: string;
+  onClose: () => void;
+  onSelect: (val: string) => void;
+}
+
+const SelectionModal = ({ visible, title, options, selectedValue, onClose, onSelect }: SelectionProps) => {
+  if (!visible) return null;
+  return (
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{title}</Text>
+            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color="#64748b" /></TouchableOpacity>
+          </View>
+          <ScrollView>
+            {options.map((opt: { label: string; value: string }) => (
+              <TouchableOpacity
+                key={opt.value}
+                style={styles.selectionOption}
+                onPress={() => { onSelect(opt.value); onClose(); }}
+              >
+                <Text style={[styles.optionText, selectedValue === opt.value && styles.selectedText]}>{opt.label}</Text>
+                {selectedValue === opt.value && <Ionicons name="checkmark" size={20} color="#3b82f6" />}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+};

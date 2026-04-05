@@ -6,7 +6,7 @@ import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 // Removed standalone messages screen
-import { StaffProfileScreen } from '../../screens/STAFF/profile';
+import { StaffProfileScreen, StaffChangePasswordScreen, StaffPersonalInformationScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 import StaffCallScreen from '../../screens/STAFF/calls/CallScreen';
@@ -54,8 +54,14 @@ function NavigatorInner() {
     setCallParams(null);
   };
 
-  const ActiveComponent = (allMenuItems.find(item => item.id === activeScreen)?.component || StaffQueueScreen);
+  let ActiveComponent = (allMenuItems.find(item => item.id === activeScreen)?.component || StaffQueueScreen);
   let componentProps: any = {};
+
+  if (activeScreen === 'profile-info') {
+    ActiveComponent = StaffPersonalInformationScreen;
+  } else if (activeScreen === 'security') {
+    ActiveComponent = StaffChangePasswordScreen;
+  }
 
   if (activeScreen === 'call' && callParams) {
     const handleEndCall = () => {
