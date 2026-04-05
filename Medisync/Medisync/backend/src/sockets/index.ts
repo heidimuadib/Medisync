@@ -761,6 +761,34 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
+    // ➕ TEAM SYNC: Helper to notify ALL team members (Doctor + Staff) to dismiss UI
+    const broadcastToTeam = async (uId: string, currentUserId: string, roomId: string) => {
+        try {
+            // Find ALL staff records where this user is either the staff member or the assigned doctor
+            const teamQuery = `
+              SELECT assigned_doctor_id, user_id as staff_user_id 
+              FROM staff 
+              WHERE user_id = $1 OR assigned_doctor_id = $1
+            `;
+            const teamRes = await pool.query(teamQuery, [uId]);
+            
+            // Collect all unique user IDs in the team
+            const teamUserIds = new Set<string>();
+            teamRes.rows.forEach(row => {
+               if (row.assigned_doctor_id) teamUserIds.add(String(row.assigned_doctor_id));
+               if (row.staff_user_id) teamUserIds.add(String(row.staff_user_id));
+            });
+
+            // Emit to every team member's personal room
+            teamUserIds.forEach(id => {
+                io.to(`user:${id}`).emit('call:dismissed', { from: currentUserId, roomId });
+                io.to(`user:${id}`).emit('CALL_DECLINED', { from: currentUserId, roomId });
+            });
+        } catch (err) {
+            console.error('Error in broadcastToTeam:', err);
+        }
+    };
+
     socket.on('call:respond', (data: { targetId: string; answer: any; roomId?: string }) => {
       if (!user) return;
       const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
@@ -779,34 +807,9 @@ export default function registerSocketHandlers(io: Server) {
         roomId: roomId
       });
 
-      // ➕ TEAM SYNC: Notify ALL team members (Doctor + Staff) to dismiss the incoming call modal.
-      const notifyTeamMembers = async (uId: string) => {
-        try {
-          const teamRes = await pool.query(`
-            SELECT assigned_doctor_id, user_id as staff_user_id 
-            FROM staff 
-            WHERE user_id = $1 OR assigned_doctor_id = $1
-            LIMIT 1
-          `, [uId]);
-          if (teamRes.rows.length > 0) {
-            const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
-            if (assigned_doctor_id) {
-              io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', { from: user.id, roomId });
-              io.to(`user:${assigned_doctor_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
-            }
-            if (staff_user_id) {
-              io.to(`user:${staff_user_id}`).emit('call:dismissed', { from: user.id, roomId });
-              io.to(`user:${staff_user_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
-            }
-          }
-        } catch (err) {
-          console.error('Error in notifyTeamMembers:', err);
-        }
-      };
-
       // Notify teams of both sides to ensure modals are cleared everywhere
-      notifyTeamMembers(user.id);
-      notifyTeamMembers(data.targetId);
+      broadcastToTeam(user.id, user.id, roomId);
+      broadcastToTeam(data.targetId, user.id, roomId);
 
       socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: user.id, roomId });
     });
@@ -823,32 +826,8 @@ export default function registerSocketHandlers(io: Server) {
         io.to(`user:${data.targetId}`).emit('call:ended', { from: user.id, roomId });
 
         // ➕ TEAM SYNC: Ensure ALL team members involved on either side clear their UI.
-        const notifyTeamOnEnd = async (uId: string) => {
-          try {
-            const teamRes = await pool.query(`
-              SELECT assigned_doctor_id, user_id as staff_user_id 
-              FROM staff 
-              WHERE user_id = $1 OR assigned_doctor_id = $1
-              LIMIT 1
-            `, [uId]);
-            if (teamRes.rows.length > 0) {
-              const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
-            if (assigned_doctor_id) {
-              io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', { from: user.id, roomId });
-              io.to(`user:${assigned_doctor_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
-            }
-            if (staff_user_id) {
-              io.to(`user:${staff_user_id}`).emit('call:dismissed', { from: user.id, roomId });
-              io.to(`user:${staff_user_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
-            }
-            }
-          } catch (err) {
-            console.error('Error in notifyTeamOnEnd:', err);
-          }
-        };
-
-        notifyTeamOnEnd(user.id);
-        notifyTeamOnEnd(data.targetId);
+        broadcastToTeam(user.id, user.id, roomId);
+        broadcastToTeam(data.targetId, user.id, roomId);
 
         // Notify this user's other devices
         socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: data.targetId, roomId });
