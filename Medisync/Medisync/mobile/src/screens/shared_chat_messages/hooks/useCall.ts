@@ -277,11 +277,6 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     }
 
     try {
-      // Proactively tell the other side the previous call is over to avoid stuck busy state
-      if (socket && targetId) {
-        console.log('[useCall] Emitting call:end pre-start to clear remote state. Room:', finalRoomId);
-        socket.emit('call:end', { targetId, from: userId, roomId: finalRoomId });
-      }
       webrtcEndCall();
     } catch (e) {
       console.warn('[useCall] webrtcEndCall pre-cleanup failed (safe to ignore if no PC):', e);

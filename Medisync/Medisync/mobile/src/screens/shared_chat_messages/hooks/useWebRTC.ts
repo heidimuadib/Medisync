@@ -832,7 +832,6 @@ export function useWebRTC({
     socket.on('call:track-state', handleTrackStateEvent);
     socket.on('call:ended', handleEndedEvent);
     socket.on('call:end', handleEndedEvent);
-    socket.on('call:dismissed', handleEndedEvent);
 
     return () => {
       socket.off('call:offer', handleOfferEvent);
@@ -841,7 +840,6 @@ export function useWebRTC({
       socket.off('call:track-state', handleTrackStateEvent);
       socket.off('call:ended', handleEndedEvent);
       socket.off('call:end', handleEndedEvent);
-      socket.off('call:dismissed', handleEndedEvent);
     };
   }, [socket, handleOfferEvent, handleAnswerEvent, handleIceCandidateEvent, handleTrackStateEvent, handleEndedEvent]);
 

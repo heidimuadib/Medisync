@@ -672,15 +672,22 @@ export default function registerSocketHandlers(io: Server) {
       // 🔄 Continuity Check: If a call already exists in this conversation
       const existingCall = activeCalls.get(roomId);
       if (existingCall && existingCall.status !== 'ended') {
-          const isTeamMemberInitiator = user.role === 'STAFF' || user.role === 'DOCTOR';
-          if (isTeamMemberInitiator) {
-              console.log(`🔄 Call Continuity: Team member ${user.id} taking over call from ${existingCall.initiatorId} in ${roomId}`);
-              
-              // 1. Notify the old initiator to end their session
-              io.to(`user:${existingCall.initiatorId}`).emit('call:ended', { from: user.id, roomId, wasTakeover: true });
-              
-              // 2. Clear old session (will be re-registered below)
-              activeCalls.delete(roomId);
+          // If the NEW initiator is DIFFERENT from the old one, it's a takeover
+          if (existingCall.initiatorId !== user.id) {
+            const isTeamMemberInitiator = user.role === 'STAFF' || user.role === 'DOCTOR';
+            if (isTeamMemberInitiator) {
+                console.log(`🔄 Call Continuity: Team member ${user.id} taking over call from ${existingCall.initiatorId} in ${roomId}`);
+                
+                // 1. Notify the old initiator to end their session
+                io.to(`user:${existingCall.initiatorId}`).emit('call:ended', { from: user.id, roomId, wasTakeover: true });
+                
+                // 2. Clear old session (will be re-registered below)
+                activeCalls.delete(roomId);
+            }
+          } else {
+            // Same user initiating again - this is a duplicate or a retry, DO NOT end the call
+            console.log(`🔄 Duplicate initiation from same user ${user.id} in ${roomId} - refreshing session`);
+            activeCalls.delete(roomId);
           }
       }
 
@@ -800,10 +807,8 @@ export default function registerSocketHandlers(io: Server) {
             teamUserIds.forEach(id => {
                 // Important: Don't skip the person who triggered it, let them receive the sync too
                 // (except for the sender socket who already handled it locally)
-                console.log(`🐞 [DEBUG BACKEND] 📡 Emitting dismissal events to user:${id} (origin: ${currentUserId})`);
+                console.log(`🐞 [DEBUG BACKEND] 📡 Synchronizing UI dismissal to user:${id} (origin: ${currentUserId})`);
                 io.to(`user:${id}`).emit('call:dismissed', { from: currentUserId, roomId });
-                io.to(`user:${id}`).emit('call:ended', { from: currentUserId, roomId });
-                io.to(`user:${id}`).emit('CALL_DECLINED', { from: currentUserId, roomId });
             });
         } catch (err) {
             console.error('🐞 [DEBUG BACKEND] broadcastToTeam failed:', err);
