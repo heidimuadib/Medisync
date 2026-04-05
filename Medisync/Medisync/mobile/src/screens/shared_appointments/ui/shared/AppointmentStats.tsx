@@ -148,39 +148,39 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         styles.statCard,
         styles.staffStatCardCompact,
         {
-          backgroundColor: isActive ? item.bgColor : '#f8fafc',
+          backgroundColor: (isActive && !!onStatPress) ? item.bgColor : '#F3F4F6', // Dynamic if clickable, else unified
           borderRadius: 12,
           paddingVertical: isTall ? 12 : 5,
           paddingHorizontal: 6,
           alignItems: 'center',
           justifyContent: 'center',
           gap: isTall ? 4 : 0,
-          borderWidth: 1.5,
-          borderColor: isActive ? item.color : '#e2e8f0',
+          borderWidth: !!onStatPress && isActive ? 1.5 : 0,
+          borderColor: !!onStatPress && isActive ? item.color : 'transparent',
           minHeight: isTall ? (62 * 2 + 6) : 62, // Double height + gap
           flex: 1,
           width: '100%',
           // Subtle glow for active item
-          shadowColor: isActive ? item.color : 'transparent',
+          shadowColor: !!onStatPress && isActive ? item.color : 'transparent',
           shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: isActive ? 0.2 : 0,
+          shadowOpacity: !!onStatPress && isActive ? 0.2 : 0,
           shadowRadius: 4,
-          elevation: isActive ? 3 : 0,
+          elevation: !!onStatPress && isActive ? 3 : 0,
         }
       ]}>
         <View style={{
           width: isTall ? 32 : 22,
           height: isTall ? 32 : 22,
           borderRadius: isTall ? 10 : 6,
-          backgroundColor: isActive ? '#FFFFFF' : item.bgColor,
+          backgroundColor: (isActive && !!onStatPress) ? '#FFFFFF' : item.bgColor,
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: isTall ? 8 : 2,
         }}>
-          <IconComponent size={isTall ? 18 : 12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
+          <IconComponent size={isTall ? 18 : 12} color={item.color} strokeWidth={(isActive && !!onStatPress) ? 3 : 2.5} />
         </View>
         <Text style={{
-          color: isActive ? item.color : '#000000',
+          color: (isActive && !!onStatPress) ? item.color : '#000000',
           fontSize: isTall ? 24 : 14,
           fontWeight: '900',
           letterSpacing: -0.2,
@@ -224,8 +224,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       ];
     } else {
       // Doctor stats - 6 stats in 2 rows (3 per row)
-      // Doctors only see doctor-relevant statuses: Approved→Completed/Cancelled/No Show
-      // Pending is NOT a doctor-side status (it's patient/staff approval stage)
       return [
         { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
         { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB', icon: TrendingUp },
@@ -550,37 +548,37 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       styles.statCard,
                       styles.staffStatCardCompact,
                       {
-                        backgroundColor: isActive ? item.bgColor : '#f8fafc',
+                        backgroundColor: (isActive && !!onStatPress) ? item.bgColor : '#F3F4F6', // Dynamic if clickable, else unified
                         borderRadius: 10,
                         paddingVertical: 5,
                         paddingHorizontal: 2,
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 0,
-                        borderWidth: 1.5,
-                        borderColor: isActive ? item.color : '#e2e8f0',
+                        borderWidth: (isActive && !!onStatPress) ? 1.5 : 0,
+                        borderColor: (isActive && !!onStatPress) ? item.color : 'transparent',
                         minHeight: 62,
                         // Subtle glow for active item
-                        shadowColor: isActive ? item.color : 'transparent',
+                        shadowColor: (isActive && !!onStatPress) ? item.color : 'transparent',
                         shadowOffset: { width: 0, height: 2 },
-                        shadowOpacity: isActive ? 0.2 : 0,
+                        shadowOpacity: (isActive && !!onStatPress) ? 0.2 : 0,
                         shadowRadius: 4,
-                        elevation: isActive ? 3 : 0,
+                        elevation: (isActive && !!onStatPress) ? 3 : 0,
                       }
                     ]}>
                       <View style={{
                         width: 22,
                         height: 22,
                         borderRadius: 6,
-                        backgroundColor: isActive ? '#FFFFFF' : item.bgColor,
+                        backgroundColor: (isActive && !!onStatPress) ? '#FFFFFF' : item.bgColor,
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginBottom: 2,
                       }}>
-                        <IconComponent size={12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
+                        <IconComponent size={12} color={item.color} strokeWidth={(isActive && !!onStatPress) ? 3 : 2.5} />
                       </View>
                       <Text style={{
-                        color: isActive ? item.color : '#000000',
+                        color: (isActive && !!onStatPress) ? item.color : '#000000',
                         fontSize: 14,
                         fontWeight: '900',
                         letterSpacing: -0.2,

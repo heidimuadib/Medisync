@@ -166,6 +166,12 @@ export default function AppointmentsScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     // Instant view mode change - no delay
     setViewMode(mode);
+    if (mode === 'calendar') {
+      setFilters(prev => {
+        const { status, ...rest } = prev;
+        return rest;
+      });
+    }
   }, []);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {

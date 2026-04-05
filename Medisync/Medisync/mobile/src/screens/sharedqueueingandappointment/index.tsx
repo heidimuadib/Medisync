@@ -639,8 +639,10 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               <TouchableOpacity onPress={() => setCreateStep('email')} style={styles.backButton}>
                 <ArrowLeft size={20} {...({ color: "#64748b" } as any)} />
               </TouchableOpacity>
-              <Text style={styles.relationTitle}>Matching Patients</Text>
-              <Text style={styles.relationSubtitle}>Found multiple patients. Select one or register new.</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.relationTitle}>Matching Patients</Text>
+                <Text style={styles.relationSubtitle}>Found multiple patients. Select one or register new.</Text>
+              </View>
             </View>
             
             <ScrollView style={styles.resultsScroll} contentContainerStyle={{ padding: 20 }}>
@@ -1279,6 +1281,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               style={[
                 styles.modalContentInner,
                 createStep === 'email' && styles.modalContentInnerEmail,
+                createStep === 'searchMatches' && styles.modalContentInnerSearchMatches,
                 (createStep === 'patientType' || createStep === 'emailConfirmation') && styles.modalContentInnerPatientType,
                 createStep === 'forms' && styles.modalContentInnerForms,
                 createStep === 'dependentSelection' && styles.modalContentInnerDependentSelection,
@@ -1699,11 +1702,10 @@ const styles = StyleSheet.create({
   },
   relationHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 6,
-    marginBottom: 2,
+    paddingTop: 16,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
@@ -1978,6 +1980,11 @@ const styles = StyleSheet.create({
     maxWidth: 500,
     minHeight: Platform.OS === 'web' ? 550 : 600,
     maxHeight: Platform.OS === 'web' ? '90%' : '92%',
+  },
+  modalContentInnerSearchMatches: {
+    maxWidth: 500,
+    minHeight: Platform.OS === 'web' ? 450 : 500,
+    maxHeight: Platform.OS === 'web' ? '85%' : '88%',
   },
   modalContentInnerBooking: {
     maxWidth: Platform.OS === 'web' ? 900 : '95%',

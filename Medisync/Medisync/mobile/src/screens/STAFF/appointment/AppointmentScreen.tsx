@@ -225,6 +225,12 @@ export default function StaffAppointmentScreen() {
 
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     setViewMode(mode);
+    if (mode === 'calendar') {
+      setFilters(prev => {
+        const { status, ...rest } = prev;
+        return rest;
+      });
+    }
   }, []);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {
@@ -341,6 +347,7 @@ export default function StaffAppointmentScreen() {
               loading={loading}
               userRole={UserRole.STAFF}
               variant="compact"
+              onStatPress={viewMode === 'card' ? handleStatPress : undefined}
               activeTab={
                 filters.status === AppointmentStatus.PENDING ? 'pending' :
                   filters.status === AppointmentStatus.APPROVED ? 'approved' :
