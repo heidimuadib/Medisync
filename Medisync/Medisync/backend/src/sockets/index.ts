@@ -761,30 +761,44 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
-    // ➕ TEAM SYNC: Helper to notify ALL team members (Doctor + Staff) to dismiss UI
+    /**
+     * 🔥 TEAM SYNC: Helper to notify ALL team members (Doctor + Staff) to dismiss UI
+     * Ensures consistent state across the entire clinical team regardless of who answers/declines.
+     */
     const broadcastToTeam = async (uId: string, currentUserId: string, roomId: string) => {
         if (!uId) return;
         try {
+            // Find the entire team associated with this user ID (Doctor or Staff)
             const teamQuery = `
-              SELECT assigned_doctor_id, user_id as staff_user_id 
-              FROM staff 
-              WHERE user_id = $1 OR assigned_doctor_id = $1
+              WITH team_info AS (
+                -- If uId is a staff member, get their doctor and other staff of that doctor
+                SELECT assigned_doctor_id FROM staff WHERE user_id = $1
+                UNION
+                -- If uId is a doctor, get their ID
+                SELECT user_id as assigned_doctor_id FROM doctors WHERE user_id = $1
+              ),
+              final_team AS (
+                -- All staff assigned to the found doctors
+                SELECT user_id FROM staff WHERE assigned_doctor_id IN (SELECT assigned_doctor_id FROM team_info)
+                UNION
+                -- The doctors themselves
+                SELECT assigned_doctor_id as user_id FROM team_info
+              )
+              SELECT DISTINCT user_id FROM final_team WHERE user_id IS NOT NULL;
             `;
             const teamRes = await pool.query(teamQuery, [uId]);
-            
-            const teamUserIds = new Set<string>();
-            teamRes.rows.forEach(row => {
-               if (row.assigned_doctor_id) teamUserIds.add(String(row.assigned_doctor_id));
-               if (row.staff_user_id) teamUserIds.add(String(row.staff_user_id));
-            });
+            const teamUserIds = new Set<string>(teamRes.rows.map(row => String(row.user_id)));
 
             teamUserIds.forEach(id => {
-                console.log(`[Socket] 📡 Team-Sync dismissal to user:${id} (caused by ${currentUserId})`);
+                // Important: Don't skip the person who triggered it, let them receive the sync too
+                // (except for the sender socket who already handled it locally)
+                console.log(`[Socket] 📡 Team-Sync dismissal to user:${id} (origin: ${currentUserId})`);
                 io.to(`user:${id}`).emit('call:dismissed', { from: currentUserId, roomId });
+                io.to(`user:${id}`).emit('call:ended', { from: currentUserId, roomId });
                 io.to(`user:${id}`).emit('CALL_DECLINED', { from: currentUserId, roomId });
             });
         } catch (err) {
-            console.error('Error in broadcastToTeam:', err);
+            console.error('[Socket] broadcastToTeam failed:', err);
         }
     };
 

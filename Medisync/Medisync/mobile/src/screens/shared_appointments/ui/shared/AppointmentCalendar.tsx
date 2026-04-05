@@ -189,12 +189,17 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
               ]}
               onPress={() => {
                 if (day.appointments.length > 0 && onAppointmentPress) {
-                  // Pass all appointments for this day as a special object
-                  onAppointmentPress({
-                    ...day.appointments[0],
-                    _isMultipleAppointments: true,
-                    _allAppointments: day.appointments
-                  } as any);
+                  if (day.appointments.length === 1) {
+                    // Single appointment — open details directly
+                    onAppointmentPress(day.appointments[0]);
+                  } else {
+                    // Multiple appointments — open grouped modal
+                    onAppointmentPress({
+                      ...day.appointments[0],
+                      _isMultipleAppointments: true,
+                      _allAppointments: day.appointments
+                    } as any);
+                  }
                 }
               }}
             >

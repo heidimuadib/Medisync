@@ -365,17 +365,17 @@ const styles = StyleSheet.create({
   /* Header & Stats Container */
   headerStatsContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 0,
-    marginHorizontal: 0,
-    marginTop: 2,
-    marginBottom: 6,
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 10,
+    paddingBottom: 8,
     zIndex: 10,
   },
 
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 0,
+    paddingHorizontal: 20,
     marginBottom: 8,
     marginTop: 6,
   },
@@ -423,10 +423,8 @@ const styles = StyleSheet.create({
   },
 
   fixedFilters: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: 0,
-    paddingBottom: 2,
-    marginHorizontal: 17,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
     zIndex: 10,
   },
   scrollableContent: {
@@ -447,8 +445,8 @@ const styles = StyleSheet.create({
     opacity: 0,
     pointerEvents: 'none',
     zIndex: -1,
-    // Prevent layout calculations when hidden (performance optimization)
-    ...(Platform.OS === 'web' ? { display: 'none' } : {}),
+    // Fully remove from layout tree to prevent touch interception on Android/iOS
+    display: 'none',
   },
   errorContainer: {
     flex: 1,
