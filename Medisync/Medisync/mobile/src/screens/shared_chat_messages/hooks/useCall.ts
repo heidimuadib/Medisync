@@ -186,6 +186,12 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     if (data.type === 'audio') setRemoteMuted(!data.enabled);
   }, []);
 
+  // 🔑 Room ID Consistency: Must match useChat context
+  // If the initiator is acting via a staff member (Doctor via Staff), we must use the staff ID
+  // for building the room ID so signaling/continuity correctly find the right thread.
+  const effectiveInitiatorId = sentViaStaffId || userId;
+  const finalRoomId = roomId || (targetId ? `chat_${[effectiveInitiatorId, targetId].sort().join('-')}` : null);
+
   const {
     localStream,
     remoteStream,
@@ -202,7 +208,7 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     onRemoteTrackStateChange: onRemoteTrackStateChangeCallback,
     callType,
     sentViaStaffId,
-    roomId: roomId || (targetId ? `chat_${[userId, targetId].sort().join('-')}` : null)
+    roomId: finalRoomId
   });
 
   const toggleMute = useCallback(() => {

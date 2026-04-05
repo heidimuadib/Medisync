@@ -114,7 +114,8 @@ function ChatWindow({
         navigation.navigate('DoctorCall', {
           targetId: fixedContact.id,
           targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
-          type: 'video'
+          type: 'video',
+          sentViaStaffId: selectedStaff?.id
         });
       } catch (error) {
         alert('Call feature is not available on web yet. Please use the mobile app.');
@@ -128,7 +129,8 @@ function ChatWindow({
         navigation.navigate('DoctorCall', {
           targetId: fixedContact.id,
           targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
-          type: 'audio'
+          type: 'audio',
+          sentViaStaffId: selectedStaff?.id
         });
       } catch (error) {
         alert('Call feature is not available on web yet. Please use the mobile app.');

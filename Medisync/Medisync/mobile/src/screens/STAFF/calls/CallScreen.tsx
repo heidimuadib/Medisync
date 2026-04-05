@@ -29,8 +29,9 @@ export default function StaffCallScreen({ route, navigation }: any) {
     if (hasHandledEndRef.current) return;
     hasHandledEndRef.current = true;
 
-    // Only the initiator sends the call summary to avoid duplicates
-    if (wasInitiator && targetId) {
+    // Only the initiator sends the call summary to avoid duplicates.
+    // Use !initialOffer (auto-dialed) to identify outgoing calls.
+    if (!initialOffer && targetId) {
       const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';
       let messageText = '';
 

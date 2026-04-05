@@ -70,7 +70,7 @@ function ChatWindow({
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
         type: 'video',
-        sentViaStaffId: layoutProps.sentViaStaffId
+        sentViaStaffId: layoutProps.sentViaStaffId || selectedStaff?.id
       } as never);
     }
   };
@@ -81,7 +81,7 @@ function ChatWindow({
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
         type: 'audio',
-        sentViaStaffId: layoutProps.sentViaStaffId
+        sentViaStaffId: layoutProps.sentViaStaffId || selectedStaff?.id
       } as never);
     }
   };

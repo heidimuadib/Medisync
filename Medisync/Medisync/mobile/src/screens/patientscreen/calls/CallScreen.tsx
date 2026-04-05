@@ -54,8 +54,9 @@ export default function PatientCallScreen({ route, navigation }: any) {
       if (hasHandledEndRef.current) return;
       hasHandledEndRef.current = true;
 
-      // Only the initiator sends the call summary to avoid duplicates
-      if (wasInitiator && targetId) {
+      // Only the initiator sends the call summary to avoid duplicates.
+      // We check !initialOffer to reliably identify outgoing calls (auto-dialed).
+      if (!initialOffer && targetId) {
         const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';
         let messageText = '';
 

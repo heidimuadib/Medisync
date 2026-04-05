@@ -49,11 +49,13 @@ export default function DoctorCallScreen({ route, navigation }: any) {
     initialType,
     sentViaStaffId: route?.params?.sentViaStaffId,
     onCallEnded: async (duration, wasInitiator) => {
+      console.log(`📞 [DoctorCallScreen] Call ended. Duration: ${duration}, wasInitiator: ${wasInitiator}, initialOffer: ${!!initialOffer}`);
       if (hasHandledEndRef.current) return;
       hasHandledEndRef.current = true;
 
-      // Only the initiator sends the call summary to avoid duplicates
-      if (wasInitiator && targetId) {
+      // Only the initiator sends the call summary to avoid duplicates.
+      // Use !initialOffer as a more stable check than wasInitiator state.
+      if (!initialOffer && targetId) {
         const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';
         let messageText = '';
 
