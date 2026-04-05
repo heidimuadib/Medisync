@@ -790,36 +790,40 @@ export default function registerSocketHandlers(io: Server) {
           `, [uId]);
           if (teamRes.rows.length > 0) {
             const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
-            const payload = { from: user.id, roomId, status: 'DECLINED', declinedBy: user.id };
-            if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:declined', payload);
-            if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:declined', payload);
-            // Also emit legacy event for backward compatibility
-            if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', payload);
-            if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:dismissed', payload);
+            if (assigned_doctor_id) {
+              io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', { from: user.id, roomId });
+              io.to(`user:${assigned_doctor_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
+            }
+            if (staff_user_id) {
+              io.to(`user:${staff_user_id}`).emit('call:dismissed', { from: user.id, roomId });
+              io.to(`user:${staff_user_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
+            }
           }
         } catch (err) {
           console.error('Error in notifyTeamMembers:', err);
         }
       };
 
+      // Notify teams of both sides to ensure modals are cleared everywhere
       notifyTeamMembers(user.id);
       notifyTeamMembers(data.targetId);
 
-      socket.broadcast.to(`user:${user.id}`).emit('call:declined', { from: user.id, roomId });
+      socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: user.id, roomId });
     });
 
     socket.on('call:end', (data: { targetId: string; roomId?: string }) => {
         if (!user) return;
         const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
-        console.log(`📞 [Socket] Call end (Decline) from ${user.id} to ${data.targetId} in ${roomId}`);
+        console.log(`📞 [Socket] Call end from ${user.id} to ${data.targetId} in ${roomId}`);
         
+        // 1. Clear session from registry
         activeCalls.delete(roomId);
         
-        // Notify the person on the other side
+        // 2. Notify the other participant
         io.to(`user:${data.targetId}`).emit('call:ended', { from: user.id, roomId });
 
-        // ➕ TEAM SYNC: Broadcast CALLED_DECLINED to all team members of both sides
-        const notifyTeamOnDecline = async (uId: string) => {
+        // ➕ TEAM SYNC: Ensure ALL team members involved on either side clear their UI.
+        const notifyTeamOnEnd = async (uId: string) => {
           try {
             const teamRes = await pool.query(`
               SELECT assigned_doctor_id, user_id as staff_user_id 
@@ -829,35 +833,25 @@ export default function registerSocketHandlers(io: Server) {
             `, [uId]);
             if (teamRes.rows.length > 0) {
               const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
-              const payload = { from: user.id, roomId, status: 'DECLINED', declinedBy: user.id };
-              
-              if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:declined', payload);
-              if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:declined', payload);
-              // Legacy support
-              if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', payload);
-              if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:dismissed', payload);
+            if (assigned_doctor_id) {
+              io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', { from: user.id, roomId });
+              io.to(`user:${assigned_doctor_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
+            }
+            if (staff_user_id) {
+              io.to(`user:${staff_user_id}`).emit('call:dismissed', { from: user.id, roomId });
+              io.to(`user:${staff_user_id}`).emit('CALL_DECLINED', { from: user.id, roomId });
+            }
             }
           } catch (err) {
-            console.error('Error in notifyTeamOnDecline:', err);
+            console.error('Error in notifyTeamOnEnd:', err);
           }
         };
 
-        notifyTeamOnDecline(user.id);
-        notifyTeamOnDecline(data.targetId);
+        notifyTeamOnEnd(user.id);
+        notifyTeamOnEnd(data.targetId);
 
         // Notify this user's other devices
-        socket.broadcast.to(`user:${user.id}`).emit('call:declined', { from: data.targetId, roomId });
         socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: data.targetId, roomId });
-    });
-
-    // ➕ TEAM SYNC: Allow clients to check if a call is still active (State Source of Truth)
-    socket.on('call:check_status', (data: { roomId: string }) => {
-        if (!user) return;
-        const isActive = activeCalls.has(data.roomId);
-        if (!isActive) {
-          console.log(`📞 [Socket] call:check_status - Room ${data.roomId} is NOT active, cleaning up client UI`);
-          socket.emit('call:declined', { roomId: data.roomId, status: 'GONE' });
-        }
     });
 
     socket.on('call:ice-candidate', (data: { targetId: string; candidate: any }) => {
@@ -880,6 +874,15 @@ export default function registerSocketHandlers(io: Server) {
     });
 
 
+
+    // Check if a call is still active
+    socket.on('call:check-status', (data: { roomId: string }, callback: (res: { active: boolean }) => void) => {
+      const isActive = activeCalls.has(data.roomId);
+      console.log(`[Socket] 🔄 Status check for ${data.roomId}: ${isActive ? 'Active' : 'Inactive'}`);
+      if (typeof callback === 'function') {
+        callback({ active: isActive });
+      }
+    });
 
     // --- End WebRTC Signaling ---
 

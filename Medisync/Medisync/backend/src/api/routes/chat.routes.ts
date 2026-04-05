@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { protect } from '../middleware/auth.middleware.js';
-import { getMessages, sendMessage, deleteMessageForMe, deleteMessageForEveryone, editMessage, uploadChatImage, uploadChatFile, uploadChatAudio, getDoctorStaff } from '../modules/chat/chat.controller.js';
+import { getMessages, sendMessage, deleteMessageForMe, deleteMessageForEveryone, editMessage, uploadChatImage, uploadChatFile, uploadChatAudio } from '../modules/chat/chat.controller.js';
 import { chatImageUpload } from '../middleware/chat-upload.middleware.js';
 import { chatFileUpload } from '../middleware/chat-file-upload.middleware.js';
 import { chatAudioUpload } from '../middleware/chat-audio-upload.middleware.js';

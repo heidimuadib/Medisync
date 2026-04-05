@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform, Image } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform, Image, AppState, AppStateStatus } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -107,22 +107,19 @@ export default function IncomingCallHandler() {
       const fetchAssigned = async () => {
         setIsLoadingAssigned(true);
         try {
-          console.log('[IncomingCallHandler] 🩺 Fetching assigned staff for doctor:', user.id);
-          const res = await axios.get(getBackendUrl() + '/api/chat/staff', {
+          // Use the existing conversations endpoint to find associated staff
+          const res = await axios.get(getBackendUrl() + '/api/conversations', {
             headers: { Authorization: `Bearer ${await secureStorage.getItem('access_token')}` }
           });
-          const staff = res.data?.map((s: any) => String(s.id));
+          // Conversations returns an array of users the doctor has active threads with
+          const staff = Array.isArray(res.data) 
+            ? res.data.filter((c: any) => c.role === 'STAFF').map((c: any) => String(c.id))
+            : [];
+          
           if (staff && staff.length > 0) {
-            console.log('[IncomingCallHandler] 🩺 Auto-loaded assigned staff IDs:', staff);
+            console.log('[IncomingCallHandler] 🩺 Auto-loaded assigned staff:', staff);
             setAssignedStaffIds(staff);
-            // If nothing is selected, default to the first one for visibility check
-            if (!selectedStaffId) {
-              console.log('[IncomingCallHandler] 🩺 No staff selected, defaulting to staff ID:', staff[0]);
-              setSelectedStaffId(staff[0]);
-              setHasSelectedStaff(true);
-            }
-          } else {
-            console.log('[IncomingCallHandler] 🩺 No assigned staff found for this doctor');
+            // Don't auto-set selectedStaffId - just use assignedStaffIds as a whitelist
           }
         } catch (e) {
           console.warn('[IncomingCallHandler] 🩺 Failed to auto-load assigned staff');
@@ -133,6 +130,29 @@ export default function IncomingCallHandler() {
       fetchAssigned();
     }
   }, [user?.role, user?.id]);
+
+  const handleClearCall = useCallback(() => {
+    console.log('[IncomingCallHandler] 📞 Clearing UI (received disconnect/decline event)');
+    setIncomingCall(null);
+  }, []);
+
+  // State Fallback: Check if call is still valid on app focus
+  const handleAppStateChange = useCallback((nextAppState: AppStateStatus) => {
+    // 🛡️ ONLY check if we are connected. If socket is disconnected, we don't clear the UI
+    // because we don't know the real state.
+    if (nextAppState === 'active' && incomingCall && globalSocket?.connected) {
+      console.log('[IncomingCallHandler] 🔄 App focused. Verifying call status...');
+      // Request immediate state check from server
+      globalSocket.emit('call:check-status', { 
+        roomId: incomingCall.roomId || `chat_${[user?.id, incomingCall.from].sort().join('-')}` 
+      }, (response: { active: boolean }) => {
+        if (response && response.active === false) {
+          console.log('[IncomingCallHandler] 🔄 Server says call is inactive. Force clearing UI.');
+          setIncomingCall(null);
+        }
+      });
+    }
+  }, [incomingCall, globalSocket, user?.id]);
 
   useEffect(() => {
     if (!globalSocket) return;
@@ -161,40 +181,23 @@ export default function IncomingCallHandler() {
       setIncomingCall(data);
     };
 
-    const handleClearCall = () => {
-      console.log('[IncomingCallHandler] 📞 Received call clear event (ended or accepted elsewhere)');
-      setIncomingCall(null);
-    };
+    const focusSubscription = AppState.addEventListener('change', handleAppStateChange);
 
-    console.log('[IncomingCallHandler] Subscribing to call events on globalSocket:', globalSocket.id);
+    console.log('[IncomingCallHandler] 📡 Subscribing to call events on globalSocket:', globalSocket.id);
     globalSocket.on('call:offer', handleOffer);
     globalSocket.on('call:ended', handleClearCall);
     globalSocket.on('call:dismissed', handleClearCall);
-    globalSocket.on('call:declined', handleClearCall);
-
-    // 🔥 STATE SOURCE OF TRUTH: If we have an incoming call, periodically check if it's still alive
-    // This handles cases where we missed a termination event (e.g. backgrounded app)
-    let checkInterval: any = null;
-    if (incomingCall?.roomId) {
-      console.log('[IncomingCallHandler] 🩺 Validating active call with server:', incomingCall.roomId);
-      globalSocket.emit('call:check_status', { roomId: incomingCall.roomId });
-      
-      checkInterval = setInterval(() => {
-        if (incomingCall?.roomId && globalSocket.connected) {
-          globalSocket.emit('call:check_status', { roomId: incomingCall.roomId });
-        }
-      }, 5000); // Check every 5s while modal is up
-    }
+    globalSocket.on('CALL_DECLINED', handleClearCall); // Added standardized event
 
     return () => {
-      console.log('[IncomingCallHandler] Unsubscribing from call events');
-      if (checkInterval) clearInterval(checkInterval);
+      console.log('[IncomingCallHandler] 📡 Unsubscribing from call events');
+      focusSubscription.remove();
       globalSocket.off('call:offer', handleOffer);
       globalSocket.off('call:ended', handleClearCall);
       globalSocket.off('call:dismissed', handleClearCall);
-      globalSocket.off('call:declined', handleClearCall);
+      globalSocket.off('CALL_DECLINED', handleClearCall);
     };
-  }, [globalSocket, user, incomingCall?.roomId]);
+  }, [globalSocket, user, handleAppStateChange, handleClearCall]);
 
   const handleAccept = () => {
     if (!incomingCall) {
