@@ -755,7 +755,22 @@ export default function registerSocketHandlers(io: Server) {
         roomId: roomId
       });
 
-      socket.broadcast.to(`user:${user.id}`).emit('call:dismissed');
+      // ➕ TEAM SYNC: Notify ALL team members (Doctor + Staff) to dismiss the incoming call modal
+      const teamSyncQuery = `
+        SELECT assigned_doctor_id, user_id as staff_user_id 
+        FROM staff 
+        WHERE user_id = $1 OR assigned_doctor_id = $1
+        LIMIT 1
+      `;
+      pool.query(teamSyncQuery, [user.id]).then(teamRes => {
+        if (teamRes.rows.length > 0) {
+          const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
+          if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', { from: user.id, roomId });
+          if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:dismissed', { from: user.id, roomId });
+        }
+      }).catch(err => console.error('Error broadcasting call:dismissed to team:', err));
+
+      socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: user.id, roomId });
     });
 
     socket.on('call:end', (data: { targetId: string; roomId?: string }) => {
@@ -766,10 +781,25 @@ export default function registerSocketHandlers(io: Server) {
         // 1. Clear session from registry
         activeCalls.delete(roomId);
         
-        // 2. Notify the other participant
+        // 2. Notify the other participant (the one on the other side of the call)
         io.to(`user:${data.targetId}`).emit('call:ended', { from: user.id, roomId });
 
-        // 3. Notify this user's other devices (multi-device sync)
+        // ➕ TEAM SYNC: If a team member declines, notify ALL other team members to hide their incoming call UI
+        const teamSyncQuery = `
+          SELECT assigned_doctor_id, user_id as staff_user_id 
+          FROM staff 
+          WHERE user_id = $1 OR assigned_doctor_id = $1
+          LIMIT 1
+        `;
+        pool.query(teamSyncQuery, [user.id]).then(teamRes => {
+          if (teamRes.rows.length > 0) {
+            const { assigned_doctor_id, staff_user_id } = teamRes.rows[0];
+            if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:dismissed', { from: user.id, roomId });
+            if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:dismissed', { from: user.id, roomId });
+          }
+        }).catch(err => console.error('Error broadcasting call:dismissed to team:', err));
+        
+        // Notify this user's other devices
         socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: data.targetId, roomId });
     });
 
