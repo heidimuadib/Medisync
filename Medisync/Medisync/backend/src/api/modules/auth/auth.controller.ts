@@ -205,6 +205,13 @@ export const completeProfileController = async (req: Request, res: Response) => 
       });
     }
 
+    // Validate phone number length (must be 11 digits)
+    if (phone_number.length !== 11 || !/^\d+$/.test(phone_number)) {
+      return res.status(400).json({
+        message: 'Phone number must be exactly 11 digits'
+      });
+    }
+
     // Update user profile
     const updatedUser = await updateUserProfile(userId, {
       first_name,

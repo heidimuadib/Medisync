@@ -198,16 +198,11 @@ const ProfileInformationScreen = () => {
           <View style={{ width: 40 }} />
         </View>
         
-        {/* Stats */}
+        {/* Family Stats */}
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{patients.length}</Text>
-            <Text style={styles.statLabel}>Total Members</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
             <Text style={styles.statNumber}>{familyMembers.length}</Text>
-            <Text style={styles.statLabel}>Family Members</Text>
+            <Text style={styles.statLabel}>Family Profiles</Text>
           </View>
         </View>
       </SafeGradient>
@@ -234,29 +229,6 @@ const ProfileInformationScreen = () => {
           </View>
           <Ionicons name="add-circle" size={28} color="#3b82f6" />
         </TouchableOpacity>
-
-        {/* Primary Account Section */}
-        {selfPatient && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIconWrap}>
-                <Ionicons name="person-circle" size={18} color="#6366f1" />
-              </View>
-              <Text style={styles.sectionTitle}>Primary Account</Text>
-            </View>
-            <PatientCard 
-              patient={selfPatient} 
-              onPress={() => {
-                if (navigation) {
-                  navigation.navigate('PatientProfileSettingsScreen', { patientId: selfPatient.id });
-                } else if (webNav) {
-                  webNav.navigateTo('profile-info' as any, { patientId: selfPatient.id });
-                }
-              }}
-              isSelf={true}
-            />
-          </View>
-        )}
 
         {/* Family Members Section */}
         {familyMembers.length > 0 && (

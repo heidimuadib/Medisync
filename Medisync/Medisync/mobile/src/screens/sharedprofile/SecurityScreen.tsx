@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Input from '../lsmobileandweb/sharedUI/components/Input';
 import { useAuth } from '../../context/AuthContext';
 import { useWebNav } from '../../navigation/web/WebNavContext';
+import { useToast } from '../../context/ToastContext';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/networkConfig';
 import * as SecureStore from 'expo-secure-store';
@@ -138,6 +139,7 @@ export default function SecurityScreen() {
   const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const webNav = useWebNav();
   const { user } = useAuth();
+  const { showToast } = useToast();
   
   // State
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
@@ -210,7 +212,7 @@ export default function SecurityScreen() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       
-      Alert.alert('Success', 'Password changed successfully!');
+      showToast('Password changed successfully!', 'success');
       setPasswordModalVisible(false);
       setCurrentPassword('');
       setNewPassword('');

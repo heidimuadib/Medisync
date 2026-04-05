@@ -297,7 +297,13 @@ export default function PatientProfileSettingsScreen(props: any) {
   const handleExpand = (key: string) => setExpanded(expanded === key ? null : key);
   
   const handleInput = (field: keyof ProfileData, value: any) => {
-    setProfile(prev => ({ ...prev, [field]: value }));
+    if (field === 'phone_number') {
+      // Allow only numbers and restrict to 11 characters
+      const numericValue = value.replace(/[^0-9]/g, '').slice(0, 11);
+      setProfile(prev => ({ ...prev, [field]: numericValue }));
+    } else {
+      setProfile(prev => ({ ...prev, [field]: value }));
+    }
   };
 
   const handleAddressSave = () => {
@@ -317,6 +323,13 @@ export default function PatientProfileSettingsScreen(props: any) {
   };
 
   const handleSaveChanges = async () => {
+    // Validate phone number - must be exactly 11 digits
+    if (profile.phone_number && !/^\d{11}$/.test(profile.phone_number)) {
+      Alert.alert('Invalid Phone Number', 'Phone number must be exactly 11 digits (e.g. 09123456789)');
+      setSaving(false);
+      return;
+    }
+
     setSaving(true);
     try {
       const formattedAddress = `${profile.barangayName || ''}, ${profile.cityName || ''}, ${profile.provinceName || ''}`.replace(/^, |, ,/g, '').replace(/, $/, '');
@@ -735,6 +748,7 @@ const RelationshipPickerModal = ({
                 onChangeText={(val: string) => handleInput('phone_number', val)}
                 style={styles.input}
                 keyboardType="phone-pad"
+                maxLength={11}
                 autoFocus
               />
             </View>

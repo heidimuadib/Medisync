@@ -650,6 +650,13 @@ export const createDependentPatient = async (req: Request, res: Response) => {
       });
     }
 
+    // Validate phone number length if provided
+    if (patientData.phone_number && (patientData.phone_number.length !== 11 || !/^\d+$/.test(patientData.phone_number))) {
+      return res.status(400).json({ 
+        message: 'Phone number must be exactly 11 digits' 
+      });
+    }
+
     // Validate relationship
     if (!patientData.relationship_to_user) {
       return res.status(400).json({ 
@@ -710,6 +717,13 @@ export const updatePatient = async (req: Request, res: Response) => {
     const userId = (req as any).user.id;
     const { patientId } = req.params;
     const updateData: UpdatePatientData = req.body;
+
+    // Validate phone number length if provided
+    if (updateData.phone_number && (updateData.phone_number.length !== 11 || !/^\d+$/.test(updateData.phone_number))) {
+      return res.status(400).json({ 
+        message: 'Phone number must be exactly 11 digits' 
+      });
+    }
     
     if (!userId) {
       return res.status(401).json({ message: 'Unauthorized' });
