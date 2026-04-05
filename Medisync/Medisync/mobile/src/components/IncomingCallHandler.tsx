@@ -138,7 +138,7 @@ export default function IncomingCallHandler() {
   }, [user?.role, user?.id]);
 
   const handleClearCall = useCallback((data?: any) => {
-    console.log('[IncomingCallHandler] 📞 Clearing UI (received disconnect/decline event)', data);
+    console.log('🐞 [DEBUG MOBILE IncomingCallHandler] 📞 handleClearCall triggered. Data:', data, 'Current incomingCall:', incomingCallRef.current);
     setIncomingCall(null);
   }, []);
 
@@ -184,15 +184,15 @@ export default function IncomingCallHandler() {
           const state = nativeNavigation.getState();
           const currentRoute = state?.routes[state.index]?.name;
           if (currentRoute === 'Call' || currentRoute === 'DoctorCall' || currentRoute === 'StaffCall') {
-            console.log(`[IncomingCallHandler] 📞 Ignoring offer because we are actively on the ${currentRoute} screen`);
+            console.log(`🐞 [DEBUG] 📞 Ignoring offer because we are actively on the ${currentRoute} screen`);
             return;
           }
         } catch (e) {
-          console.warn('[IncomingCallHandler] Could not verify native navigation state', e);
+          console.warn('🐞 [DEBUG] Could not verify native navigation state', e);
         }
       }
 
-      console.log('[IncomingCallHandler] 📞 Received call:offer event:', {
+      console.log('🐞 [DEBUG MOBILE IncomingCallHandler] 📞 ALLOWING call:offer event:', {
         from: data.fromName || data.from,
         type: data.type,
         sentViaStaffId: data.sentViaStaffId,
@@ -261,11 +261,13 @@ export default function IncomingCallHandler() {
 
   const handleDecline = async () => {
     if (globalSocket && incomingCall) {
-      console.log('[IncomingCallHandler] Declining call from:', incomingCall.from, 'Room:', incomingCall.roomId);
+      console.log('🐞 [DEBUG MOBILE IncomingCallHandler] >> DECLINING call from:', incomingCall.from, 'Targeting room:', incomingCall.roomId, 'My User ID:', user?.id, 'My Role:', user?.role);
       globalSocket.emit('call:end', { 
         targetId: incomingCall.from,
         roomId: incomingCall.roomId 
       });
+    } else {
+      console.log('🐞 [DEBUG] Declining failed - missing socket or incomingCall', !!globalSocket, !!incomingCall);
     }
     setIncomingCall(null);
   };

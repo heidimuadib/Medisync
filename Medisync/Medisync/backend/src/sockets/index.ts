@@ -789,16 +789,18 @@ export default function registerSocketHandlers(io: Server) {
             const teamRes = await pool.query(teamQuery, [uId]);
             const teamUserIds = new Set<string>(teamRes.rows.map(row => String(row.user_id)));
 
+            console.log(`🐞 [DEBUG BACKEND] broadcastToTeam called for uId=${uId}, currentUserId=${currentUserId}. SQL found ${teamUserIds.size} team members.`);
+
             teamUserIds.forEach(id => {
                 // Important: Don't skip the person who triggered it, let them receive the sync too
                 // (except for the sender socket who already handled it locally)
-                console.log(`[Socket] 📡 Team-Sync dismissal to user:${id} (origin: ${currentUserId})`);
+                console.log(`🐞 [DEBUG BACKEND] 📡 Emitting 'call:dismissed' & 'CALL_DECLINED' to user:${id} (origin: ${currentUserId})`);
                 io.to(`user:${id}`).emit('call:dismissed', { from: currentUserId, roomId });
                 io.to(`user:${id}`).emit('call:ended', { from: currentUserId, roomId });
                 io.to(`user:${id}`).emit('CALL_DECLINED', { from: currentUserId, roomId });
             });
         } catch (err) {
-            console.error('[Socket] broadcastToTeam failed:', err);
+            console.error('🐞 [DEBUG BACKEND] broadcastToTeam failed:', err);
         }
     };
 
