@@ -203,6 +203,7 @@ export const useDoctorDashboardData = () => {
     socket.on('appointment:created', handleUpdate);
     socket.on('appointment:updated', handleUpdate);
     socket.on('appointment:staff_created', handleUpdate);
+    socket.on('appointment:global_update', handleUpdate);
     socket.on('user:merged', handleUpdate); // Refresh when guest record merged after signup
 
     return () => {
@@ -213,6 +214,7 @@ export const useDoctorDashboardData = () => {
       socket.off('appointment:created', handleUpdate);
       socket.off('appointment:updated', handleUpdate);
       socket.off('appointment:staff_created', handleUpdate);
+      socket.off('appointment:global_update', handleUpdate);
       socket.off('user:merged', handleUpdate);
       socket.emit('queue:leave', { doctorId });
     };

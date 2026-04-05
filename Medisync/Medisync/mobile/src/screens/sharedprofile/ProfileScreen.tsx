@@ -435,8 +435,11 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   style={styles.completionBanner}
                   activeOpacity={0.9}
                   onPress={() => {
+                    const screen = isPatient ? 'PatientProfileSettingsScreen' : 'StaffPersonalInformationScreen';
+                    const webScreen = isPatient ? 'profile-info' : 'profile-info'; // Both use the same internal web mapping usually, but I'll make it explicit if needed. 
+                    // Actually webNav.setActiveScreen('profile-info') in DoctorWebNavigator is currently mapped to PatientProfileSettingsScreen. Let's change that in the Navigator later if needed.
                     if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('ProfileInformation');
+                      navigation.navigate(screen);
                     } else if (webNav) {
                       webNav.setActiveScreen('profile-info');
                     }
@@ -468,8 +471,9 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   iconBgColor="#DBEAFE"
                   iconColor="#3b82f6"
                   onPress={() => {
+                    const screen = isPatient ? 'PatientProfileSettingsScreen' : 'StaffPersonalInformationScreen';
                     if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('PatientProfileSettingsScreen');
+                      navigation.navigate(screen);
                     } else if (webNav) {
                       webNav.setActiveScreen('profile-info');
                     }
@@ -503,7 +507,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   iconColor="#059669"
                   onPress={() => {
                     if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('SecurityScreen');
+                      navigation.navigate('StaffChangePasswordScreen');
                     } else if (webNav) {
                       webNav.setActiveScreen('security');
                     }

@@ -199,7 +199,8 @@ export const useDoctorAppointments = (
       setError(null);
 
       // Use pagination: fetch only 20 records per page for fast initial load
-      const limit = 20;
+      // But if date filters are present (Calendar view), we need to load ALL to avoid missing data
+      const limit = hasDateFilter ? 1000 : 20;
       const response = await appointmentService.getDoctorAppointments(actualFilters, pageNum, limit);
       
       if (reset) {
@@ -511,21 +512,24 @@ export const useDoctorAppointments = (
       });
     }
 
-    // Filter out pending/rejected appointments for doctors, and only show cancelled if they were once approved
-    filtered = filtered.filter(appointment => {
-      // Doctors NEVER see Pending or Rejected
-      if (appointment.status === 'PENDING' || appointment.status === 'REJECTED') {
-        return false;
-      }
-      // Doctors ONLY see terminal or non-primary statuses if they were explicitly approved at some point
-      const wasApproved = !!appointment.was_approved;
-      const statusRequireApproval = ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'];
-      
-      if (statusRequireApproval.includes(appointment.status) && !wasApproved) {
-        return false;
-      }
-      return true;
-    });
+    // Default filtering for doctors when no status is selected
+    if (!filters.status) {
+      filtered = filtered.filter(appointment => {
+        // Hide Pending/Rejected by default
+        if (appointment.status === 'PENDING' || appointment.status === 'REJECTED') {
+          return false;
+        }
+        
+        // Show terminal or non-primary statuses only if previously approved
+        const wasApproved = !!appointment.was_approved;
+        const statusRequireApproval = ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'];
+        
+        if (statusRequireApproval.includes(appointment.status) && !wasApproved) {
+          return false;
+        }
+        return true;
+      });
+    }
 
     // Apply client-side filters if needed
     if (filters.patientName) {

@@ -299,13 +299,13 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     const queryParams: any[] = [doctorId];
     let paramCount = 1;
     
-    // Default filter: only show approved appointments unless status filter is applied
+    // Default filter: only show relevant appointments unless status filter is applied
     if (status) { 
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
       if (status === 'CANCELLED') query += ` AND a.was_approved = TRUE`;
     } else {
-      query += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      query += ` AND (a.status IN ('APPROVED', 'SCHEDULED', 'RESCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }

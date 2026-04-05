@@ -213,6 +213,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     socket.on('appointment:new_booking', handleNewBooking);
     socket.on('appointment:pending_approval', handlePendingApproval);
     socket.on('appointment:staff_created', handleStaffAppointmentCreated);
+    socket.on('appointment:global_update', handleAppointmentUpdated);
     // Refresh when a user is activated/deactivated by superadmin or merged
     socket.on('user:status_changed', handleAppointmentUpdated);
     socket.on('user:merged', handleAppointmentUpdated);
@@ -233,6 +234,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       socket.off('appointment:new_booking', handleNewBooking);
       socket.off('appointment:pending_approval', handlePendingApproval);
       socket.off('appointment:staff_created', handleStaffAppointmentCreated);
+      socket.off('appointment:global_update', handleAppointmentUpdated);
       socket.off('user:status_changed', handleAppointmentUpdated);
       socket.off('user:merged', handleAppointmentUpdated);
     };

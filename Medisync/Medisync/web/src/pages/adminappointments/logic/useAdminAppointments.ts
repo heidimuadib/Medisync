@@ -34,13 +34,20 @@ export function useAdminAppointments() {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    const handleUserStatusChanged = () => {
+    const handleDataChanged = () => {
       queryClient.invalidateQueries({ queryKey: ['admin-appt-appointments'] });
     };
 
-    socket.on('user:status_changed', handleUserStatusChanged);
+    socket.on('user:status_changed', handleDataChanged);
+    socket.on('appointment:created', handleDataChanged);
+    socket.on('appointment:updated', handleDataChanged);
+    socket.on('appointment:global_update', handleDataChanged);
+    
     return () => {
-      socket.off('user:status_changed', handleUserStatusChanged);
+      socket.off('user:status_changed', handleDataChanged);
+      socket.off('appointment:created', handleDataChanged);
+      socket.off('appointment:updated', handleDataChanged);
+      socket.off('appointment:global_update', handleDataChanged);
     };
   }, [socket, isConnected, queryClient]);
   const doctors: AdminDoctorSummary[] = (doctorsFromHook ?? []) as AdminDoctorSummary[];

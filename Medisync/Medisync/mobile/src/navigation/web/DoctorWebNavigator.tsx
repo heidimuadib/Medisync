@@ -21,7 +21,8 @@ import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 import DoctorCallScreen from '../../screens/doctorscreen/calls/CallScreen';
 import MessagesScreen from '../../screens/doctorscreen/messagesTab/MessagesScreen.web';
 import PatientProfileSettingsScreen from '../../screens/sharedprofile/PatientProfileSettingsScreen';
-import SecurityScreen from '../../screens/sharedprofile/SecurityScreen';
+import StaffPersonalInformationScreen from '../../screens/STAFF/profile/StaffPersonalInformationScreen';
+import StaffChangePasswordScreen from '../../screens/STAFF/profile/ChangePasswordScreen';
 
 interface MenuItem {
   id: string;
@@ -65,9 +66,9 @@ function NavigatorInner() {
   if (activeScreen === 'profile') {
     ActiveComponent = ProfileScreen;
   } else if (activeScreen === 'profile-info') {
-    ActiveComponent = PatientProfileSettingsScreen;
+    ActiveComponent = StaffPersonalInformationScreen;
   } else if (activeScreen === 'security') {
-    ActiveComponent = SecurityScreen;
+    ActiveComponent = StaffChangePasswordScreen;
   } else if (activeScreen === 'call' && callParams) {
     ActiveComponent = DoctorCallScreen;
     const handleEndCall = () => {

@@ -282,153 +282,18 @@ export default function SecurityScreen() {
       </SafeGradient>
 
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Security Status - Hide for patients */}
-        {user?.role !== 'PATIENT' && <SecurityStatus score={calculateSecurityScore()} />}
-
-        {/* Authentication Section */}
-        <Section title="Authentication">
+        {/* Simplified Authentication Section for Professional Roles */}
+        <Section title="Account Security">
           <SettingRow
             icon="lock-closed-outline"
             iconBgColor="#E0E7FF"
             iconColor="#4f46e5"
             title="Change Password"
-            subtitle="Last changed 30 days ago"
+            subtitle="Update your login credentials"
             onPress={() => setPasswordModalVisible(true)}
           />
-          {user?.role !== 'PATIENT' && (
-            <>
-              <SettingRow
-                icon="key-outline"
-                iconBgColor="#D1FAE5"
-                iconColor="#059669"
-                title="Two-Factor Authentication"
-                subtitle={twoFactorEnabled ? 'Enabled • Authenticator App' : 'Add extra security'}
-                rightElement={
-                  <Switch
-                    value={twoFactorEnabled}
-                    onValueChange={handleTwoFactorToggle}
-                    trackColor={{ false: '#e2e8f0', true: '#86efac' }}
-                    thumbColor={twoFactorEnabled ? '#22c55e' : '#f4f4f5'}
-                  />
-                }
-                showChevron={false}
-              />
-              <SettingRow
-                icon="finger-print-outline"
-                iconBgColor="#FCE7F3"
-                iconColor="#db2777"
-                title="Biometric Login"
-                subtitle={biometricEnabled ? 'Enabled' : 'Use Face ID or fingerprint'}
-                rightElement={
-                  <Switch
-                    value={biometricEnabled}
-                    onValueChange={setBiometricEnabled}
-                    trackColor={{ false: '#e2e8f0', true: '#fbcfe8' }}
-                    thumbColor={biometricEnabled ? '#db2777' : '#f4f4f5'}
-                  />
-                }
-                showChevron={false}
-              />
-            </>
-          )}
         </Section>
 
-        {/* Hide these sections for patients */}
-        {user?.role !== 'PATIENT' && (
-          <>
-            {/* Activity Section */}
-            <Section title="Activity">
-              <SettingRow
-                icon="phone-portrait-outline"
-                iconBgColor="#DBEAFE"
-                iconColor="#3b82f6"
-                title="Active Sessions"
-                subtitle={`${sessions.length} devices logged in`}
-                onPress={() => setSessionModalVisible(true)}
-              />
-              <SettingRow
-                icon="notifications-outline"
-                iconBgColor="#FEF3C7"
-                iconColor="#d97706"
-                title="Login Alerts"
-                subtitle="Get notified of new logins"
-                rightElement={
-                  <Switch
-                    value={loginAlertsEnabled}
-                    onValueChange={setLoginAlertsEnabled}
-                    trackColor={{ false: '#e2e8f0', true: '#fde68a' }}
-                    thumbColor={loginAlertsEnabled ? '#d97706' : '#f4f4f5'}
-                  />
-                }
-                showChevron={false}
-              />
-              <SettingRow
-                icon="time-outline"
-                iconBgColor="#F3E8FF"
-                iconColor="#9333ea"
-                title="Login History"
-                subtitle="View past login attempts"
-                onPress={() => Alert.alert('Login History', 'Coming soon!')}
-              />
-            </Section>
-
-            {/* Privacy Section */}
-            <Section title="Privacy">
-              <SettingRow
-                icon="eye-off-outline"
-                iconBgColor="#E0E7FF"
-                iconColor="#4f46e5"
-                title="Data Privacy"
-                subtitle="Control how your data is used"
-                onPress={() => Alert.alert('Data Privacy', 'Coming soon!')}
-              />
-              <SettingRow
-                icon="download-outline"
-                iconBgColor="#D1FAE5"
-                iconColor="#059669"
-                title="Download My Data"
-                subtitle="Export your account data"
-                onPress={() => Alert.alert('Download Data', 'Coming soon!')}
-              />
-            </Section>
-
-            {/* Danger Zone */}
-            <Section title="Danger Zone">
-              <SettingRow
-                icon="log-out-outline"
-                iconBgColor="#FEE2E2"
-                iconColor="#dc2626"
-                title="Sign Out All Devices"
-                subtitle="Log out from all sessions"
-                onPress={() => Alert.alert(
-                  'Sign Out All Devices',
-                  'This will log you out from all devices except this one.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Sign Out All', style: 'destructive', onPress: () => Alert.alert('Success', 'All other sessions have been terminated.') }
-                  ]
-                )}
-                danger
-              />
-              <SettingRow
-                icon="trash-outline"
-                iconBgColor="#FEE2E2"
-                iconColor="#dc2626"
-                title="Delete Account"
-                subtitle="Permanently delete your account"
-                onPress={() => Alert.alert(
-                  'Delete Account',
-                  'This action is irreversible. All your data will be permanently deleted.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Contact Support', 'Please contact support to delete your account.') }
-                  ]
-                )}
-                danger
-              />
-            </Section>
-          </>
-        )}
 
         {/* Footer */}
         <View style={styles.footer}>
