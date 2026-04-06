@@ -3,7 +3,6 @@ import { View, ScrollView, StyleSheet, Text, TouchableOpacity, Platform, useWind
 import { Ticket, Calendar, User } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
-import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import HealthTipsCard from '../sharedUI/dashboard/mobileUI/HealthTipsCard';
 import { usePatientDashboard } from './usePatientDashboard';
 
@@ -15,6 +14,7 @@ export default function PatientDashboard() {
     handleReschedule,
     handleProfilePress,
     handleJoinQueue,
+    handleViewAppointment,
     queueStatus,
     nextAppointment,
   } = usePatientDashboard();
@@ -132,7 +132,7 @@ export default function PatientDashboard() {
 
                 <TouchableOpacity
                   style={styles.actionButton}
-                  onPress={hasNextAppointment ? handleReschedule : handleReschedule}
+                  onPress={hasNextAppointment ? handleViewAppointment : handleReschedule}
                   activeOpacity={0.8}
                 >
                   <Text style={styles.actionButtonText}>

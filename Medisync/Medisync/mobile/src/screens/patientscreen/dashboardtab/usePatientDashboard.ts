@@ -332,63 +332,24 @@ export function usePatientDashboard() {
   );
 
   const handleJoinQueue = useCallback(() => {
-    const action = async () => {
-      try {
-        const profileCompleted = await fetchProfileCompletionStatus();
-        if (!profileCompleted) {
-          setModalActionType('queue');
-          setShowProfileModal(true);
-          return;
-        }
-        navigate('Queue');
-      } catch (error) {
-        console.error('Error joining queue:', error);
-        setModalActionType('queue');
-        setShowProfileModal(true);
-      }
-    };
-
-    handleActionWithPatientSelection('queue', action);
-  }, [handleActionWithPatientSelection, navigate]);
+    navigate('Queue');
+  }, [navigate]);
 
   const handleViewQueue = useCallback(() => {
-    const action = async () => {
-      try {
-        const profileCompleted = await fetchProfileCompletionStatus();
-        if (!profileCompleted) {
-          setModalActionType('queue');
-          setShowProfileModal(true);
-          return;
-        }
-        navigate('Queue');
-      } catch (error) {
-        console.error('Error viewing queue:', error);
-        setModalActionType('queue');
-        setShowProfileModal(true);
-      }
-    };
-
-    handleActionWithPatientSelection('queue', action);
-  }, [handleActionWithPatientSelection, navigate]);
+    navigate('Queue');
+  }, [navigate]);
 
   const handleProfilePress = useCallback(() => {
     navigate('Profile');
   }, [navigate]);
 
   const handleReschedule = useCallback(() => {
-    handleActionWithPatientSelection('booking', () => {
-      // Land on the Appointments base screen (list/calendar) 
-      // instead of jumping directly to the booking stepper.
-      navigate('Appointments');
-    });
-  }, [handleActionWithPatientSelection, navigate]);
+    navigate('Appointments');
+  }, [navigate]);
 
   const handleViewAppointment = useCallback(async () => {
-    const isComplete = await ensurePatientProfileIsComplete('booking');
-    if (isComplete) {
-      navigate('Appointments');
-    }
-  }, [ensurePatientProfileIsComplete, navigate]);
+    navigate('Appointments');
+  }, [navigate]);
 
   const handleCompleteProfile = useCallback(() => {
     if (!selectedPatient) return;

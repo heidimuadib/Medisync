@@ -243,6 +243,21 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     }
   }, [error, loading, isCurrentlyJoined, isStaffMode, otherDoctorName, isQueuedWithOtherDoctor, selectedDoctor, patientInfo?.email]);
 
+  // 🔄 AUTO-ROUTE TO ACTIVE QUEUE: If patient already has a ticket, show it directly.
+  // Otherwise, stay in Doctor Selection.
+  const hasAutoRoutedRef = useRef(false);
+  useEffect(() => {
+    if (!loading && status?.joined && status?.doctor && !hasAutoRoutedRef.current && !preselectedDoctor) {
+      setSelectedDoctor(status.doctor);
+      setShowDoctorSelection(false);
+      hasAutoRoutedRef.current = true;
+    }
+    // Reset if status becomes empty (left queue)
+    if (!loading && !status?.joined) {
+      hasAutoRoutedRef.current = false;
+    }
+  }, [status?.joined, status?.doctor, loading, preselectedDoctor]);
+
   // Safe ref to always call the latest refreshQueue without re-subscribing listeners
   const refreshQueueRef = useRef<any>(() => Promise.resolve());
   useEffect(() => { refreshQueueRef.current = refreshQueue; }, [refreshQueue]);
