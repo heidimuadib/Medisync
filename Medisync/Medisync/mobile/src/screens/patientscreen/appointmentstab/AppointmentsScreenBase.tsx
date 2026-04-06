@@ -221,7 +221,7 @@ export default function AppointmentsScreenBase() {
           loading={loading}
           variant="detailed"
           userRole={UserRole.PATIENT}
-          onStatPress={handleStatPress}
+          onStatPress={viewMode === 'card' ? handleStatPress : undefined}
           month={selectedMonth}
           year={selectedYear}
           onMonthYearChange={handleMonthYearChange}
@@ -242,7 +242,20 @@ export default function AppointmentsScreenBase() {
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.viewToggleButton, viewMode === 'calendar' && styles.viewToggleActive]} 
-              onPress={() => setViewMode('calendar')}
+              onPress={() => {
+                setViewMode('calendar');
+                setActiveStat('all');
+                const monthStr = String(selectedMonth + 1).padStart(2, '0');
+                const firstDay = `${selectedYear}-${monthStr}-01`;
+                const lastDay = new Date(selectedYear, selectedMonth + 1, 0).toISOString().split('T')[0];
+                setFilters((prev: any) => ({
+                  ...prev,
+                  status: '',
+                  showPast: false,
+                  dateFrom: firstDay,
+                  dateTo: lastDay
+                }));
+              }}
               activeOpacity={0.8}
             >
               <Text style={[styles.viewToggleText, viewMode === 'calendar' && styles.viewToggleTextActive]}>Calendar View</Text>

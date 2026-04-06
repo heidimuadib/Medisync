@@ -130,7 +130,14 @@ export default function StaffAppointmentScreen() {
   }, []);
 
   const handleAppointmentPress = useCallback((appointment: any) => {
-    // Check if this is a calendar day click (has appointments)
+    // In Card View, always open the individual appointment directly
+    if (viewMode === 'card') {
+      setSelectedAppointment(appointment);
+      setModalVisible(true);
+      return;
+    }
+
+    // Calendar View: group by day and show modal if multiple on same day
     if (appointment.appointmentDate) {
       const aptDate = appointment.appointmentDate;
       const appointmentsOnDay = appointments.filter(a => a.appointmentDate === aptDate);
@@ -143,11 +150,10 @@ export default function StaffAppointmentScreen() {
         setModalVisible(true);
       }
     } else {
-      // Normal single appointment press from list
       setSelectedAppointment(appointment);
       setModalVisible(true);
     }
-  }, [appointments]);
+  }, [appointments, viewMode]);
 
   const handleAppointmentAction = useCallback(async (action: string, appointment: any) => {
     const staffAppointment = appointment as StaffAppointment;
@@ -540,9 +546,9 @@ const styles = StyleSheet.create({
   /* Header & Stats Container */
   headerStatsContainer: {
     backgroundColor: StaffTheme.colors.cardBackground,
-    borderRadius: 0,
-    marginHorizontal: 0,
-    marginTop: 0,
+    borderRadius: 16,
+    marginHorizontal: Platform.OS === 'web' ? 16 : 13,
+    marginTop: 6,
     marginBottom: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -558,7 +564,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingHorizontal: 0,
+    paddingHorizontal: Platform.OS === 'web' ? 16 : 14,
     marginBottom: 8,
   },
   pageTitle: {
@@ -577,7 +583,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 0,
+    paddingHorizontal: Platform.OS === 'web' ? 16 : 14,
     marginBottom: 8,
     marginTop: 6,
   },
@@ -601,7 +607,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
     paddingBottom: 0,
-    marginHorizontal: 13,
+    marginHorizontal: Platform.OS === 'web' ? 16 : 13,
     zIndex: 1000,
     elevation: 10,
   },

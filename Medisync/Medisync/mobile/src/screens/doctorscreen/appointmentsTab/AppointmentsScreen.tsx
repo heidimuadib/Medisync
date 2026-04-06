@@ -157,6 +157,35 @@ export default function AppointmentsScreen() {
     setFilters(newFilters);
   }, []);
 
+  const handleStatPress = useCallback((statusKey: string) => {
+    let strictStatus: string | undefined = undefined;
+    switch (statusKey.toLowerCase()) {
+      case 'upcoming': 
+      case 'sched': 
+        strictStatus = 'SCHEDULED,APPROVED'; break; 
+      case 'completed':
+      case 'done': 
+        strictStatus = 'COMPLETED'; break;
+      case 'noshow': 
+        strictStatus = 'NO_SHOW'; break;
+      case 'rejected': 
+        strictStatus = 'REJECTED'; break;
+      case 'cancelled': 
+        strictStatus = 'CANCELLED'; break;
+      case 'total':
+      case 'all':
+      default:
+        strictStatus = undefined;
+    }
+
+    setFilters(prev => ({ ...prev, status: strictStatus }));
+
+    // Auto-switch to card view to see the filtered list instantly
+    if (viewMode !== 'card') {
+      setViewMode('card');
+    }
+  }, [viewMode]);
+
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     // Instant view mode change - no delay
     setViewMode(mode);
@@ -231,6 +260,17 @@ export default function AppointmentsScreen() {
               variant="compact"
               userRole={UserRole.DOCTOR}
               doctorName={doctorDisplayName}
+              onStatPress={handleStatPress}
+              activeTab={
+                filters.status === 'SCHEDULED' ? 'upcoming' :
+                  filters.status === 'SCHEDULED,APPROVED' ? 'upcoming' :
+                    filters.status === 'COMPLETED' ? 'completed' :
+                      filters.status === 'NO_SHOW' ? 'noshow' :
+                        filters.status === 'REJECTED' ? 'rejected' :
+                          filters.status === 'CANCELLED' ? 'cancelled' :
+                            (filters.status === undefined && !loading) ? 'total' :
+                              'other'
+              }
             />
           </View>
 
@@ -373,10 +413,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 8,
     paddingTop: 10,
     paddingBottom: 8,
-    zIndex: 10,
+    zIndex: 999, // Ensure absolute top for interaction
   },
 
   /* Header */

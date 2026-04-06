@@ -171,6 +171,8 @@ export const useDoctorAppointments = (
   const [cacheLoaded, setCacheLoaded] = useState(false);
 
   // Memory cache for instant stats switching
+  const masterAppointmentsRef = useRef<DoctorAppointment[]>([]);
+  const lastStableStatsRef = useRef<AppointmentStats | null>(null);
   const cacheRef = useRef<Record<string, DoctorAppointment[]>>({});
   const prevFiltersRef = useRef(filters);
 
@@ -206,6 +208,14 @@ export const useDoctorAppointments = (
       if (reset) {
         setAppointments(response.appointments);
         setStats(response.stats);
+        
+        // Master cache for instant client-side filtering (only if no status filter applied)
+        if (!actualFilters.status) {
+          masterAppointmentsRef.current = response.appointments;
+        } else if (masterAppointmentsRef.current.length === 0) {
+          // If we haven't loaded "all" yet, but we're loading a status, don't fill master yet
+        }
+
         // Save to cache after successful fetch
         await saveDoctorCache(actualCacheKey, {
           appointments: response.appointments,
@@ -214,11 +224,19 @@ export const useDoctorAppointments = (
           page: pageNum,
           hasMore: response.pagination ? pageNum < response.pagination.totalPages : false,
         });
+        
+        if (response.stats && response.stats.total >= 0) {
+          lastStableStatsRef.current = response.stats;
+        }
       } else {
         setAppointments(prev => {
           const existingIds = new Set(prev.map(a => a.id));
           const newAppointments = response.appointments.filter(a => !existingIds.has(a.id));
-          return [...prev, ...newAppointments];
+          const merged = [...prev, ...newAppointments];
+          if (!actualFilters.status) {
+            masterAppointmentsRef.current = merged;
+          }
+          return merged;
         });
       }
 
@@ -392,18 +410,11 @@ export const useDoctorAppointments = (
       prevFiltersRef.current.searchQuery === filters.searchQuery;
 
     if (isStatusOnlyChange) {
-      const statusKey = filters.status || 'ALL';
-      const cached = cacheRef.current[statusKey as string];
-
-      if (cached) {
-        // Instant switch from local partial cache
-        setAppointments(cached);
-        // Refresh silently in background only if not already loading
-        if (!loading) {
-          loadAppointments(1, true, true);
-        }
+      // OPTIMIZATION: If we have master data (the "All" filter for this month), 
+      // don't re-fetch. The allAppointments useMemo will filter it instantly.
+      if (masterAppointmentsRef.current.length > 0) {
+        setLoading(false); // Instant switch
       } else {
-        // No cache, trigger semi-silent based on data presence
         const silent = appointments.length > 0;
         loadAppointments(1, true, silent);
       }
@@ -412,8 +423,6 @@ export const useDoctorAppointments = (
       const isDateChange = prevFiltersRef.current.dateFrom !== filters.dateFrom || 
                           prevFiltersRef.current.dateTo !== filters.dateTo;
       
-      // OPTIMIZATION: Only trigger if the filters actually changed from the last fetch
-      // or if we have no data at all yet. This prevents flickering on mount.
       const hasActuallyChanged = 
         prevFiltersRef.current.dateFrom !== filters.dateFrom ||
         prevFiltersRef.current.dateTo !== filters.dateTo ||
@@ -427,7 +436,7 @@ export const useDoctorAppointments = (
     }
 
     prevFiltersRef.current = filters;
-  }, [filters, loadAppointments, appointments.length, loading]);
+  }, [filters, loadAppointments, appointments.length]);
 
   // Prefetch data for inactive tab - OPTIMIZED: Prefetch both directions
   useEffect(() => {
@@ -493,7 +502,13 @@ export const useDoctorAppointments = (
       .filter(apt => !serverIds.has(apt.id))
       .map(apt => apt as unknown as DoctorAppointment);
 
-    const merged = appointments.map(apt => {
+    // If we have a status filter, use the master cache for filtering if available
+    // Master cache contains "All" appointments for the month
+    const sourceData = (masterAppointmentsRef.current.length > 0) 
+      ? masterAppointmentsRef.current 
+      : appointments;
+
+    const merged = sourceData.map(apt => {
       const contextApt = contextMap.get(apt.id);
       if (contextApt) {
         return { ...apt, ...contextApt } as DoctorAppointment;
@@ -512,10 +527,25 @@ export const useDoctorAppointments = (
       });
     }
 
-    // Default filtering for doctors when no status is selected
-    if (!filters.status) {
+    // Apply status filter if one is selected
+    if (filters.status === 'REJECTED,CANCELLED') {
+      filtered = filtered.filter(a => {
+        const s = String(a.status).toUpperCase();
+        return s === 'REJECTED' || s === 'CANCELLED';
+      });
+    } else if (filters.status === 'SCHEDULED,APPROVED') {
+      // "Sched"/"Upcoming" includes both SCHEDULED and APPROVED
+      filtered = filtered.filter(a => {
+        const s = String(a.status).toUpperCase();
+        return s === 'SCHEDULED' || s === 'APPROVED';
+      });
+    } else if (filters.status) {
+      const targetStatus = String(filters.status).toUpperCase();
+      filtered = filtered.filter(a => String(a.status).toUpperCase() === targetStatus);
+    } else {
+      // DEFAULT VIEW (no status selected)
       filtered = filtered.filter(appointment => {
-        // Hide Pending/Rejected by default
+        // Hide Pending/Rejected by default in the overview
         if (appointment.status === 'PENDING' || appointment.status === 'REJECTED') {
           return false;
         }
@@ -556,7 +586,14 @@ export const useDoctorAppointments = (
 
   // Adjust stats based on optimistic updates
   const adjustedStats = useMemo(() => {
-    const baseStats = { ...stats };
+    // Determine base stats - use stable ref if currently loading to prevent flickering to 0
+    let baseStats: AppointmentStats;
+    if (loading && lastStableStatsRef.current) {
+        baseStats = { ...lastStableStatsRef.current };
+    } else {
+        baseStats = { ...stats };
+    }
+    
     const serverMap = new Map(appointments.map(a => [a.id, a]));
     
     contextAppointments.forEach(contextApt => {
@@ -569,8 +606,13 @@ export const useDoctorAppointments = (
       }
     });
     
+    // Ensure lastStableStats stays updated
+    if (baseStats.total > 0 || (stats && stats.total > 0)) {
+        lastStableStatsRef.current = baseStats;
+    }
+
     return baseStats;
-  }, [stats, contextAppointments, appointments]);
+  }, [stats, contextAppointments, appointments, loading]);
 
   return {
     appointments: allAppointments,
@@ -776,8 +818,14 @@ export const useStaffAppointments = (
       const statsDateFrom = statsScope?.dateFrom ?? filters.dateFrom ?? today;
       const statsDateTo = statsScope?.dateTo ?? filters.dateTo ?? today;
 
+      // Prevent backend failure on combined statuses and prepare for master caching
+      const apiFilters = { ...filters };
+      if (apiFilters.status === 'REJECTED,CANCELLED' || !apiFilters.status) {
+        apiFilters.status = undefined;
+      }
+
       const [response, filteredStats] = await Promise.all([
-        appointmentService.getStaffAppointments(filters, pageNum, 500),
+        appointmentService.getStaffAppointments(apiFilters, pageNum, 500),
         (pageNum === 1 || reset) 
           ? appointmentService.getStaffAppointmentStats(statsDateFrom, statsDateTo)
               .catch(err => {
@@ -832,10 +880,11 @@ export const useStaffAppointments = (
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
 
-      // Update memory cache
+      // Update memory cache using date-aware keys
       if (reset || pageNum === 1) {
+        const dateKey = `${filters.dateFrom}_${filters.dateTo}`;
         const statusKey = filters.status || 'ALL';
-        cacheRef.current[statusKey as string] = response.appointments;
+        cacheRef.current[`${dateKey}_${statusKey}`] = response.appointments;
       }
     } catch (err) {
       const error = err as AppointmentError;
@@ -911,12 +960,26 @@ export const useStaffAppointments = (
 
     if (!hasChanged) return;
 
-    const cacheKey = filters.status || 'ALL';
-    const cachedData = cacheRef.current[cacheKey as string];
+    const dateKey = `${filters.dateFrom}_${filters.dateTo}`;
+    const cacheKey = `${dateKey}_${filters.status || 'ALL'}`;
+    const masterCacheKey = `${dateKey}_ALL`;
 
-    if (isStatusOnlyChange && cachedData) {
-      setAppointments(cachedData);
-      refreshAppointments(true); // Silent for cache hits
+    const cachedData = cacheRef.current[cacheKey];
+    const masterCache = cacheRef.current[masterCacheKey];
+
+    if (isStatusOnlyChange) {
+      if (masterCache && masterCache.length > 0) {
+        // INSTANT CLIENT-SIDE FILTERING: We have the master list for this month!
+        // Feed it directly to state, and the useMemo will instantly filter it.
+        setAppointments(masterCache);
+      } else if (cachedData) {
+        // We have the specific subset cached locally for this month
+        setAppointments(cachedData);
+      } else {
+        // Nothing for this month in cache, load it without blocking the UI if we have stale data
+        const silent = appointments.length > 0;
+        loadAppointments(1, true, silent);
+      }
     } else {
       // Use silent load if we already have data to prevent flickering during filter updates
       const isDateChange = prevFiltersRef.current.dateFrom !== filters.dateFrom || 

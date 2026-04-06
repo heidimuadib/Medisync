@@ -265,7 +265,7 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
       container: {
         flex: 1,
         backgroundColor: '#F9FAFB',
-        paddingHorizontal: Platform.OS === 'web' ? 24 : 0,
+        paddingHorizontal: Platform.OS === 'web' ? 16 : 0,
       },
       listContainer: {
         paddingTop: 8,

@@ -91,7 +91,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   ];
 
   const [currentYear] = React.useState(new Date().getFullYear());
-  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
+  const years = React.useMemo(() => Array.from({ length: 5 }, (_, i) => currentYear - 2 + i), [currentYear]);
 
 
   // Helper to render individual stat card
@@ -158,7 +158,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   };
 
   // Show different stats based on user role
-  const getStatItems = () => {
+  const statItems = React.useMemo(() => {
     if (userRole === UserRole.PATIENT) {
       return [
         { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
@@ -186,9 +186,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     }
-  };
-
-  const statItems = getStatItems();
+  }, [userRole, total, pending, scheduled, approved, completed, cancelled, rejected, noShow, upcoming]);
 
   // Always render the UI, but show loading indicator when refreshing
   const containerStyle = variant === 'compact' ? styles.compactContainer :
@@ -196,8 +194,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       styles.defaultContainer;
 
   // Enhanced platform-specific styles for patient stats
-  const getPlatformStyles = () => {
-    const baseStyles = {
+  const platformStyles = React.useMemo(() => {
+    return {
       container: {
         backgroundColor: '#FAFBFC',
         borderRadius: 12,
@@ -242,11 +240,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         borderColor: '#E5E7EB',
       }
     };
-
-    return baseStyles;
-  };
-
-  const platformStyles = getPlatformStyles();
+  }, [isWeb, isLargeScreen]);
 
   // For patient role, keep the main container even with compact variant
   // For staff compact, use transparent container
@@ -391,49 +385,16 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       {/* Modern Stats Grid for Staff/Doctor */}
       {(userRole !== UserRole.PATIENT) && ((isStaffCompact || isDoctorCompact) ? (
         <View style={[
-          styles.staffStatsMainContainer,
-          isDoctorCompact && styles.doctorStatsMainContainer
+          styles.staffStatsMainContainer
         ]}>
 
           <View style={[
             styles.statsGrid,
             shouldDimOnLoading && styles.loadingStats,
             styles.staffStatsGridCompact,
-            isDoctorCompact && styles.doctorStatsGridCompact
-          ]}>
-            {isDoctorCompact ? (
-              <View style={{ width: '100%', gap: 2, paddingHorizontal: 0 }}>
-                {/* Row 1: 3 Items (Upcoming Centered) */}
-                <View style={{ flexDirection: 'row', gap: 2 }}>
-                  {[statItems[0], statItems[1], statItems[3]].map((item) => (
-                    <TouchableOpacity
-                      key={item.key}
-                      style={{ flex: 1 }}
-                      activeOpacity={onStatPress ? 0.7 : 1}
-                      onPress={() => onStatPress && onStatPress(item.key as any)}
-                    >
-                      {renderStatCard(item, false)}
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                {/* Row 2: 3 Items (Rejected Centered) */}
-                <View style={{ flexDirection: 'row', gap: 2 }}>
-                  {[statItems[2], statItems[4], statItems[5]].map((item) => (
-                    <TouchableOpacity
-                      key={item.key}
-                      style={{ flex: 1 }}
-                      activeOpacity={onStatPress ? 0.7 : 1}
-                      onPress={() => onStatPress && onStatPress(item.key as any)}
-                    >
-                      {renderStatCard(item, false)}
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            ) : (
-              statItems.map((item, index) => {
-                // Unified mini vertical style for both Staff and Doctor
+            { zIndex: 100 }
+          ]}>            {statItems.map((item, index) => {
+              // Unified mini vertical style for both Staff and Doctor
                 const IconComponent = (item as any).icon || Activity;
                 const isActive = (activeTab?.toLowerCase() === item.key.toLowerCase()) || 
                                  (item.key === 'total' && (!activeTab || activeTab === '' || activeTab.toLowerCase() === 'all'));
@@ -509,8 +470,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     </View>
                   </TouchableOpacity>
                 );
-              })
-            )}
+              })}
           </View>
         </View>
       ) : (
@@ -635,7 +595,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   doctorStatsGridCompact: {
     flexDirection: 'row',

@@ -339,7 +339,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             shadowOffset: { width: 0, height: 7 },
             elevation: 9,
             backgroundColor: 'rgba(255,255,255,0.96)',
-            marginHorizontal: 8,
+            marginHorizontal: Platform.OS === 'web' ? 0 : 8,
             marginBottom: 6,
             borderRadius: 26,
             minHeight: 140,
@@ -388,7 +388,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Meta row with date+year and primary/dependent chip */}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+            <Calendar size={14} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ fontSize: 13, color: '#334155', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
               {new Date(appointmentP.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
             </Text>
@@ -407,7 +407,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {(pFN || pLN || dob || gender || email || phone || address) && (
           <View style={{ borderRadius: 13, backgroundColor: '#e0f2fe', padding: 14, marginBottom: 9, borderWidth: 1, borderColor: '#bae6fd' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-              <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
+              <User size={16} {...({ color: '#0284c7' } as any)} style={{ marginRight: 6 }} />
               <Text style={{ fontSize: 15, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
                 {patientFullName}
               </Text>
@@ -415,7 +415,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
               {age && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
+                  <Cake size={14} {...({ color: '#f97316' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
                     {age} yrs
                   </Text>
@@ -423,7 +423,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               )}
               {genderDisplay && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
+                  <Users size={14} {...({ color: '#8b5cf6' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
                     {genderDisplay}
                   </Text>
@@ -431,7 +431,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               )}
               {(patient.relationshipToUser || (patient as any)?.relationship_to_user) !== 'SELF' && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
+                  <Baby size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
                     {getRelationshipLabel(patient.relationshipToUser || (patient as any)?.relationship_to_user)}
                   </Text>
@@ -442,7 +442,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
               {email && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Mail size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                  <Mail size={12} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
                     {email}
                   </Text>
@@ -450,7 +450,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               )}
               {phone && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                  <Phone size={12} {...({ color: '#10b981' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
                     {phone}
                   </Text>
@@ -460,7 +460,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             {/* Address line if present */}
             {address && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-                <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                <MapPin size={12} {...({ color: '#e11d48' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
                   {address}
                 </Text>
@@ -470,10 +470,10 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         )}
         {/* Reason and notes */}
         {!!appointmentP.reasonForVisit && (
-          <View style={{ backgroundColor: '#e0e7ef', borderRadius: 8, padding: 11, marginBottom: 4, borderColor: '#dbeafe', borderWidth: 1 }}>
+          <View style={{ backgroundColor: '#fffbeb', borderRadius: 8, padding: 11, marginBottom: 4, borderColor: '#fef3c7', borderWidth: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <MessageCircle size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
-              <Text style={{ fontSize: 13, color: '#334155', fontStyle: 'italic', fontWeight: '600', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
+              <MessageCircle size={14} {...({ color: '#d97706' } as any)} style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 13, color: '#d97706', fontStyle: 'italic', fontWeight: '600', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
                 {appointmentP.reasonForVisit}
               </Text>
             </View>
@@ -537,7 +537,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             shadowOffset: { width: 0, height: 7 },
             elevation: 9,
             backgroundColor: 'rgba(255,255,255,0.96)',
-            marginHorizontal: 12,
+            marginHorizontal: Platform.OS === 'web' ? 0 : 12,
             marginBottom: 6,
             borderRadius: 26,
             minHeight: 140,
@@ -616,7 +616,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Meta row with date and primary/dependent chip */}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+            <Calendar size={14} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 4 }} />
             <Text style={{
               fontSize: 13,
               color: '#334155',
@@ -653,7 +653,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           borderColor: '#bae6fd'
         }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-            <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
+            <User size={16} {...({ color: '#0284c7' } as any)} style={{ marginRight: 6 }} />
             <Text style={{
               fontSize: 15,
               color: '#000000',
@@ -667,7 +667,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
             {age && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
+                <Cake size={14} {...({ color: '#f97316' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{
                   fontSize: 13,
                   color: '#000000',
@@ -681,7 +681,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             )}
             {genderDisplay && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
+                <Users size={14} {...({ color: '#8b5cf6' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{
                   fontSize: 13,
                   color: '#000000',
@@ -695,7 +695,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             )}
             {!isSelf && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
+                <Baby size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
                   {relationshipLabel}
                 </Text>
@@ -706,7 +706,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
             {email && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Mail size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                <Mail size={12} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
                   {email}
                 </Text>
@@ -714,7 +714,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             )}
             {phone && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                <Phone size={12} {...({ color: '#10b981' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
                   {phone}
                 </Text>
@@ -724,7 +724,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           {/* Address line if present */}
           {address && (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-              <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+              <MapPin size={12} {...({ color: '#e11d48' } as any)} style={{ marginRight: 4 }} />
               <Text style={{
                 fontSize: 12,
                 color: '#334155',
@@ -765,18 +765,18 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Reason for visit */}
         {reason && (
           <View style={{
-            backgroundColor: '#e0e7ef',
+            backgroundColor: '#fffbeb',
             borderRadius: 8,
             padding: 11,
             marginBottom: 4,
-            borderColor: '#dbeafe',
+            borderColor: '#fef3c7',
             borderWidth: 1
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <MessageCircle size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+              <MessageCircle size={14} {...({ color: '#d97706' } as any)} style={{ marginRight: 4 }} />
               <Text style={{
                 fontSize: 13,
-                color: '#334155',
+                color: '#d97706',
                 fontStyle: 'italic',
                 fontWeight: '600',
                 letterSpacing: 0.1,
@@ -839,7 +839,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             shadowRadius: 12,
             elevation: 2,
             backgroundColor: '#FFFFFF',
-            marginHorizontal: 12,
+            marginHorizontal: Platform.OS === 'web' ? 0 : 12,
             marginBottom: 8,
             borderRadius: 16,
             minHeight: 140,
@@ -889,7 +889,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             </View>
             {email && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Mail size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                <Mail size={12} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{
                   fontSize: 13,
                   color: '#64748b',
@@ -906,7 +906,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Meta row with date and primary/dependent chip */}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
-            <Calendar size={14} {...({ color: '#475569' } as any)} style={{ marginRight: 6 }} />
+            <Calendar size={14} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 6 }} />
             <Text style={{
               fontSize: 13,
               color: '#334155',
@@ -950,17 +950,17 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Patient Info Card */}
         <View style={{
           borderRadius: 12,
-          backgroundColor: '#f8fafc',
+          backgroundColor: '#f0f9ff',
           padding: 12,
           marginBottom: 8,
           borderWidth: 1,
-          borderColor: '#e2e8f0'
+          borderColor: '#bae6fd'
         }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-            <User size={14} {...({ color: '#64748b' } as any)} style={{ marginRight: 6 }} />
+            <User size={14} {...({ color: '#0284c7' } as any)} style={{ marginRight: 6 }} />
             <Text style={{
               fontSize: 12,
-              color: '#64748b',
+              color: '#0284c7',
               fontWeight: '600',
               textTransform: 'uppercase',
               letterSpacing: 0.5,
@@ -972,7 +972,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 0 }}>
             {age && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Age:</Text>
+                <Cake size={14} {...({ color: '#f97316' } as any)} style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 2 }}>Age:</Text>
                 <Text style={{
                   fontSize: 13,
                   color: '#0f172a',
@@ -984,7 +985,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             )}
             {genderDisplay && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Gender:</Text>
+                <Users size={14} {...({ color: '#8b5cf6' } as any)} style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 2 }}>Gender:</Text>
                 <Text style={{
                   fontSize: 13,
                   color: '#0f172a',
@@ -996,7 +998,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             )}
             {!isSelf && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Rel:</Text>
+                <Baby size={14} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 2 }}>Rel:</Text>
                 <Text style={{ fontSize: 13, color: '#0f172a', fontWeight: '600' }}>
                   {relationshipLabel}
                 </Text>
@@ -1005,10 +1008,10 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           </View>
           {/* Contact info row */}
           {(email || phone) && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e0f2fe' }}>
               {email && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Mail size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                  <Mail size={12} {...({ color: '#3b82f6' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
                     {email}
                   </Text>
@@ -1016,7 +1019,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               )}
               {phone && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Phone size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                  <Phone size={12} {...({ color: '#10b981' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
                     {phone}
                   </Text>
@@ -1027,7 +1030,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           {/* Address line if present */}
             {address && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                <MapPin size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                <MapPin size={12} {...({ color: '#e11d48' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{
                   fontSize: 12,
                 color: '#334155',
@@ -1066,18 +1069,18 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Reason for visit */}
         {reason && (
           <View style={{
-            backgroundColor: '#f8fafc',
+            backgroundColor: '#fffbeb',
             borderRadius: 12,
             padding: 12,
             marginBottom: 8,
-            borderColor: '#e2e8f0',
+            borderColor: '#fef3c7',
             borderWidth: 1
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <MessageCircle size={14} {...({ color: '#64748b' } as any)} style={{ marginRight: 6 }} />
+              <MessageCircle size={14} {...({ color: '#d97706' } as any)} style={{ marginRight: 6 }} />
               <Text style={{
                 fontSize: 12,
-                color: '#64748b',
+                color: '#d97706',
                 fontWeight: '600',
                 textTransform: 'uppercase',
                 letterSpacing: 0.5

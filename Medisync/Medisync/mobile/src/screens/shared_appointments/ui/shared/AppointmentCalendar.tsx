@@ -119,7 +119,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
       case AppointmentStatus.SCHEDULED:
         return '#10B981'; // Green - Scheduled
       case AppointmentStatus.PENDING:
-        return '#CBD5E1'; // Light Gray - Pending
+        return '#F59E0B'; // Yellow - Pending
       case AppointmentStatus.REJECTED:
         return '#7C3AED'; // Purple - Rejected
       case AppointmentStatus.CANCELLED:
@@ -251,8 +251,12 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
       <View style={[styles.legend, isLargeScreen && { paddingVertical: 6 }]}>
         <View style={[styles.legendRow, isLargeScreen && styles.legendRowLarge]}>
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+            <Text style={styles.legendText}>Pending</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
             <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-            <Text style={styles.legendText}>Sched</Text>
+            <Text style={styles.legendText}>{userRole === UserRole.DOCTOR ? 'Sched' : 'Approved'}</Text>
           </View>
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
             <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
@@ -446,7 +450,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    width: '24%', // Adjust for 5 items
+    width: '32%', // Adjust for 6 items (3 per row)
     paddingHorizontal: 2,
     marginBottom: 8,
   },

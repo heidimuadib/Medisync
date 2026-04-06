@@ -131,10 +131,50 @@ export default function AppointmentsScreen() {
     // Keep internal filters same, no need to clear dates
   }, []);
 
+  const handleStatPress = useCallback((statusKey: string) => {
+    let strictStatus: string | undefined = undefined;
+    switch (statusKey.toLowerCase()) {
+      case 'upcoming': 
+      case 'sched': 
+        strictStatus = 'SCHEDULED,APPROVED'; break; 
+      case 'completed':
+      case 'done': 
+        strictStatus = 'COMPLETED'; break;
+      case 'noshow': 
+        strictStatus = 'NO_SHOW'; break;
+      case 'rejected': 
+        strictStatus = 'REJECTED'; break;
+      case 'cancelled': 
+        strictStatus = 'CANCELLED'; break;
+      default:
+        strictStatus = undefined;
+    }
+
+    setFilters(prev => ({ ...prev, status: strictStatus }));
+
+    if (viewMode !== 'card') {
+      setViewMode('card');
+    }
+  }, [viewMode]);
+
   const handleMonthYearChange = useCallback((month: number, year: number) => {
     setCurrentMonth(month);
     setCurrentYear(year);
   }, []);
+
+  const activeStatTab = React.useMemo(() => {
+    if (loading && !filters.status) return 'total';
+    switch (filters.status) {
+      case 'SCHEDULED': return 'upcoming';
+      case 'SCHEDULED,APPROVED': return 'upcoming';
+      case 'COMPLETED': return 'completed';
+      case 'NO_SHOW': return 'noshow';
+      case 'REJECTED': return 'rejected';
+      case 'CANCELLED': return 'cancelled';
+      case undefined: return 'total';
+      default: return 'other';
+    }
+  }, [filters.status, loading]);
 
 
 
@@ -188,6 +228,8 @@ export default function AppointmentsScreen() {
                 variant="compact"
                 userRole={UserRole.DOCTOR}
                 doctorName={doctorDisplayName}
+                onStatPress={handleStatPress}
+                activeTab={activeStatTab}
               />
             </View>
           </View>
@@ -342,11 +384,12 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowRadius: 12,
+    elevation: 8,
     paddingTop: 10,
     paddingBottom: 8,
-    zIndex: 10,
+    zIndex: 999,
+    minHeight: 160, // Prevent layout jumps
   },
   headerTop: {
     flexDirection: 'row',
