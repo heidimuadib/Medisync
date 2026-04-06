@@ -1,3 +1,4 @@
+import { sendPushNotification } from '../api/modules/notifications/notifications.controller.js';
 import { Server, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/index.js';
@@ -751,9 +752,59 @@ export default function registerSocketHandlers(io: Server) {
             
             if (assigned_doctor_id) io.to(`user:${assigned_doctor_id}`).emit('call:offer', payload);
             if (staff_user_id) io.to(`user:${staff_user_id}`).emit('call:offer', payload);
+
+            // --- PUSH NOTIFICATION SYNC ---
+            // Notify team members via push if they are not online
+            const pushPayload = {
+                type: 'CALL_OFFER',
+                roomId,
+                from: user.id,
+                fromName: payload.fromName,
+                offer: data.offer,
+                callType: data.type,
+                sent_via_staff_id: payload.sentViaStaffId
+            };
+
+            if (assigned_doctor_id) {
+              sendPushNotification(
+                assigned_doctor_id, 
+                `Team Call: Incoming ${data.type}`, 
+                `${pushPayload.fromName} is calling your team...`, 
+                pushPayload, 
+                'CHAT_MESSAGE'
+              );
+            }
+            if (staff_user_id) {
+              sendPushNotification(
+                staff_user_id, 
+                `Team Call: Incoming ${data.type}`, 
+                `${pushPayload.fromName} is calling your team...`, 
+                pushPayload, 
+                'CHAT_MESSAGE'
+              );
+            }
         } else {
             // Standard single-target broadcast for patients or independent users
             io.to(`user:${data.targetId}`).emit('call:offer', payload);
+
+            // --- PUSH NOTIFICATION SYNC ---
+            const pushPayload = {
+                type: 'CALL_OFFER',
+                roomId,
+                from: user.id,
+                fromName: payload.fromName,
+                offer: data.offer,
+                callType: data.type,
+                sent_via_staff_id: payload.sentViaStaffId
+            };
+
+            sendPushNotification(
+                data.targetId,
+                `Incoming ${data.type.charAt(0).toUpperCase() + data.type.slice(1)} Call`,
+                `${pushPayload.fromName} is calling you...`,
+                pushPayload,
+                'CHAT_MESSAGE'
+            );
         }
       } catch (error) {
         console.error('Error fetching caller info:', error);
