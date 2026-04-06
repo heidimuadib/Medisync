@@ -126,9 +126,14 @@ export default function AppointmentsScreen() {
   }, [hasMore, loading, loadMoreAppointments]);
 
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
-    // Instant view mode change - no delay
     setViewMode(mode);
-    // Keep internal filters same, no need to clear dates
+    if (mode === 'calendar') {
+      setFilters(prev => ({ 
+        ...prev, 
+        status: '', // Use empty string for "All" instead of CSV
+        showPast: true 
+      }));
+    }
   }, []);
 
   const handleStatPress = useCallback((statusKey: string) => {
@@ -171,6 +176,7 @@ export default function AppointmentsScreen() {
       case 'NO_SHOW': return 'noshow';
       case 'REJECTED': return 'rejected';
       case 'CANCELLED': return 'cancelled';
+      case '':
       case undefined: return 'total';
       default: return 'other';
     }
@@ -228,7 +234,7 @@ export default function AppointmentsScreen() {
                 variant="compact"
                 userRole={UserRole.DOCTOR}
                 doctorName={doctorDisplayName}
-                onStatPress={handleStatPress}
+                onStatPress={viewMode === 'card' ? handleStatPress : undefined}
                 activeTab={activeStatTab}
               />
             </View>

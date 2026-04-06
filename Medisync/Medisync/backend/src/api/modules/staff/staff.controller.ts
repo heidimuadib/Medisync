@@ -1138,11 +1138,20 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         primary_dob
       });
 
-      if ((!patientEmail && !existingPatientId) || !target || !appointmentDate || (!doctorUserId && !doctorId)) {
-        console.error('❌ [STAFF] Missing fields validation failed');
+      // Validation: Either (email OR existingPatientId OR new patient names) must be present, plus basic appointment info.
+      const hasPatientIdentity = (patientEmail && patientEmail.includes('@')) || existingPatientId || (primary_first_name && primary_last_name);
+      
+      if (!hasPatientIdentity || !target || !appointmentDate || (!doctorUserId && !doctorId)) {
+        console.error('❌ [STAFF] Missing fields validation failed', {
+          hasPatientIdentity,
+          target,
+          appointmentDate,
+          doctorUserId,
+          doctorId
+        });
         return res.status(400).json({ 
           message: 'Missing required fields',
-          details: { patientEmail, existingPatientId, target, appointmentDate, doctorId }
+          details: { patientEmail, existingPatientId, hasNames: !!(primary_first_name && primary_last_name), target, appointmentDate, doctorId }
         });
       }
 

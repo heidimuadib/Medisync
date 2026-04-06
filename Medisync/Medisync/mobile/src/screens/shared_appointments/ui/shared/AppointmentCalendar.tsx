@@ -40,7 +40,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
     let filtered = appointments;
 
     // Filter by role if doctor
-    if (userRole === UserRole.DOCTOR || userRole === UserRole.STAFF) {
+    if (userRole === UserRole.DOCTOR || userRole === UserRole.STAFF || userRole === UserRole.PATIENT) {
       filtered = appointments.filter(appointment =>
         [
           AppointmentStatus.APPROVED,
@@ -55,17 +55,8 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
       );
     }
 
-    // Filter by current month/year for calendar view
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-
-    return filtered.filter(appointment => {
-      const parts = appointment.appointmentDate.split('-');
-      const appointmentDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-      return appointmentDate >= firstDay && appointmentDate <= lastDay;
-    });
+    // Just return all appointments - the per-day grid logic already filters by date properly
+    return filtered;
   }, [appointments, userRole, currentDate]);
 
   // Generate calendar days for current month
@@ -89,8 +80,14 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
     for (let i = 0; i < 42; i++) {
       const dayAppointments = filteredAppointments.filter(appointment => {
         const parts = appointment.appointmentDate.split('-');
-        const appointmentDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-        return appointmentDate.toDateString() === currentDateObj.toDateString();
+        // Use local-time constructor to avoid UTC timezone shifts flipping the day
+        const aptYear = parseInt(parts[0]);
+        const aptMonth = parseInt(parts[1]) - 1;
+        const aptDayArr = parseInt(parts[2]);
+        
+        return aptDayArr === currentDateObj.getDate() && 
+               aptMonth === currentDateObj.getMonth() && 
+               aptYear === currentDateObj.getFullYear();
       });
 
       days.push({

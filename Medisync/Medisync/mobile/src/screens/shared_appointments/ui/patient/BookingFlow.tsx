@@ -11,6 +11,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Doctor } from '../../types/appointment.types';
 import { prefetchDoctorSchedule } from '../../hooks/useDoctorScheduleQuery';
 import { prefetchDoctors } from '../../hooks/useDoctorsQuery';
+import { useAppointmentsQuery } from '../../hooks/useAppointmentsQuery';
 import SearchFilterCard from '../../../shared_queueing/ui/shared/SearchFilterCard';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -152,7 +153,7 @@ export const BookingFlow: React.FC<Props> = ({
     }
   }, [selectedPatient, state.initialPatientInfo, setSelectedPatientId]);
   
-  const { addAppointment } = useAppointmentContext();
+  const { addAppointment, appointments: contextAppointments } = useAppointmentContext();
   const { showToast } = useToast();
   
   // Memoize the success callback to ensure it's stable
@@ -179,6 +180,21 @@ export const BookingFlow: React.FC<Props> = ({
     (errorMessage) => {
       showToast(errorMessage, 'error');
     }
+  );
+
+  // Fetch existing appointments for the patient to show indicators in Step 2
+  const patientId = useMemo(() => {
+    return selectedPatient?.id || (state.initialPatientInfo as any)?.id || null;
+  }, [selectedPatient?.id, state.initialPatientInfo]);
+
+  const { appointments: patientAppointments } = useAppointmentsQuery(
+    useMemo(() => ({
+      patientId,
+      showUpcoming: true, // Only show upcoming for booking conflict check
+      showPast: false,
+      // Status undefined catches everything
+      status: undefined as any
+    }), [patientId])
   );
 
   // Doctor search functionality - get all doctors without filtering
@@ -500,15 +516,16 @@ export const BookingFlow: React.FC<Props> = ({
               scheduleBlocks={selectedDoctorScheduleBlocks} 
               loading={stableLoading} 
             />
-          <DateTimePicker
-            doctor={state.selectedDoctor}
-            date={state.selectedDate}
-            onSelectDate={setDate}
-            onContinue={() => next()}
-            onBack={handleBack}
-            canContinue={!!state.selectedDate}
+            <DateTimePicker
+              doctor={state.selectedDoctor}
+              date={state.selectedDate}
+              onSelectDate={setDate}
+              onContinue={() => next()}
+              onBack={handleBack}
+              canContinue={!!state.selectedDate}
               exceptions={selectedDoctorExceptions}
-          />
+              existingAppointments={patientAppointments || []}
+            />
           </>
         )}
 

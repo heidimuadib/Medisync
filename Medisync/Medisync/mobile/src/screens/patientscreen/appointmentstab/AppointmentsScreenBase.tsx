@@ -57,7 +57,9 @@ export default function AppointmentsScreenBase() {
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [filters, setFilters] = useState<any>({ 
-    status: '',
+    status: undefined,
+    showUpcoming: false,
+    showPast: false,
     dateFrom: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
     dateTo: new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0]
   });
@@ -114,7 +116,7 @@ export default function AppointmentsScreenBase() {
     if (hasMultiplePatients()) {
       setShowPatientSelector(true);
     } else {
-      navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+      navigation.navigate('PatientBooking' as never, { onBookingSuccess: () => refreshAppointments(false) });
     }
   }, [ensureProfileComplete, hasMultiplePatients, navigation, refreshAppointments]);
 
@@ -122,7 +124,7 @@ export default function AppointmentsScreenBase() {
     setSelectedPatientForBooking(patient);
     setShowPatientSelector(false);
     navigation.navigate('PatientBooking' as never, { 
-      onBookingSuccess: refreshAppointments,
+      onBookingSuccess: () => refreshAppointments(false),
       selectedPatient: patient 
     });
   }, [navigation, refreshAppointments]);
@@ -248,13 +250,14 @@ export default function AppointmentsScreenBase() {
                 const monthStr = String(selectedMonth + 1).padStart(2, '0');
                 const firstDay = `${selectedYear}-${monthStr}-01`;
                 const lastDay = new Date(selectedYear, selectedMonth + 1, 0).toISOString().split('T')[0];
-                setFilters((prev: any) => ({
-                  ...prev,
-                  status: '',
+                handleFiltersChange({
+                  ...filters,
+                  status: undefined,
+                  showUpcoming: false,
                   showPast: false,
                   dateFrom: firstDay,
                   dateTo: lastDay
-                }));
+                });
               }}
               activeOpacity={0.8}
             >

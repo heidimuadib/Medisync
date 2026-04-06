@@ -162,8 +162,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     if (userRole === UserRole.PATIENT) {
       return [
         { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
-        { key: 'approved' as const, label: 'Approved', value: scheduled + approved, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'approved' as const, label: 'Approved', value: scheduled + approved, color: '#10B981', bgColor: '#ECFDF5', icon: Calendar },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: CheckCircle2 },
         { key: 'cancelled' as const, label: 'Cancelled', value: cancelled + rejected + noShow, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     } else if (userRole === UserRole.STAFF) {

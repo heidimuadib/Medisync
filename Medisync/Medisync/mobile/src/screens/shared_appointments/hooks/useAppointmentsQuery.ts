@@ -131,7 +131,7 @@ export interface UseAppointmentsQueryReturn {
   loading: boolean;
   error: Error | null;
   hasMore: boolean;
-  refreshAppointments: () => void;
+  refreshAppointments: (silent?: boolean) => void;
   loadMoreAppointments: () => void;
   isRefreshing: boolean;
 }
@@ -548,7 +548,7 @@ export function useAppointmentsQuery(
     loading: isLoading,
     error: query.error,
     hasMore,
-    refreshAppointments,
+    refreshAppointments: refreshAppointments as (silent?: boolean) => Promise<void>,
     loadMoreAppointments,
     isRefreshing: query.isRefetching && !cachedData,
   };

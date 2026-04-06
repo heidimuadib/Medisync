@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, ToastAndroid, Platform, Alert, StyleSheet, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Platform, Alert, StyleSheet, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Doctor } from '../../types/appointment.types';
-import { appointmentTheme, commonStyles } from '../../theme';
+import { appointmentTheme } from '../../theme';
 import { useSelectDateTime } from '../../hooks';
+import { useToast } from '../../../../context/ToastContext';
 
 interface DateTimePickerProps {
   doctor: Doctor | null;
@@ -13,6 +14,7 @@ interface DateTimePickerProps {
   onBack?: () => void;
   canContinue?: boolean;
   exceptions?: Array<{ exception_date: string; is_closed?: boolean; is_available?: boolean }>;
+  existingAppointments?: Array<{ appointmentDate: string; status: string }>;
 }
 
 // Month labels constant
@@ -91,14 +93,6 @@ const useCalendarPicker = () => {
   };
 };
 
-function showToast(message: string) {
-  if (Platform.OS === 'android' && ToastAndroid) {
-    ToastAndroid.show(message, ToastAndroid.LONG);
-  } else {
-    Alert.alert('Notice', message);
-  }
-}
-
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
 export const DateTimePicker: React.FC<DateTimePickerProps> = ({ 
@@ -109,7 +103,9 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   onBack,
   canContinue,
   exceptions,
+  existingAppointments = [],
 }) => {
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { date: hookDate, setDate, loading, error, checkAvailability } = useSelectDateTime();
   const {
@@ -147,13 +143,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         hasInitialized.current = true;
       }
     }
-    // Only run on first mount (not on hookDate changes)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (doctor && hookDate) {
-      const docId = doctor.id;
+      const docId = doctor.id || (doctor as any).userId;
       if (docId) {
         checkAvailability(docId, hookDate);
       }
@@ -210,7 +204,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                   ]}
                 >
                   <View style={styles.dropdownRow}>
-                    {/* Removed leading icon */}
                     <Text style={[
                       styles.dropdownItemText,
                       { color: currentMonth.getMonth() === idx ? appointmentTheme.colors.primary : appointmentTheme.colors.text.primary }
@@ -240,7 +233,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                   ]}
                 >
                   <View style={styles.dropdownRow}>
-                    {/* Removed leading icon */}
                     <Text style={[
                       styles.dropdownItemText,
                       { color: currentMonth.getFullYear() === y ? appointmentTheme.colors.primary : appointmentTheme.colors.text.primary }
@@ -286,6 +278,13 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 setExceptionModal({ date: iso, reason });
                 return;
               }
+
+              // Check if user already has an appointment on this day
+              const existingAppt = existingAppointments.find(a => a.appointmentDate === iso);
+              if (existingAppt && !active) {
+                showToast('Schedule Alert: You already have an appointment on this day.', 'info');
+              }
+
               setDate(iso);
               onSelectDate(iso);
             };
@@ -325,12 +324,30 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                   ]}>
                     {d.getDate()}
                   </Text>
+                  
+                  {/* Indicators for existing appointments */}
+                  {(() => {
+                    const hasAppt = existingAppointments.some(a => a.appointmentDate === iso);
+                    if (!hasAppt) return null;
+                    return (
+                      <View 
+                        style={{
+                          position: 'absolute',
+                          bottom: 4,
+                          width: 6,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: active ? '#fff' : '#EF4444',
+                        }}
+                      />
+                    );
+                  })()}
                 </View>
               </TouchableOpacity>
             );
           })}
         </View>
-        {/* Modal for exception (unavailable) date tap */}
+        {/* Modal for exception date tap */}
         <Modal
           visible={!!exceptionModal}
           transparent
@@ -413,7 +430,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           )}
         </View>
 
-        {/* Action Buttons - Inside Calendar Container */}
         <View style={[
           styles.actionButtonsContainer,
           isWeb && { justifyContent: onBack ? 'space-between' : 'center' }
@@ -434,12 +450,19 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
               {
                 backgroundColor: (!canContinue || loading || !!error) ? appointmentTheme.colors.background.secondary : appointmentTheme.colors.primary,
                 opacity: (!canContinue || loading || !!error) ? 0.5 : 1,
+                minWidth: 110,
+                maxWidth: 160,
+                paddingHorizontal: 22,
+                width: 'auto',
               }
             ]}
           >
             <Text style={[
               styles.continueButtonText,
-              { color: (!canContinue || loading || !!error) ? appointmentTheme.colors.text.secondary : appointmentTheme.colors.white }
+              { 
+                color: (!canContinue || loading || !!error) ? appointmentTheme.colors.text.secondary : appointmentTheme.colors.white,
+                fontSize: 12,
+              }
             ]}>
               {loading ? 'Checking...' : 'Continue'}
             </Text>
@@ -455,76 +478,70 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: appointmentTheme.colors.background.primary,
     paddingHorizontal: 16,
-    paddingTop: appointmentTheme.spacing.xs,
+    paddingTop: 8,
   },
   contentContainer: {
-    paddingBottom: appointmentTheme.spacing.sm,
+    paddingBottom: 24,
   },
   calendarContainer: {
-    backgroundColor: appointmentTheme.colors.white,
+    backgroundColor: '#FFF',
     borderRadius: 20,
-    paddingTop: appointmentTheme.spacing.xs,
-    paddingHorizontal: appointmentTheme.spacing.xs,
-    paddingBottom: appointmentTheme.spacing.md,
-    ...appointmentTheme.shadows.lg,
+    paddingTop: 8,
+    paddingHorizontal: 8,
+    paddingBottom: 24,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
+    borderColor: '#E5E7EB',
     marginBottom: 0,
   },
   calendarHeader: {
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.xs,
+    marginBottom: 8,
   },
   calendarTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: appointmentTheme.colors.text.primary,
+    color: '#1E293B',
     marginBottom: 2,
   },
   calendarSubtitle: {
     fontSize: 14,
-    color: appointmentTheme.colors.text.secondary,
+    color: '#64748B',
     textAlign: 'center',
   },
   calendarContent: {
     width: '100%',
   },
   dateSelectorsContainer: {
-    marginBottom: appointmentTheme.spacing.xs,
+    marginBottom: 8,
   },
   monthYearContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.sm,
-    gap: appointmentTheme.spacing.md,
+    marginBottom: 16,
+    gap: 16,
   },
   monthYearButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: appointmentTheme.colors.background.secondary,
-    paddingHorizontal: appointmentTheme.spacing.lg,
-    paddingVertical: appointmentTheme.spacing.sm,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
+    borderColor: '#E5E7EB',
     minWidth: 120,
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2,
   },
   monthYearText: {
     fontSize: 16,
     fontWeight: '600',
-    color: appointmentTheme.colors.text.primary,
+    color: '#1E293B',
     marginRight: 4,
   },
   dropdownArrow: {
     fontSize: 12,
-    color: appointmentTheme.colors.text.secondary,
+    color: '#64748B',
   },
   dropdownContainer: {
     position: 'absolute',
@@ -532,12 +549,12 @@ const styles = StyleSheet.create({
     top: 50,
     left: 0,
     right: 0,
-    backgroundColor: appointmentTheme.colors.white,
+    backgroundColor: '#FFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
-    ...appointmentTheme.shadows.lg,
+    borderColor: '#E5E7EB',
     maxHeight: 240,
+    elevation: 5,
   },
   yearDropdown: {
     left: 140,
@@ -548,23 +565,19 @@ const styles = StyleSheet.create({
     maxHeight: 240,
   },
   dropdownItem: {
-    paddingHorizontal: appointmentTheme.spacing.md,
-    paddingVertical: appointmentTheme.spacing.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: appointmentTheme.colors.border,
+    borderBottomColor: '#F1F5F9',
   },
   dropdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  dropdownLeftIcon: {
-    fontSize: 14,
-    marginRight: 8,
-  },
   dropdownRightCheck: {
     fontSize: 14,
     marginLeft: 'auto',
-    color: appointmentTheme.colors.primary,
+    color: '#10B981',
     fontWeight: '700',
   },
   dropdownItemText: {
@@ -582,7 +595,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 12,
     fontWeight: '600',
-    color: appointmentTheme.colors.text.secondary,
+    color: '#64748B',
     textTransform: 'uppercase',
   },
   calendarGrid: {
@@ -612,13 +625,13 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     alignItems: 'center',
-    paddingVertical: appointmentTheme.spacing.md,
-    marginTop: appointmentTheme.spacing.sm,
+    paddingVertical: 16,
+    marginTop: 8,
   },
   loadingText: {
-    marginTop: appointmentTheme.spacing.xs,
+    marginTop: 8,
     fontSize: 12,
-    color: appointmentTheme.colors.text.secondary,
+    color: '#64748B',
   },
   errorContainer: {
     backgroundColor: '#FEF2F2',
@@ -636,40 +649,39 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   actionButtonsContainer: {
-    marginTop: appointmentTheme.spacing.sm,
-    marginBottom: 0,
+    marginTop: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: appointmentTheme.spacing.sm,
-    paddingHorizontal: 0,
+    gap: 16,
     width: '100%',
   },
   backButton: {
-    backgroundColor: appointmentTheme.colors.background.secondary,
-    paddingVertical: appointmentTheme.spacing.md,
-    paddingHorizontal: appointmentTheme.spacing.lg,
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
+    borderColor: '#E5E7EB',
     minHeight: 48,
     flex: 1,
+    minWidth: 110,
+    maxWidth: 160,
   },
   backButtonText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
-    color: appointmentTheme.colors.text.primary,
+    color: '#1E293B',
   },
   continueButton: {
-    backgroundColor: appointmentTheme.colors.primary,
-    paddingVertical: appointmentTheme.spacing.md,
-    paddingHorizontal: appointmentTheme.spacing.xl,
+    backgroundColor: '#3B82F6',
+    paddingVertical: 14,
+    paddingHorizontal: 32,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    ...appointmentTheme.shadows.md,
     minHeight: 48,
     width: '80%',
   },

@@ -258,13 +258,20 @@ class AppointmentService {
       const headers = await getAuthHeaders();
       const params = new URLSearchParams();
       
-      if (filters.status) params.append('status', String(filters.status));
+      if (filters.status) {
+        if (Array.isArray(filters.status)) {
+          filters.status.forEach(s => params.append('status', s));
+        } else {
+          params.append('status', String(filters.status));
+        }
+      }
       if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
       if (filters.dateTo) params.append('dateTo', filters.dateTo);
       if (filters.doctorName) params.append('doctorName', filters.doctorName);
       if (filters.searchQuery) params.append('search', filters.searchQuery);
       if (filters.showUpcoming !== undefined) params.append('showUpcoming', String(filters.showUpcoming));
       if (filters.showPast !== undefined) params.append('showPast', String(filters.showPast));
+      if (filters.patientId) params.append('patientId', filters.patientId); // Added patientId filter for staff
       
       params.append('page', page.toString());
       params.append('limit', limit.toString());

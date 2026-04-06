@@ -232,10 +232,11 @@ export default function StaffAppointmentScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     setViewMode(mode);
     if (mode === 'calendar') {
-      setFilters(prev => {
-        const { status, ...rest } = prev;
-        return rest;
-      });
+      setFilters(prev => ({ 
+        ...prev, 
+        status: 'PENDING,APPROVED,SCHEDULED,IN_PROGRESS,COMPLETED,CANCELLED,REJECTED,NO_SHOW',
+        showPast: true 
+      }));
     }
   }, []);
 

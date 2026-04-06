@@ -161,6 +161,7 @@ export interface AppointmentStats {
   approved: number;
   rejected: number;
   rescheduled: number;
+  expired: number;
   todayCount: number;
   thisWeekCount: number;
 }

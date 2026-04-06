@@ -38,18 +38,25 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       search, 
       showUpcoming, 
       showPast,
+      patientId, // Added patientId filter for staff
       page = 1,
       limit = 20
     } = req.query;
     
-    // Removed verbose debug logging of query params
-    
     // Get ALL patient IDs for this user (including dependents)
-    const patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
-    if (patientResult.rowCount === 0) {
-      return res.status(404).json({ message: 'Patient profile not found' });
+    const userRole = (req as any).user.role;
+    let patientIds = [];
+
+    // If STAFF/ADMIN specifies a patientId, use it (allows staff to check for conflicts)
+    if (patientId && (userRole === 'STAFF' || userRole === 'ADMIN' || userRole === 'SUPERADMIN')) {
+      patientIds = [patientId];
+    } else {
+      const patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
+      if (patientResult.rowCount === 0) {
+        return res.status(404).json({ message: 'Patient profile not found' });
+      }
+      patientIds = patientResult.rows.map(row => row.id);
     }
-    const patientIds = patientResult.rows.map(row => row.id);
     
     // Removed verbose debug logging of patient id
     

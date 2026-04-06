@@ -190,10 +190,11 @@ export default function AppointmentsScreen() {
     // Instant view mode change - no delay
     setViewMode(mode);
     if (mode === 'calendar') {
-      setFilters(prev => {
-        const { status, ...rest } = prev;
-        return rest;
-      });
+      setFilters(prev => ({ 
+        ...prev, 
+        status: '', // Use empty string for "All" instead of long CSV
+        showPast: true 
+      }));
     }
   }, []);
 
@@ -260,16 +261,17 @@ export default function AppointmentsScreen() {
               variant="compact"
               userRole={UserRole.DOCTOR}
               doctorName={doctorDisplayName}
-              onStatPress={handleStatPress}
+              onStatPress={viewMode === 'card' ? handleStatPress : undefined}
               activeTab={
-                filters.status === 'SCHEDULED' ? 'upcoming' :
-                  filters.status === 'SCHEDULED,APPROVED' ? 'upcoming' :
-                    filters.status === 'COMPLETED' ? 'completed' :
-                      filters.status === 'NO_SHOW' ? 'noshow' :
-                        filters.status === 'REJECTED' ? 'rejected' :
-                          filters.status === 'CANCELLED' ? 'cancelled' :
-                            (filters.status === undefined && !loading) ? 'total' :
-                              'other'
+                loading ? 'total' :
+                  filters.status === 'SCHEDULED' ? 'upcoming' :
+                    filters.status === 'SCHEDULED,APPROVED' ? 'upcoming' :
+                      filters.status === 'COMPLETED' ? 'completed' :
+                        filters.status === 'NO_SHOW' ? 'noshow' :
+                          filters.status === 'REJECTED' ? 'rejected' :
+                            filters.status === 'CANCELLED' ? 'cancelled' :
+                              (!filters.status || filters.status === '' || filters.status === 'total') ? 'total' :
+                                'other'
               }
             />
           </View>

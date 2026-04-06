@@ -24,6 +24,9 @@ import { appointmentService } from '../../shared_appointments/services/appointme
 import { prefetchDoctors } from '../../shared_appointments/hooks/useDoctorsQuery';
 import DoctorProfile from '../../shared_appointments/ui/patient/DoctorProfile';
 import { useDoctorDetails } from '../../shared_appointments/hooks/useDoctorDetails';
+import { usePatient } from '../../../context/PatientContext';
+import { useAuth } from '../../../context/AuthContext';
+import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
 
 export default function AppointmentsScreenBaseWeb() {
   // Prefetch doctors data when screen mounts (lightweight, instant categories & cards)
@@ -42,6 +45,10 @@ export default function AppointmentsScreenBaseWeb() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const location = useLocation();
+  const { user } = useAuth();
+  const { patients, hasMultiplePatients } = usePatient();
+  const [showPatientSelector, setShowPatientSelector] = useState(false);
+  const [selectedPatientForBooking, setSelectedPatientForBooking] = useState<any>(null);
 
   useEffect(() => {
     if (location?.state?.screen === 'PatientBooking') {
@@ -49,20 +56,37 @@ export default function AppointmentsScreenBaseWeb() {
     }
   }, [location]);
 
+  // Modern unified state for filters and views
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
+  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
+  const [activeStat, setActiveStat] = useState<string>('all');
+
   // Use shared logic hook 
   const {
-    filters,
     refreshing,
     activeTab,
     isInitialized,
     setRefreshing,
     setIsInitialized,
     handleTabChange,
-    handleFiltersChange,
     getTabsData,
     filterAppointments,
     checkAndSetDefaultTab,
   } = useAppointmentScreenLogic();
+
+  const [filters, setFilters] = useState<any>({ 
+    status: undefined,
+    showUpcoming: false,
+    showPast: false,
+    dateFrom: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
+    dateTo: new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0]
+  });
+
+  const handleFiltersChange = useCallback((newFilters: any) => {
+    setFilters(newFilters);
+  }, []);
 
   // Use shared handlers hook
   const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
@@ -81,13 +105,6 @@ export default function AppointmentsScreenBaseWeb() {
     hasMore,
     isRefreshing
   } = useAppointmentsQuery(filters);
-
-  // Modern unified state for filters and views
-  const now = new Date();
-  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
-  const [activeStat, setActiveStat] = useState<string>('all');
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -131,6 +148,16 @@ export default function AppointmentsScreenBaseWeb() {
   }, [filters, handleFiltersChange]);
 
   const handleBookNewAppointment = useCallback(() => {
+    if (hasMultiplePatients()) {
+      setShowPatientSelector(true);
+    } else {
+      setShowBooking(true);
+    }
+  }, [hasMultiplePatients]);
+
+  const handlePatientSelect = useCallback((patient: any) => {
+    setSelectedPatientForBooking(patient);
+    setShowPatientSelector(false);
     setShowBooking(true);
   }, []);
 
@@ -211,9 +238,10 @@ export default function AppointmentsScreenBaseWeb() {
           onBack={handleCloseBooking}
           onViewDoctor={handleViewDoctor}
           onSuccess={() => {
-            handleCloseBooking();
-            refreshAppointments();
+            refreshAppointments(false);
+            setShowBooking(false);
           }}
+          selectedPatient={selectedPatientForBooking}
         />
       );
     }
@@ -273,6 +301,8 @@ export default function AppointmentsScreenBaseWeb() {
                   handleFiltersChange({
                     ...filters,
                     status: undefined as any,
+                    showUpcoming: false,
+                    showPast: false,
                     dateFrom: firstDay,
                     dateTo: lastDay
                   });
@@ -337,6 +367,11 @@ export default function AppointmentsScreenBaseWeb() {
       style={styles.container}
       {...(Platform.OS === 'web' ? { className: 'patient-appointments-root' } as any : {})}
     >
+      <PatientSelectorModal
+        visible={showPatientSelector}
+        onClose={() => setShowPatientSelector(false)}
+        onSelectPatient={handlePatientSelect}
+      />
       {Platform.OS === 'web' && (
         <style dangerouslySetInnerHTML={{
           __html: `
