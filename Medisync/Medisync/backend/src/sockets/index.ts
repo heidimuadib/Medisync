@@ -779,12 +779,12 @@ export default function registerSocketHandlers(io: Server) {
             const teamQuery = `
               WITH team_lookup AS (
                 -- 1. If uId is a doctor (find their user_id via doctors table or users table)
-                SELECT user_id as d_user_id FROM doctors WHERE user_id = $1 OR id::text = $1
+                SELECT user_id as d_user_id FROM doctors WHERE user_id = CAST($1 AS UUID) OR id::text = $1
                 UNION
-                SELECT id as d_user_id FROM users WHERE id = $1 AND role = 'DOCTOR'
+                SELECT id as d_user_id FROM users WHERE id = CAST($1 AS UUID) AND role = 'DOCTOR'
                 UNION
                 -- 2. If uId is staff, get their assigned doctor's user_id
-                SELECT assigned_doctor_id as d_user_id FROM staff WHERE user_id = $1
+                SELECT assigned_doctor_id as d_user_id FROM staff WHERE user_id = CAST($1 AS UUID)
               ),
               members AS (
                 -- Get all staff for those doctors

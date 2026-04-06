@@ -43,6 +43,22 @@ router.get('/doctors', protect, async (req: any, res: any) => {
     const queryParams: any[] = [];
     let paramCount = 0;
 
+    // Filter by assigned doctor if the requester is a STAFF member
+    if (req.user?.role === 'STAFF') {
+      // Find the doctor assigned to this staff member
+      const staffRes = await pool.query('SELECT assigned_doctor_id FROM staff WHERE user_id = $1', [req.user.id]);
+      const assignedDoctorId = staffRes.rows[0]?.assigned_doctor_id;
+      
+      if (assignedDoctorId) {
+        paramCount++;
+        query += ` AND u.id = $${paramCount}`;
+        queryParams.push(assignedDoctorId);
+      } else {
+        // If unassigned, show nothing (or show all? user said only assigned)
+        query += ` AND 1=0`; 
+      }
+    }
+
     // Add search functionality
     if (search && typeof search === 'string' && search.trim()) {
       paramCount++;
@@ -71,6 +87,19 @@ router.get('/doctors', protect, async (req: any, res: any) => {
 
     const countParams: any[] = [];
     let countParamCount = 0;
+
+    // Filter by assigned doctor for counts too
+    if (req.user?.role === 'STAFF') {
+       const staffRes = await pool.query('SELECT assigned_doctor_id FROM staff WHERE user_id = $1', [req.user.id]);
+       const dId = staffRes.rows[0]?.assigned_doctor_id;
+       if (dId) {
+         countParamCount++;
+         countQuery += ` AND u.id = $${countParamCount}`;
+         countParams.push(dId);
+       } else {
+         countQuery += ` AND 1=0`;
+       }
+    }
 
     if (search && typeof search === 'string' && search.trim()) {
       countParamCount++;
@@ -276,6 +305,13 @@ router.get('/staff', protect, async (req: any, res: any) => {
     const queryParams: any[] = [];
     let paramCount = 0;
 
+    // Filter by assigned doctor if the requester is a DOCTOR
+    if (req.user?.role === 'DOCTOR') {
+      paramCount++;
+      query += ` AND s.assigned_doctor_id = $${paramCount}`;
+      queryParams.push(req.user.id);
+    }
+
     if (search && typeof search === 'string' && search.trim()) {
       paramCount++;
       query += ` AND (
@@ -303,6 +339,13 @@ router.get('/staff', protect, async (req: any, res: any) => {
 
     const countParams: any[] = [];
     let countParamCount = 0;
+
+    // Filter by assigned doctor for counts too
+    if (req.user?.role === 'DOCTOR') {
+      countParamCount++;
+      countQuery += ` AND s.assigned_doctor_id = $${countParamCount}`;
+      countParams.push(req.user.id);
+    }
 
     if (search && typeof search === 'string' && search.trim()) {
       countParamCount++;
