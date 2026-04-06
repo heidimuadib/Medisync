@@ -87,6 +87,14 @@ function ChatWindow({
   const handleAttach = () => pickDocument();
   const handleCamera = () => showImageOptions();
 
+  React.useLayoutEffect(() => {
+    if (navigation) {
+      navigation.setOptions({
+        headerShown: false,
+      });
+    }
+  }, [navigation]);
+
   return (
     <View style={layoutProps.containerStyle}>
       {(uploading || uploadingFile) && (
@@ -100,6 +108,8 @@ function ChatWindow({
       <ChatLayout
         contactName={fixedContact.name || `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim() || 'Unknown'}
         contactEmail={fixedContact.email}
+        contactId={fixedContact.id}
+        contactRole={fixedContact.role}
         initials={`${fixedContact.first_name?.[0] || ''}${fixedContact.last_name?.[0] || ''}`.toUpperCase()}
         userId={user?.id}
         messages={messages}

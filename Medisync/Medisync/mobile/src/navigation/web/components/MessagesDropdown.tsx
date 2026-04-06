@@ -40,6 +40,20 @@ export default function MessagesDropdown({ onClose }: Props) {
 
     const tabs = ['All', 'Unread'];
 
+    // Calculate unread counts per staff to show in selector
+    const staffUnreadCounts = useMemo(() => {
+        const counts: Record<string, number> = {};
+        if (user?.role === 'DOCTOR') {
+            filteredConversations.forEach((conv: any) => {
+                const staffId = conv.sentViaStaffId;
+                if (staffId && (conv.unreadCount || 0) > 0) {
+                    counts[staffId] = (counts[staffId] || 0) + Number(conv.unreadCount);
+                }
+            });
+        }
+        return counts;
+    }, [filteredConversations, user?.role]);
+
     // Combine conversations and staff contacts who don't have a conversation yet
     const displayList = useMemo(() => {
         // For Doctors, require a staff selection before showing any threads
@@ -97,6 +111,7 @@ export default function MessagesDropdown({ onClose }: Props) {
                         selectedStaff={msgSelectedStaff}
                         onStaffSelect={setMsgSelectedStaff}
                         compact={true}
+                        unreadCounts={staffUnreadCounts}
                     />
                 </View>
             )}
@@ -176,7 +191,13 @@ export default function MessagesDropdown({ onClose }: Props) {
                                         <Text style={styles.time}>{formatLastMessageTime(item.lastMessageTime)}</Text>
                                     </View>
                                 </View>
-                                {(item.unreadCount || 0) > 0 && <View style={styles.unreadDot} />}
+                                {(item.unreadCount || 0) > 0 && (
+                                    <View style={styles.unreadDot}>
+                                        <Text style={styles.unreadBadgeText}>
+                                            {(item.unreadCount || 0) > 99 ? '99+' : (item.unreadCount || 0)}
+                                        </Text>
+                                    </View>
+                                )}
                             </TouchableOpacity>
                         );
                     })
@@ -350,11 +371,21 @@ const styles = StyleSheet.create({
         color: '#65676b',
     },
     unreadDot: {
-        width: 14,
-        height: 14,
-        borderRadius: 7,
+        minWidth: 20,
+        height: 20,
+        borderRadius: 10,
         backgroundColor: '#0084ff',
         marginLeft: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 4,
+        borderWidth: 1,
+        borderColor: '#fff',
+    },
+    unreadBadgeText: {
+        color: '#fff',
+        fontSize: 10,
+        fontWeight: 'bold',
     },
     empty: {
         paddingVertical: 80,

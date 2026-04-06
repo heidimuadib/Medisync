@@ -53,6 +53,8 @@ interface Props {
   onSendAudio?: (url: string, duration: number) => void;
   formatTime: (iso: string) => string;
   formatDate?: (t: string) => string;
+  contactId?: string | number;
+  contactRole?: string;
   // Optional pagination (non-breaking)
   loadingMore?: boolean;
   hasMoreMessages?: boolean;
@@ -101,12 +103,12 @@ const VideoMessage = React.memo(({ videoUrl, resolveMediaUrl }: { videoUrl: stri
 });
 
 const MessageItem = React.memo((props: any) => {
-  const { m, mine, isPartner, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress, onVideoCall, onAudioCall, isSequence, isLastInSequence, showAvatar } = props;
+  const { m, mine, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress, onVideoCall, onAudioCall, isSequence, isLastInSequence, showAvatar } = props;
   const isImageOnly = !!(m.imageUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.videoUrl);
   const isVideoOnly = !!(m.videoUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.imageUrl);
   const isAudioOnly = !!(m.audioUrl && !m.content && !m.fileUrl && !m.imageUrl && !m.videoUrl);
   const isFileOnly = !!(m.fileUrl && !m.content && !m.audioUrl && !m.imageUrl && !m.videoUrl);
-  const isCallLog = !!(m.content && m.content.toLowerCase().includes('call ended'));
+  const isCallLog = !!(m.content && (m.content.toLowerCase().includes('call ended') || m.content.toLowerCase().includes('missed')));
   const isMediaOnly = isImageOnly || isVideoOnly;
   const isSpecial = isMediaOnly || isFileOnly || isAudioOnly || isCallLog;
   const isEdited = !!m.isEdited;
@@ -174,7 +176,10 @@ const MessageItem = React.memo((props: any) => {
           }}>
             {m.audioUrl ? (
               <View style={{
-                backgroundColor: mine ? (isPartner ? '#f1f5f9' : '#0084ff') : '#f8fafc',
+                backgroundColor: mine ? '#0084ff' : '#f8fafc',
+                borderWidth: mine ? 0 : 1,
+                borderColor: '#e5e7eb',
+                overflow: 'hidden',
                 paddingHorizontal: 12,
                 borderRadius: 18,
                 paddingVertical: 2,
@@ -310,8 +315,8 @@ const MessageItem = React.memo((props: any) => {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View style={{ flexShrink: 1 }}>
                   <Text style={{
-                    color: mine ? 'white' : '#000000',
                     fontSize: 15,
+                    color: mine ? 'white' : '#1f2937',
                     lineHeight: 20,
                   }}>
                     {m.content}
@@ -404,6 +409,8 @@ export default function ChatLayout({
   isEditing,
   onCancelEdit,
   onSaveEdit,
+  contactRole,
+  contactId,
 }: Props) {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -679,20 +686,25 @@ export default function ChatLayout({
               const currentUserId = String(userId || '').toLowerCase();
               if (msgSenderId && currentUserId && msgSenderId === currentUserId) return true;
 
-              // 3. Team Logic: If I am Team (Doctor/Staff) and sender is Team,
-              // it's "one of ours" (right side) UNLESS they sent it specifically TO me.
-              const isLoggedAsTeam = isDoctor || isStaff;
-              const sRole = (msg.senderRole || '').toUpperCase();
-              const isSentByTeam = sRole === 'DOCTOR' || sRole === 'STAFF';
-              
-              const msgReceiverId = String(msg.receiverId || '').toLowerCase();
-              
-              // If I'm team, and it's from team, and it's NOT to me personally, it belongs on my side
-              const isTeamOutgoing = isLoggedAsTeam && isSentByTeam && msgReceiverId !== currentUserId;
-              if (isTeamOutgoing) return true;
+              // 3. Team Consistency Logic (matches Desktop implementation):
+              // Any message NOT from the patient contact belongs on "my" side
+              if (isDoctor || isStaff) {
+                // If the contact we are talking to is a Patient, then anything NOT from them is team-outgoing
+                if (contactRole === 'PATIENT') {
+                  const patientId = String(contactId || '').toLowerCase();
+                  return msgSenderId !== patientId;
+                }
+                
+                // If it's a team-to-team chat, stick to sender id/role
+                const sRole = (msg.senderRole || '').toUpperCase();
+                return sRole === 'DOCTOR' || sRole === 'STAFF';
+              }
 
-              // 4. Fallback for via-staff routing
-              if (isLoggedAsTeam && msg.sentViaStaffId && msgReceiverId !== currentUserId) return true;
+              // 4. Patient-specific logic
+              if (isPatient) {
+                const sRole = (msg.senderRole || '').toUpperCase();
+                return sRole === 'PATIENT';
+              }
 
               return false;
             };
@@ -729,13 +741,22 @@ export default function ChatLayout({
               senderAvatar = m.senderAvatar || contactAvatar;
             }
 
-            const isPartner = mine && String(m.senderId) !== String(userId);
+            const bubbleContainerStyle = {
+              backgroundColor: mine ? '#0084ff' : '#f8fafc',
+              color: mine ? '#ffffff' : '#000000',
+              borderWidth: mine ? 0 : 1,
+              borderColor: mine ? '#0084ff' : '#e5e7eb',
+              overflow: 'hidden' as any,
+              paddingHorizontal: 12,
+              borderRadius: 18,
+              paddingVertical: 8,
+              maxWidth: '85%',
+            };
 
             return (
               <MessageItem
                 m={m}
                 mine={mine}
-                isPartner={isPartner}
                 senderName={senderName}
                 senderAvatar={senderAvatar}
                 timeDisplay={timeDisplay}

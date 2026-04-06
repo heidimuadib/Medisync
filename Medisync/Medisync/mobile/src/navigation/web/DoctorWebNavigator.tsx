@@ -188,6 +188,11 @@ function NavigatorInner() {
                 >
                   <View style={styles.topNavActionInner}>
                     <MessageCircle size={20} {...({ color: '#050505', fill: showMessagesDropdown ? '#e7f3ff' : 'transparent' } as any)} />
+                    {totalUnreadCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
+                      </View>
+                    )}
                   </View>
                 </TouchableOpacity>
                 {showMessagesDropdown && (
