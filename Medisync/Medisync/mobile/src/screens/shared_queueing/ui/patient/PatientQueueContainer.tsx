@@ -316,7 +316,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     if (!socket || !isConnected) return;
     if (!selectedDoctor?.id) return;
 
-    const doctorUserId = String((selectedDoctor as any).userid || selectedDoctor.id);
+    const doctorUserId = String((selectedDoctor as any).userid || (selectedDoctor as any).userId || selectedDoctor.id);
     const roomQueueDoctor = `queue:doctor:${doctorUserId}`;
     const roomDoctor = `doctor:${doctorUserId}`;
     if (currentRoomRef.current !== doctorUserId) {
@@ -460,7 +460,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
 
       setPendingAction('join');
       try {
-        const doctorUserId = selectedDoctor.userid || selectedDoctor.id || (selectedDoctor as any).userId;
+        const doctorUserId = (selectedDoctor as any).userid || (selectedDoctor as any).userId || selectedDoctor.id || (selectedDoctor as any).doctorId;
         const target = patientInfo.target || 'SELF';
         const reason = reasonForVisit || 'Walk-in consultation';
         const extraFields: Record<string, any> = {};
@@ -558,7 +558,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     } catch (err) { setShowProfileModal(true); return; }
     setPendingAction('join');
     try {
-      const docId = String((selectedDoctor as any).userid || selectedDoctor.doctorId || selectedDoctor.id || (selectedDoctor as any).userId);
+      const docId = String((selectedDoctor as any).userid || (selectedDoctor as any).userId || selectedDoctor.doctorId || selectedDoctor.id);
       const result = await joinQueue(docId, reasonForVisit, targetPatientId);
       if (!isMounted.current) return;
       if (docId && socket && socket.connected) {
@@ -633,7 +633,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         }
       }
 
-      const docId = String((joinedDoctorIdRef.current) || (status as any)?.doctorUserId || status?.doctorId || status?.doctor?.id || '');
+      const docId = String((joinedDoctorIdRef.current) || (status as any)?.doctorUserId || (status as any)?.userid || (status as any)?.userId || status?.doctorId || status?.doctor?.id || '');
       
       // Emit socket leave event
       if (docId && socket && socket.connected) {
