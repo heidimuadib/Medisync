@@ -679,8 +679,8 @@ export const createUser = async (req: Request, res: Response) => {
           [user.id, first_name, last_name],
         );
       } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(role)) {
-        const employeeId = (req.body as any).employee_id || `EMP-${Date.now()}`;
-        const hireDate = (req.body as any).hire_date || new Date().toISOString().split('T')[0];
+        const employeeId = (req.body as any).employee_id || null;
+        const hireDate = (req.body as any).hire_date || null;
         await client.query(
           'INSERT INTO staff (user_id, first_name, last_name, employee_id, hire_date, assigned_doctor_id) VALUES ($1, $2, $3, $4, $5, $6)',
           [user.id, first_name, last_name, employeeId, hireDate, assigned_doctor_id || null],
@@ -936,8 +936,8 @@ export const updateUser = async (req: Request, res: Response) => {
         add('job_title', job_title);
         add('salary', salary);
         add('assigned_doctor_id', assigned_doctor_id);
-        add('employee_id', employee_id || `EMP-${Date.now()}`);
-        add('hire_date', hire_date || new Date().toISOString().split('T')[0]);
+        add('employee_id', employee_id);
+        add('hire_date', hire_date);
         add('gender', gender);
         add('date_of_birth', date_of_birth);
         add('address', address);
@@ -1028,7 +1028,7 @@ export const updateWalkinPatient = async (req: Request, res: Response) => {
     const result = await pool.query(sql, [...values, id]);
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Walk-in patient not found' });
+      return res.status(404).json({ message: 'Direct Entry patient not found' });
     }
 
     const patient = result.rows[0];
@@ -1047,8 +1047,8 @@ export const updateWalkinPatient = async (req: Request, res: Response) => {
       updated_at: patient.updated_at,
     });
   } catch (error) {
-    console.error('Error updating walk-in patient:', error);
-    res.status(500).json({ message: 'Failed to update walk-in patient' });
+    console.error('Error updating direct entry patient:', error);
+    res.status(500).json({ message: 'Failed to update direct entry patient' });
   }
 };
 

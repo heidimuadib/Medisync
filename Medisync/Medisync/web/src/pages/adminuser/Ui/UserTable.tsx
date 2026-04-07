@@ -179,7 +179,7 @@ export default function UserTable({
                   {(user as any).is_walkin ? (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <Chip 
-                        label="Walk-in" 
+                        label="Direct Entry" 
                         size="small" 
                         sx={{ 
                           bgcolor: '#fef3c7', 

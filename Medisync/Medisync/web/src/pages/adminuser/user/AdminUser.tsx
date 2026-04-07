@@ -2,6 +2,7 @@ import React from 'react';
 import { Typography, Box, Alert, LinearProgress } from '@mui/material';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminUser, AdminUser as AdminUserType, CreateUserData } from '../logic/useAdminUser';
+import { useAdminDoctors } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
 import { useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
 import UserToolbar from '../Ui/UserToolbar';
@@ -12,6 +13,10 @@ import DeleteUserDialog from '../Ui/DeleteUserDialog';
 export default function AdminUserPage() {
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
+  
+  // Pre-fetch doctors so the UserForm opens instantly
+  useAdminDoctors();
+
   const {
     users,
     allUsers,

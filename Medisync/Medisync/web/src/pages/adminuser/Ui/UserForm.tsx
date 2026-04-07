@@ -39,7 +39,6 @@ const ROLES = [
   { label: 'Staff', value: 'STAFF', color: '#8b5cf6', bg: '#f5f3ff' },
   { label: 'POS Admin', value: 'POS_ADMIN', color: '#f59e0b', bg: '#fffbeb' },
   { label: 'Inventory Admin', value: 'INVENTORY_ADMIN', color: '#0ea5e9', bg: '#f0f9ff' },
-  { label: 'Administrator', value: 'ADMIN', color: '#ef4444', bg: '#fef2f2' },
 ];
 
 export default function UserForm({ 
@@ -204,14 +203,14 @@ export default function UserForm({
           bio: formData.bio || undefined,
           education: formData.education || undefined,
         });
-      } else if (formData.role === 'STAFF') {
+      } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role)) {
         Object.assign(baseData, {
           employee_id: formData.employee_id || undefined,
           department: formData.department || undefined,
           job_title: formData.job_title || undefined,
           hire_date: formData.hire_date || undefined,
           salary: formData.salary === '' ? undefined : Number(formData.salary),
-          assigned_doctor_id: formData.assigned_doctor_id || undefined,
+          assigned_doctor_id: formData.role === 'STAFF' ? (formData.assigned_doctor_id || undefined) : undefined,
         });
       }
 
@@ -271,7 +270,7 @@ export default function UserForm({
       open={open} 
       onClose={loading ? undefined : onClose}
       TransitionComponent={Fade}
-      TransitionProps={{ timeout: 400 }}
+      TransitionProps={{ timeout: 250 }}
       maxWidth="md" 
       fullWidth
       PaperProps={{
@@ -486,21 +485,21 @@ export default function UserForm({
               </Paper>
             )}
 
-            {formData.role === 'STAFF' && (
+            {['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(formData.role) && (
               <Paper elevation={0} sx={{ p: 3, borderRadius: '20px', border: '1px solid #f1f5f9', bgcolor: '#f5f3ff' }}>
                 {getSectionTitle('Employment Details', <WorkIcon fontSize="small" />)}
                 <Grid container spacing={2.5}>
                   <Grid item xs={12} md={6}>
-                    <TextField label="Employee ID" value={formData.employee_id} onChange={handleChange('employee_id')} fullWidth sx={textFieldSx} />
+                    <TextField label="Employee ID (Optional)" value={formData.employee_id} onChange={handleChange('employee_id')} fullWidth sx={textFieldSx} />
                   </Grid>
                   <Grid item xs={12} md={6}>
-                    <TextField label="Job Title" value={formData.job_title} onChange={handleChange('job_title')} fullWidth sx={textFieldSx} placeholder="e.g. Frontdesk Staff" />
+                    <TextField label="Job Title (Optional)" value={formData.job_title} onChange={handleChange('job_title')} fullWidth sx={textFieldSx} placeholder="e.g. Frontdesk Staff" />
                   </Grid>
                   <Grid item xs={12} md={6}>
-                    <TextField label="Department" value={formData.department} onChange={handleChange('department')} fullWidth sx={textFieldSx} />
+                    <TextField label="Department (Optional)" value={formData.department} onChange={handleChange('department')} fullWidth sx={textFieldSx} />
                   </Grid>
                   <Grid item xs={12} md={6}>
-                    <TextField label="Hire Date" type="date" value={formData.hire_date} onChange={handleChange('hire_date')} fullWidth InputLabelProps={{ shrink: true }} sx={textFieldSx} />
+                    <TextField label="Hire Date (Optional)" type="date" value={formData.hire_date} onChange={handleChange('hire_date')} fullWidth InputLabelProps={{ shrink: true }} sx={textFieldSx} />
                   </Grid>
                 </Grid>
               </Paper>

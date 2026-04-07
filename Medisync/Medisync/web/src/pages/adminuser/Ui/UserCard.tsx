@@ -65,7 +65,7 @@ export default function UserCard({ user, onEdit, onDelete, onView }: {
             />
             {(user as any).is_walkin && (
               <Chip 
-                label="Walk-in" 
+                label="Direct Entry" 
                 size="small" 
                 sx={{ 
                   bgcolor: '#fef3c7', 

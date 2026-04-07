@@ -123,22 +123,22 @@ export function useAdminUser() {
   }, []);
 
   const handleEditUser = useCallback(async (user: AdminUser) => {
-    // Walk-in patients don't have a users table entry, use existing data
+    // Open immediately with what we have
+    setSelectedUser(user);
+    setIsFormOpen(true);
+
+    // Walk-in patients don't have a users table entry, nothing more to fetch
     if (user.is_walkin) {
-      setSelectedUser(user);
-      setIsFormOpen(true);
       return;
     }
+
     try {
-      // Fetch fresh user data from the database
+      // Fetch fresh, more detailed user data in the background
       const { data } = await api.get(`/admin/users/${user.id}`);
+      // Update once fetched
       setSelectedUser({ ...data, is_walkin: false });
-      setIsFormOpen(true);
     } catch (error) {
       console.error('Error fetching user data:', error);
-      // Fallback to the user data we already have
-      setSelectedUser(user);
-      setIsFormOpen(true);
     }
   }, []);
 

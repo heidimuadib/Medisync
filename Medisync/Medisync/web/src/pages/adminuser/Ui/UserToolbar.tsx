@@ -158,10 +158,11 @@ export default function UserToolbar({
             }}
           >
             <MenuItem value="all">All Roles</MenuItem>
-            <MenuItem value="ADMIN">Admin</MenuItem>
             <MenuItem value="DOCTOR">Doctor</MenuItem>
             <MenuItem value="PATIENT">Patient</MenuItem>
             <MenuItem value="STAFF">Staff</MenuItem>
+            <MenuItem value="POS_ADMIN">POS Admin</MenuItem>
+            <MenuItem value="INVENTORY_ADMIN">Inventory Admin</MenuItem>
           </Select>
         </FormControl>
         
