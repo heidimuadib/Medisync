@@ -12,18 +12,14 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import MedicalInformationIcon from '@mui/icons-material/MedicalInformation';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import CancelIcon from '@mui/icons-material/Cancel';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import DashboardIcon from '@mui/icons-material/Dashboard';
-import { useAuth } from '../../../context/AuthContext';
 import { useAdminDashboard } from '../logic/useAdminDashboard';
 import { useAdminQueue } from '../../adminsharedqueueingandappointment/hooks/useAdminQueue';
 import { useAdminAppointments } from '../../adminappointments/logic/useAdminAppointments';
+import { StaffAppointment } from '../../../types/appointment.types';
 
 export default function AdminDashboard() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [filter] = React.useState<{ doctorId: string; month: number; year: number }>(() => {
     const now = new Date();
@@ -47,8 +43,8 @@ export default function AdminDashboard() {
   const todayAppointments = React.useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    return appointments.filter((appt: any) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+    return appointments.filter((appt: StaffAppointment) => {
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return false;
       const date = new Date(apptDate);
       date.setHours(0, 0, 0, 0);
@@ -57,12 +53,41 @@ export default function AdminDashboard() {
   }, [appointments]);
 
   const appointmentStatsLocal = React.useMemo(() => {
-    const pending = todayAppointments.filter((a: any) => a.status === 'PENDING').length;
-    const approved = todayAppointments.filter((a: any) => a.status === 'APPROVED' || a.status === 'SCHEDULED' || a.status === 'CONFIRMED').length;
-    const completed = todayAppointments.filter((a: any) => a.status === 'COMPLETED').length;
-    const cancelled = todayAppointments.filter((a: any) => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length;
+    const pending = todayAppointments.filter((a: StaffAppointment) => a.status === 'PENDING').length;
+    const approved = todayAppointments.filter((a: StaffAppointment) => a.status === 'APPROVED' || a.status === 'SCHEDULED').length;
+    const completed = todayAppointments.filter((a: StaffAppointment) => a.status === 'COMPLETED').length;
+    const cancelled = todayAppointments.filter((a: StaffAppointment) => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length;
     return { pending, approved, completed, cancelled };
   }, [todayAppointments]);
+
+  // Calculate Average Wait Time for today's queue
+  const avgWaitTime = React.useMemo(() => {
+    const servedPatients = queueData.filter(q => 
+      (q.status === 'DONE' || q.status === 'SERVING' || q.status === 'CALLING') && 
+      q.checkInTime && 
+      (q.consultationStartTime || q.updatedAt)
+    );
+    
+    if (servedPatients.length === 0) return '0 min';
+    
+    let totalWait = 0;
+    let count = 0;
+    
+    servedPatients.forEach(q => {
+      const checkIn = new Date(q.checkInTime!).getTime();
+      const start = new Date(q.consultationStartTime || q.updatedAt).getTime();
+      const wait = start - checkIn;
+      
+      if (wait > 0 && wait < 4 * 60 * 60 * 1000) { // Filter out outliers ( > 4 hours)
+        totalWait += wait;
+        count++;
+      }
+    });
+    
+    if (count === 0) return '0 min';
+    const avgMinutes = Math.round(totalWait / count / 60000);
+    return `${avgMinutes} min`;
+  }, [queueData]);
 
   if (loading || loadingQueue || loadingAppointments) {
     return (
@@ -72,24 +97,6 @@ export default function AdminDashboard() {
       </Box>
     );
   }
-
-  // System Overview Cards Style
-  const metricCardStyle = (gradient: string, shadowColor: string) => ({
-    p: 3,
-    borderRadius: '24px',
-    background: gradient,
-    color: 'white',
-    boxShadow: `0 10px 30px ${shadowColor}`,
-    position: 'relative',
-    overflow: 'hidden',
-    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-    border: '1px solid rgba(255,255,255,0.1)',
-    cursor: 'default',
-    '&:hover': {
-      transform: 'translateY(-5px) scale(1.02)',
-      boxShadow: `0 20px 40px ${shadowColor.replace('0.25', '0.4').replace('0.15', '0.3')}`
-    }
-  });
 
   return (
     <Box sx={{
@@ -295,12 +302,12 @@ export default function AdminDashboard() {
                           flexDirection: 'column',
                           justifyContent: 'center'
                         }}>
-                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>Room Utilization</Typography>
+                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>Patient Wait Time</Typography>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                             <Typography variant="h4" sx={{ fontWeight: 900, color: '#38bdf8' }}>
-                              {queueData.filter(q => q.status === 'SERVING' || q.status === 'CALLING').length}
+                              {avgWaitTime}
                             </Typography>
-                            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 700 }}>Active Rooms</Typography>
+                            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 700 }}>Average Today</Typography>
                           </Box>
                         </Box>
                       </Box>
@@ -392,12 +399,13 @@ export default function AdminDashboard() {
                 <Grid container spacing={3} sx={{ position: 'relative', zIndex: 1 }}>
                   {[
                     { label: 'Global Registered Users', value: stats.totalUsers, icon: <PeopleIcon />, color: '#3b82f6', bg: '#eff6ff', status: 'Fleet Total' },
+                    { label: 'Total Patients', value: stats.totalPatients, icon: <PeopleIcon />, color: '#f43f5e', bg: '#fff1f2', status: 'Clinical Population' },
                     { label: 'Active Doctors', value: stats.totalDoctors, icon: <LocalHospitalIcon />, color: '#06b6d4', bg: '#ecfeff', status: 'Medical Personnel' },
-                    { label: 'Patients with Records', value: stats.totalPatients, icon: <PeopleIcon />, color: '#8b5cf6', bg: '#f5f3ff', status: 'Clinical Database' },
+                    { label: 'Patients with Records', value: stats.patientsWithRecords || 0, icon: <MedicalInformationIcon />, color: '#8b5cf6', bg: '#f5f3ff', status: 'Clinical Database' },
                     { label: 'Clinical Staff Members', value: stats.totalStaff || 0, icon: <AssignmentIcon />, color: '#f59e0b', bg: '#fffbeb', status: 'Team Active' },
                     { label: 'Total Medical Records', value: stats.totalMedicalRecords, icon: <MedicalInformationIcon />, color: '#10b981', bg: '#f0fdf4', status: 'Data Integrity' }
                   ].map((metric, i) => (
-                    <Grid item xs={12} sm={i === 4 ? 12 : 6} md={i === 4 ? 4 : 4} key={i}>
+                    <Grid item xs={12} sm={6} md={4} key={i}>
                       <Box sx={{ 
                         p: 2.5,
                         borderRadius: '24px',

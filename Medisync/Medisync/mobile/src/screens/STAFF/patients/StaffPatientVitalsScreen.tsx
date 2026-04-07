@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Animated,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -63,6 +64,27 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastOpacity = React.useRef(new Animated.Value(0)).current;
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    Animated.sequence([
+      Animated.timing(toastOpacity, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.delay(2000),
+      Animated.timing(toastOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setToastMessage(null);
+    });
+  }, [toastOpacity]);
 
   const patientName = useMemo(() => {
     if (!patient) return 'Unknown Patient';
@@ -110,7 +132,7 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
       await createPatientVitals(patient.id, payload);
       setShowAddModal(false);
       await loadVitals();
-      Alert.alert('Success', 'Vitals recorded');
+      showToast('Vitals recorded successfully');
     } catch (error: any) {
       Alert.alert('Error', error?.response?.data?.message || error?.message || 'Failed to record vitals');
     } finally {
@@ -331,6 +353,15 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
         patient={patient}
         onSubmit={handleSaveVitals}
       />
+
+      {toastMessage && (
+        <Animated.View style={[styles.toastContainer, { opacity: toastOpacity }]}>
+          <View style={styles.toast}>
+            <MaterialIcons name="check-circle" size={20} color="#fff" />
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </View>
+        </Animated.View>
+      )}
 
     </View>
   );
@@ -725,5 +756,32 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#475569',
     textAlign: 'center',
+  },
+  toastContainer: {
+    position: 'absolute',
+    top: 100,
+    left: 20,
+    right: 20,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  toast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0ea5e9',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  toastText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

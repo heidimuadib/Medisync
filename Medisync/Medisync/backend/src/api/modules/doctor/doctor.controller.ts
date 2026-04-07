@@ -4,6 +4,7 @@ import { pool } from '../../../config/database.js';
 import path from 'path';
 import { checkAndExpireAppointments } from '../patient/patient.service.js';
 import { searchICD } from './icd.service.js';
+import { socketService } from '../../../services/socket.service.js';
 
 export const getDoctorAppointments = async (req: Request, res: Response) => {
   try {
@@ -1155,9 +1156,10 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
 
     // 5. Emit socket event for real-time dashboard/calendar refresh
     try {
-      const io = (global as any).io;
-      if (io) {
-        // Emit to all relevant doctor rooms to ensure both Dashboard and Calendar refresh
+      socketService.broadcastMedicalRecordCreated(patientId, record);
+      
+      // Notify doctor rooms for follow-up appt
+      if (follow_up_date) {
         const doctorRooms = [
           `queue:doctor:${doctorUserId}`,
           `appointment:doctor:${doctorUserId}`,
@@ -1165,22 +1167,22 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
         ];
         
         doctorRooms.forEach(room => {
-          io.to(room).emit('appointment:created', {
+          socketService.emitToRoom(room, 'appointment:created', {
             patientId,
             recordId: record.record_id,
             followUpDate: follow_up_date,
             message: 'New follow-up appointment created'
           });
         });
-        
-        // Also emit global update for any list listeners
-        io.emit('appointment:global_update', {
-          doctorId: actualDoctorId,
-          patientId
-        });
       }
+      
+      // Also emit global update
+      socketService.emitGlobal('appointment:global_update', {
+        doctorId: actualDoctorId,
+        patientId
+      });
     } catch (socketError) {
-      console.error('[Socket] Failed to emit appointment:created:', socketError);
+      console.error('[Socket] Failed to broadcast records/appointments:', socketError);
     }
 
     res.status(201).json(record);
@@ -1364,30 +1366,27 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
 
     // 3. Emit socket event for real-time dashboard/calendar refresh
     try {
-      const io = (global as any).io;
-      if (io) {
-        // Emit to all relevant doctor rooms to ensure both Dashboard and Calendar refresh
-        const doctorRooms = [
-          `queue:doctor:${doctorUserId}`,
-          `appointment:doctor:${doctorUserId}`,
-          `user:${doctorUserId}`
-        ];
+      // Re-use current socket service methods
+      const doctorRooms = [
+        `queue:doctor:${doctorUserId}`,
+        `appointment:doctor:${doctorUserId}`,
+        `user:${doctorUserId}`
+      ];
 
-        doctorRooms.forEach(room => {
-          io.to(room).emit('appointment:updated', {
-            patientId,
-            recordId,
-            followUpDate: follow_up_date,
-            message: 'Follow-up appointment updated'
-          });
+      doctorRooms.forEach(room => {
+        socketService.emitToRoom(room, 'appointment:updated', {
+          patientId,
+          recordId,
+          followUpDate: follow_up_date,
+          message: 'Follow-up appointment updated'
         });
-        
-        // Also emit global update for any list listeners
-        io.emit('appointment:global_update', {
-          doctorId: actualDoctorId,
-          patientId
-        });
-      }
+      });
+      
+      // Also emit global update
+      socketService.emitGlobal('appointment:global_update', {
+        doctorId: actualDoctorId,
+        patientId
+      });
     } catch (socketError) {
       console.error('[Socket] Failed to emit appointment:updated:', socketError);
     }

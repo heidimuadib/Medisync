@@ -1,10 +1,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getDashboardStats, getRecentUsers, getAllDoctors } from '../../../services/adminService';
+import { useSocket } from '../../../context/SocketContext';
 
 export interface DashboardStats {
   totalUsers: number;
   totalDoctors: number;
   totalPatients: number;
+  totalRegisteredPatients: number;
+  patientsWithRecords: number;
   totalAppointments: number;
   pendingAppointments: number;
   todayAppointments: number;
@@ -52,6 +55,8 @@ export function useAdminDashboard(filters: {doctorId?: string, month?: number, y
     totalUsers: 0,
     totalDoctors: 0,
     totalPatients: 0,
+    totalRegisteredPatients: 0,
+    patientsWithRecords: 0,
     totalAppointments: 0,
     pendingAppointments: 0,
     todayAppointments: 0,
@@ -73,6 +78,7 @@ export function useAdminDashboard(filters: {doctorId?: string, month?: number, y
   const [recentUsers, setRecentUsers] = useState<AdminUserRow[]>([]);
   const [allDoctors, setAllDoctors] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const { socket, isConnected } = useSocket();
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
@@ -117,6 +123,33 @@ export function useAdminDashboard(filters: {doctorId?: string, month?: number, y
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
+  
+  // Real-time updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    const handleUpdate = () => {
+      fetchDashboardData();
+    };
+
+    socket.on('patient:vitals_recorded', handleUpdate);
+    socket.on('medical_record:created', handleUpdate);
+    socket.on('patient:created', handleUpdate);
+    socket.on('user:status_changed', handleUpdate);
+    socket.on('appointment:global_update', handleUpdate);
+    socket.on('join', (data: any) => {
+       if (data.room === 'staff:all') { }
+    });
+
+    // Join staff:all room to receive these broadcasts
+    socket.emit('join', { room: 'staff:all' });
+
+    return () => {
+      socket.off('patient:vitals_recorded', handleUpdate);
+      socket.off('medical_record:created', handleUpdate);
+      socket.off('appointment:global_update', handleUpdate);
+    };
+  }, [socket, isConnected, fetchDashboardData]);
 
   return { stats, recentUsers, allDoctors, loading, fetchDashboardData };
 }

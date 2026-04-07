@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
 import { appointmentService } from '../../../services/appointment.service';
-import { AppointmentStatus } from '../../../types/appointment.types';
+import { AppointmentStatus, StaffAppointment } from '../../../types/appointment.types';
 import { useAdminDoctors, AdminDoctorSummary } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
 import { useSocket } from '../../../context/SocketContext';
 export type { AdminDoctorSummary };
@@ -100,7 +100,7 @@ export function useAdminAppointments() {
   // Appointments - dynamically fetch from appointments DB table
   // Using extended date range to fetch appointments from past 6 months to future 12 months
   // This ensures appointments outside current month are visible in all views
-  const { data: appointmentsResponse, isLoading: loadingAppointments, error: appointmentsError, refetch: refetchAppointments } = useQuery({
+  const { data: appointmentsResponse, isLoading: loadingAppointments, error: appointmentsError, refetch: refetchAppointments } = useQuery<StaffAppointment[]>({
     queryKey: ['admin-appt-appointments', selectedDoctorId, selectedStatus, extendedDateRange.dateFrom, extendedDateRange.dateTo],
     queryFn: async () => {
       try {

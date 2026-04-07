@@ -124,7 +124,7 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     
     // User counts: filter by gender only for patients; otherwise, count all active users
     let users;
-    let patients;
+    let registeredPatients;
     let doctors;
     if (gender) {
       // Total Users (filtered for patients by gender, plus ALL other users)
@@ -133,8 +133,8 @@ export const getDashboardStats = async (req: Request, res: Response) => {
         LEFT JOIN patients p ON u.id = p.user_id
         WHERE u.is_active = true AND (p.gender = $1 OR p.gender IS NULL)
       `, [gender]);
-      // Patients (filtered by gender only)
-      patients = await pool.query(`
+      // Registered Patients (filtered by gender only)
+      registeredPatients = await pool.query(`
         SELECT COUNT(*) as count FROM users u
         LEFT JOIN patients p ON u.id = p.user_id
         WHERE u.role = 'PATIENT' AND u.is_active = true AND p.gender = $1
@@ -142,7 +142,7 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     } else {
       // No gender filter: count all
       users = await pool.query(`SELECT COUNT(*) as count FROM users WHERE is_active = true`);
-      patients = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'PATIENT' AND is_active = true`);
+      registeredPatients = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'PATIENT' AND is_active = true`);
     }
     // Doctors: DO NOT filter by gender
     doctors = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'DOCTOR' AND is_active = true`);
@@ -153,6 +153,12 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     const totalMedicalRecords = await pool.query(`SELECT COUNT(*) as count FROM medical_records`);
     const todayMedicalRecords = await pool.query(`SELECT COUNT(*) as count FROM medical_records WHERE DATE(created_at) = CURRENT_DATE`);
     const todayVitals = await pool.query(`SELECT COUNT(*) as count FROM patient_vitals WHERE DATE(created_at) = CURRENT_DATE`);
+
+    // Total Patients (including dependents/walk-ins - absolute count of patients table)
+    const totalPatients = await pool.query(`SELECT COUNT(*) as count FROM patients`);
+    
+    // Patients with Records (distinct patient_id in medical_records)
+    const patientsWithRecords = await pool.query(`SELECT COUNT(DISTINCT patient_id) as count FROM medical_records`);
 
     // Range-based User counts
     const todayUsers = await pool.query(`SELECT COUNT(*) as count FROM users WHERE is_active = true AND DATE(created_at) = CURRENT_DATE`);
@@ -321,7 +327,9 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     res.json({
       totalUsers: parseInt(users.rows[0].count),
       totalDoctors: parseInt(doctors.rows[0].count),
-      totalPatients: parseInt(patients.rows[0].count),
+      totalRegisteredPatients: parseInt(registeredPatients.rows[0].count),
+      totalPatients: parseInt(totalPatients.rows[0].count || '0'),
+      patientsWithRecords: parseInt(patientsWithRecords.rows[0].count || '0'),
       totalStaff: parseInt(staff.rows[0].count),
       totalMedicalRecords: parseInt(totalMedicalRecords.rows[0].count),
       todayMedicalRecords: parseInt(todayMedicalRecords.rows[0].count),

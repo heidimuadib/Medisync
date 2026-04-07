@@ -1323,6 +1323,14 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
           [null, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, patientEmail || null]
         );
         primaryPatientId = insPrimary.rows[0].id;
+        
+        // Broadcast new patient profile
+        try {
+          const { socketService } = await import('../../../services/socket.service.js');
+          socketService.broadcastPatientCreated(insPrimary.rows[0]);
+        } catch (socketErr) {
+          console.warn('[Socket] Failed to broadcast patient created:', socketErr);
+        }
       }
     }
 
@@ -1432,6 +1440,14 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         [patientUserId, dependent_first_name, dependent_middle_name || null, dependent_last_name, dependent_phone || null, dependent_gender, dependent_dob, dependent_address || null, dependent_relationship]
       );
       const dependentPatientId = insDep.rows[0].id;
+      
+      // Broadcast new patient profile
+      try {
+        const { socketService } = await import('../../../services/socket.service.js');
+        socketService.broadcastPatientCreated(insDep.rows[0]);
+      } catch (socketErr) {
+        console.warn('[Socket] Failed to broadcast patient created:', socketErr);
+      }
       
       // Check for duplicate appointment for dependent on same day
       const duplicateCheck = await pool.query(

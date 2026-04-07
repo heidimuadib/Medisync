@@ -32,6 +32,93 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
         <Typography variant="subtitle1" sx={{ 
           fontWeight: 700, 
           color: '#0f172a',
+          mb: 2,
+          fontSize: '1rem'
+        }}>
+          Account Details
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <FormControl fullWidth>
+              <InputLabel sx={{ fontWeight: 600 }}>Role *</InputLabel>
+              <Select
+                value={formData.role}
+                onChange={onChange('role')}
+                label="Role *"
+                sx={{
+                  bgcolor: 'white',
+                  borderRadius: 2,
+                  '&:hover': {
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#0ea5e9'
+                    }
+                  },
+                  '&.Mui-focused': {
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#0ea5e9',
+                      borderWidth: '2px'
+                    }
+                  }
+                }}
+              >
+                <MenuItem value="INVENTORY_ADMIN">Inventory Admin</MenuItem>
+                <MenuItem value="POS_ADMIN">POS Admin</MenuItem>
+                <MenuItem value="DOCTOR">Doctor</MenuItem>
+                <MenuItem value="PATIENT">Patient</MenuItem>
+                <MenuItem value="STAFF">Staff</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
+          {formData.role === 'STAFF' && (
+            <Grid item xs={12} md={6}>
+              <FormControl 
+                fullWidth
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    bgcolor: 'white',
+                    borderRadius: 2,
+                    '&:hover': {
+                      '& .MuiOutlinedInput-notchedOutline': {
+                        borderColor: '#0ea5e9'
+                      }
+                    },
+                    '&.Mui-focused': {
+                      '& .MuiOutlinedInput-notchedOutline': {
+                        borderColor: '#0ea5e9',
+                        borderWidth: '2px'
+                      }
+                    }
+                  }
+                }}
+              >
+                <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor</InputLabel>
+                <Select
+                  value={formData.assigned_doctor_id || ''}
+                  label="Assigned Doctor"
+                  onChange={onChange('assigned_doctor_id')}
+                >
+                  <MenuItem value="">None / Not assigned</MenuItem>
+                  {doctors.map((doc: any) => (
+                    <MenuItem key={doc.id} value={doc.id}>
+                      {doc.first_name} {doc.last_name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+          )}
+        </Grid>
+      </Box>
+
+      <Box sx={{ 
+        p: 2.5, 
+        bgcolor: '#f8fafc', 
+        borderRadius: 2, 
+        border: '1px solid #e5e7eb' 
+      }}>
+        <Typography variant="subtitle1" sx={{ 
+          fontWeight: 700, 
+          color: '#0f172a',
           mb: 2.5,
           fontSize: '1rem'
         }}>
@@ -283,93 +370,6 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
           />
         </Grid>
       </Grid>
-      </Box>
-      <Box sx={{ 
-        mt: 3, 
-        p: 2.5, 
-        bgcolor: '#f8fafc', 
-        borderRadius: 2, 
-        border: '1px solid #e5e7eb' 
-      }}>
-        <Typography variant="subtitle1" sx={{ 
-          fontWeight: 700, 
-          color: '#0f172a',
-          mb: 2,
-          fontSize: '1rem'
-        }}>
-          Account Details
-        </Typography>
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <FormControl fullWidth>
-              <InputLabel sx={{ fontWeight: 600 }}>Role *</InputLabel>
-              <Select
-                value={formData.role}
-                onChange={onChange('role')}
-                label="Role *"
-                sx={{
-                  bgcolor: 'white',
-                  borderRadius: 2,
-                  '&:hover': {
-                    '& .MuiOutlinedInput-notchedOutline': {
-                      borderColor: '#0ea5e9'
-                    }
-                  },
-                  '&.Mui-focused': {
-                    '& .MuiOutlinedInput-notchedOutline': {
-                      borderColor: '#0ea5e9',
-                      borderWidth: '2px'
-                    }
-                  }
-                }}
-              >
-                <MenuItem value="INVENTORY_ADMIN">Inventory Admin</MenuItem>
-                <MenuItem value="POS_ADMIN">POS Admin</MenuItem>
-                <MenuItem value="DOCTOR">Doctor</MenuItem>
-                <MenuItem value="PATIENT">Patient</MenuItem>
-                <MenuItem value="STAFF">Staff</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-          {formData.role === 'STAFF' && (
-            <Grid item xs={12} md={6}>
-              <FormControl 
-                fullWidth
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    bgcolor: 'white',
-                    borderRadius: 2,
-                    '&:hover': {
-                      '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: '#0ea5e9'
-                      }
-                    },
-                    '&.Mui-focused': {
-                      '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: '#0ea5e9',
-                        borderWidth: '2px'
-                      }
-                    }
-                  }
-                }}
-              >
-                <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor</InputLabel>
-                <Select
-                  value={formData.assigned_doctor_id || ''}
-                  label="Assigned Doctor"
-                  onChange={onChange('assigned_doctor_id')}
-                >
-                  <MenuItem value="">None / Not assigned</MenuItem>
-                  {doctors.map((doc: any) => (
-                    <MenuItem key={doc.id} value={doc.id}>
-                      {doc.first_name} {doc.last_name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-          )}
-        </Grid>
       </Box>
     </>
   );

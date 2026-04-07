@@ -509,6 +509,50 @@ class SocketService {
       console.error('❌ Error broadcasting vitals recorded:', error);
     }
   }
+
+  // Broadcast when a medical record is created
+  broadcastMedicalRecordCreated(patientId: string, record: any) {
+    if (!this.io) {
+      return;
+    }
+
+    try {
+      const payload = {
+        patientId,
+        record,
+        timestamp: new Date().toISOString(),
+        ts: Date.now(),
+      };
+
+      // Broadcast to staff room only (Admin/Superadmin are in this room)
+      this.io.to('staff:all').emit('medical_record:created', payload);
+      
+      // Also broadcast to the patient user room
+      this.io.to(`user:${patientId}`).emit('medical_record:created', payload);
+    } catch (error) {
+      console.error('❌ Error broadcasting medical record creation:', error);
+    }
+  }
+
+  // Broadcast when a patient profile is created (Table level)
+  broadcastPatientCreated(patient: any) {
+    if (!this.io) {
+      return;
+    }
+
+    try {
+      const payload = {
+        patient,
+        timestamp: new Date().toISOString(),
+        ts: Date.now(),
+      };
+
+      // Broadcast to staff room
+      this.io.to('staff:all').emit('patient:created', payload);
+    } catch (error) {
+      console.error('❌ Error broadcasting patient creation:', error);
+    }
+  }
 }
 
 // Export singleton instance
