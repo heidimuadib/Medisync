@@ -104,12 +104,13 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
         border: '1px solid rgba(255, 255, 255, 0.4)',
         background: 'rgba(255, 255, 255, 0.65)',
         backdropFilter: 'blur(16px)',
-        overflow: 'hidden',
+        overflow: 'auto',
         boxShadow: '0 8px 32px rgba(0,0,0,0.04)',
+        flex: 1,
       }}
     >
-      <Table sx={{ minWidth: 800 }}>
-        <TableHead sx={{ bgcolor: '#f8fafc' }}>
+      <Table stickyHeader sx={{ minWidth: 800, '& .MuiTableCell-head': { bgcolor: '#f8fafc', zIndex: 2 } }}>
+        <TableHead>
           <TableRow>
             <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Patient Name</TableCell>
             <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Recent Doctor</TableCell>

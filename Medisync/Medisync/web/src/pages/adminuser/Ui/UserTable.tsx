@@ -176,12 +176,35 @@ export default function UserTable({
                   </Box>
                 </TableCell>
                 <TableCell sx={{ py: 2 }}>
-                  <Typography variant="body2" sx={{ 
-                    color: '#475569',
-                    fontSize: '0.875rem'
-                  }}>
-                    {user.email}
-                  </Typography>
+                  {(user as any).is_walkin ? (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Chip 
+                        label="Walk-in" 
+                        size="small" 
+                        sx={{ 
+                          bgcolor: '#fef3c7', 
+                          color: '#92400e', 
+                          fontWeight: 700, 
+                          fontSize: '0.7rem',
+                          height: 22,
+                          borderRadius: '6px',
+                          border: '1px solid #fde68a'
+                        }} 
+                      />
+                      {user.email && (
+                        <Typography variant="body2" sx={{ color: '#475569', fontSize: '0.8rem' }}>
+                          {user.email}
+                        </Typography>
+                      )}
+                    </Box>
+                  ) : (
+                    <Typography variant="body2" sx={{ 
+                      color: '#475569',
+                      fontSize: '0.875rem'
+                    }}>
+                      {user.email}
+                    </Typography>
+                  )}
                 </TableCell>
                 <TableCell sx={{ py: 2 }}>
                   <Typography variant="body2" sx={{ 
@@ -223,22 +246,24 @@ export default function UserTable({
                         <EditIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    <Tooltip title={user.is_active ? 'Deactivate User' : 'Activate User'} arrow>
-                      <IconButton 
-                        size="small" 
-                        onClick={() => onDeleteUser(user)} 
-                        sx={{
-                          color: user.is_active ? '#ef4444' : '#22c55e',
-                          '&:hover': {
-                            bgcolor: user.is_active ? '#fef2f2' : '#ecfdf3',
-                            transform: 'scale(1.1)'
-                          },
-                          transition: 'all 0.2s ease'
-                        }}
-                      >
-                        <PowerSettingsNewIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
+                    {!(user as any).is_walkin && (
+                      <Tooltip title={user.is_active ? 'Deactivate User' : 'Activate User'} arrow>
+                        <IconButton 
+                          size="small" 
+                          onClick={() => onDeleteUser(user)} 
+                          sx={{
+                            color: user.is_active ? '#ef4444' : '#22c55e',
+                            '&:hover': {
+                              bgcolor: user.is_active ? '#fef2f2' : '#ecfdf3',
+                              transform: 'scale(1.1)'
+                            },
+                            transition: 'all 0.2s ease'
+                          }}
+                        >
+                          <PowerSettingsNewIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </Box>
                 </TableCell>
               </TableRow>

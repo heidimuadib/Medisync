@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Box, FormControl, InputLabel, MenuItem, Select } from '@mui/material';
+import { Box, FormControl, InputLabel, MenuItem, Select, SxProps, Theme } from '@mui/material';
 import axios from 'axios';
 
 const PSGC_API = 'https://psgc.gitlab.io/api';
@@ -20,9 +20,10 @@ interface Props {
   onChange: (val: AddressValue) => void;
   required?: boolean;
   compact?: boolean; // When true, Province and City are on same row
+  sx?: SxProps<Theme>;
 }
 
-export default function PhilippineAddressSelector({ value, onChange, required, compact = false }: Props) {
+export default function PhilippineAddressSelector({ value, onChange, required, compact = false, sx }: Props) {
   const [provinces, setProvinces] = useState<Province[]>([]);
   const [cities, setCities] = useState<City[]>([]);
   const [barangays, setBarangays] = useState<Barangay[]>([]);
@@ -109,7 +110,7 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', gap: 2 }}>
-          <FormControl sx={{ flex: 1 }} required={required}>
+          <FormControl sx={{ flex: 1, ...sx }} required={required}>
             <InputLabel>Province</InputLabel>
             <Select
               label="Province"
@@ -123,7 +124,7 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
               ))}
             </Select>
           </FormControl>
-          <FormControl sx={{ flex: 1 }} required={required}>
+          <FormControl sx={{ flex: 1, ...sx }} required={required}>
             <InputLabel>City / Municipality</InputLabel>
             <Select
               label="City / Municipality"
@@ -139,7 +140,7 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
             </Select>
           </FormControl>
         </Box>
-        <FormControl fullWidth required={required}>
+        <FormControl fullWidth required={required} sx={sx}>
           <InputLabel>Barangay</InputLabel>
           <Select
             label="Barangay"
@@ -160,7 +161,7 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
 
   return (
     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-      <FormControl sx={{ minWidth: 220 }} required={required}>
+      <FormControl sx={{ minWidth: 220, ...sx }} required={required}>
         <InputLabel>Province</InputLabel>
         <Select
           label="Province"
@@ -174,7 +175,7 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
           ))}
         </Select>
       </FormControl>
-      <FormControl sx={{ minWidth: 240 }} required={required}>
+      <FormControl sx={{ minWidth: 240, ...sx }} required={required}>
         <InputLabel>City / Municipality</InputLabel>
         <Select
           label="City / Municipality"
@@ -189,7 +190,7 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
           ))}
         </Select>
       </FormControl>
-      <FormControl sx={{ minWidth: 240 }} required={required}>
+      <FormControl sx={{ minWidth: 240, ...sx }} required={required}>
         <InputLabel>Barangay</InputLabel>
         <Select
           label="Barangay"

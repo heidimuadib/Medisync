@@ -105,10 +105,24 @@ export default function POSDashboardCards({ stats, isSuperadmin }: { stats: any;
           >
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1, mb: 1.5 }}>
               <Box>
-                <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.2, fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <Typography variant="body2" sx={{ 
+                  opacity: 0.9, 
+                  mb: 0.2, 
+                  fontWeight: 700, 
+                  fontSize: '0.7rem', 
+                  textTransform: 'uppercase', 
+                  letterSpacing: '0.05em',
+                  fontFamily: "'Outfit', 'Inter', sans-serif"
+                }}>
                   {card.label}
                 </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.2, fontSize: '1.4rem', letterSpacing: '-0.02em' }}>
+                <Typography variant="h4" sx={{ 
+                  fontWeight: 900, 
+                  mb: 0.2, 
+                  fontSize: '1.4rem', 
+                  letterSpacing: '-0.02em',
+                  fontFamily: "'Outfit', 'Inter', sans-serif"
+                }}>
                   {card.value}
                 </Typography>
               </Box>
@@ -129,7 +143,17 @@ export default function POSDashboardCards({ stats, isSuperadmin }: { stats: any;
                 {card.icon}
               </Box>
             </Box>
-            <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '0.62rem', fontWeight: 500, mt: 'auto', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            <Typography variant="caption" sx={{ 
+              opacity: 0.8, 
+              fontSize: '0.62rem', 
+              fontWeight: 500, 
+              mt: 'auto', 
+              display: '-webkit-box', 
+              WebkitLineClamp: 1, 
+              WebkitBoxOrient: 'vertical', 
+              overflow: 'hidden',
+              fontFamily: "'Outfit', 'Inter', sans-serif"
+            }}>
               {card.bottomText}
             </Typography>
           </Paper>

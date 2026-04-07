@@ -2,6 +2,8 @@ import React from 'react';
 import { Typography, Box, Alert, LinearProgress } from '@mui/material';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminUser, AdminUser as AdminUserType, CreateUserData } from '../logic/useAdminUser';
+import { useQueryClient } from '@tanstack/react-query';
+import api from '../../../services/api';
 import UserToolbar from '../Ui/UserToolbar';
 import UserTable from '../Ui/UserTable';
 import UserForm from '../Ui/UserForm';
@@ -9,6 +11,7 @@ import DeleteUserDialog from '../Ui/DeleteUserDialog';
 
 export default function AdminUserPage() {
   const { user: currentUser } = useAuth();
+  const queryClient = useQueryClient();
   const {
     users,
     allUsers,
@@ -60,14 +63,45 @@ export default function AdminUserPage() {
 
   return (
     <Box sx={{
-      bgcolor: '#f8fafc',
+      background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)',
       minHeight: '100vh',
       height: '100%',
       display: 'flex',
       flexDirection: 'column',
       position: 'relative',
-      overflow: 'hidden'
+      overflow: 'hidden',
+      fontFamily: "'Outfit', 'Inter', sans-serif"
     }}>
+      {/* Modern Background Effects */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <style>{`
+          @keyframes slide {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(40px, 40px); }
+          }
+          @keyframes breathe {
+            0%, 100% { transform: scale(1); opacity: 0.12; }
+            50% { transform: scale(1.1); opacity: 0.2; }
+          }
+        `}</style>
+        <Box sx={{ 
+          position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
+          opacity: 0.08,
+          backgroundImage: 'radial-gradient(#3b82f6 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          animation: 'slide 60s linear infinite'
+        }} />
+        <Box sx={{ 
+          position: 'absolute', top: '-10%', left: '-5%', width: '50%', height: '50%', 
+          borderRadius: '50%', background: 'radial-gradient(circle, rgba(59,130,246,0.25) 0%, transparent 70%)', 
+          filter: 'blur(80px)', animation: 'breathe 15s infinite ease-in-out' 
+        }} />
+        <Box sx={{ 
+          position: 'absolute', bottom: '-10%', right: '-5%', width: '50%', height: '50%', 
+          borderRadius: '50%', background: 'radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)', 
+          filter: 'blur(80px)', animation: 'breathe 18s infinite ease-in-out reverse' 
+        }} />
+      </Box>
       {/* Fixed Header - Not Scrollable */}
       <Box sx={{
         position: 'sticky',
@@ -119,7 +153,14 @@ export default function AdminUserPage() {
         onClose={handleCloseForm}
         onSubmit={async (userData) => {
           if (selectedUser) {
-            updateUserMutation.mutate({ userId: selectedUser.id, userData });
+            if ((selectedUser as any).is_walkin && (selectedUser as any).patient_id) {
+              // Walk-in patient: update directly in patients table
+              await api.put(`/admin/patients/walkin/${(selectedUser as any).patient_id}`, userData);
+              handleCloseForm();
+              queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+            } else {
+              updateUserMutation.mutate({ userId: selectedUser.id, userData });
+            }
           } else {
             createUserMutation.mutate(userData as CreateUserData);
           }

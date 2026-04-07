@@ -27,6 +27,13 @@ export default function AdminDashboard() {
   });
   const [userFilter] = React.useState({ gender: '' });
   
+  const [currentTime, setCurrentTime] = React.useState(new Date());
+
+  React.useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  
   // Dashboard system stats from backend
   const { stats, loading } = useAdminDashboard(filter, userFilter);
 
@@ -127,29 +134,48 @@ export default function AdminDashboard() {
         <Box sx={{
           bgcolor: 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(24px)',
-          borderRadius: '24px',
-          boxShadow: '0 4px 24px -1px rgba(0, 0, 0, 0.05)',
+          borderRadius: '20px',
+          boxShadow: '0 4px 20px -1px rgba(0, 0, 0, 0.05)',
           border: '1px solid rgba(255, 255, 255, 0.6)',
-          p: { xs: 3, md: 4 },
+          p: { xs: 2.5, md: 3 },
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           transition: 'all 0.3s ease',
         }}>
           <Box>
-            <Typography variant="h3" sx={{
+            <Typography variant="h4" sx={{
               fontWeight: 900,
               background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
-              mb: 1,
-              letterSpacing: '-0.03em'
+              mb: 0.5,
+              letterSpacing: '-0.02em'
             }}>
               Global Command Center
             </Typography>
-            <Typography variant="subtitle1" sx={{ color: '#64748b', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981', boxShadow: '0 0 12px #10b981' }} />
+            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981', boxShadow: '0 0 10px #10b981' }} />
               Real-time snapshot of MediSync operations
+            </Typography>
+          </Box>
+
+          <Box sx={{ textAlign: 'right', display: { xs: 'none', sm: 'block' } }}>
+            <Typography variant="h5" sx={{ 
+              fontWeight: 800, 
+              color: '#0f172a',
+              lineHeight: 1.2,
+              letterSpacing: '-0.01em'
+            }}>
+              {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
+            </Typography>
+            <Typography variant="subtitle2" sx={{ 
+              color: '#64748b', 
+              fontWeight: 700, 
+              textTransform: 'uppercase', 
+              letterSpacing: '0.05em' 
+            }}>
+              {currentTime.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
             </Typography>
           </Box>
         </Box>
@@ -191,35 +217,8 @@ export default function AdminDashboard() {
                 <Box sx={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
                     <Typography variant="h6" sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5, letterSpacing: '0.02em', color: '#e2e8f0' }}>
-                      <MonitorHeartIcon sx={{ color: '#8b5cf6', fontSize: 28 }} /> CLINICAL THROUGHPUT HUB
+                      <LocalHospitalIcon sx={{ color: '#8b5cf6', fontSize: 28 }} /> CLINICAL OPERATIONS CENTER
                     </Typography>
-                    <Box 
-                      onClick={() => navigate('/admin-staff-queue')}
-                      sx={{ 
-                        px: 2, 
-                        py: 0.8, 
-                        borderRadius: '12px', 
-                        bgcolor: 'rgba(255,255,255,0.05)', 
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        color: '#94a3b8',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        transition: 'all 0.2s ease',
-                        '&:hover': {
-                          bgcolor: 'rgba(139, 92, 246, 0.1)',
-                          borderColor: '#8b5cf6',
-                          color: '#8b5cf6'
-                        }
-                      }}
-                    >
-                      View Live Floor <ArrowForwardIcon sx={{ fontSize: 14 }} />
-                    </Box>
                   </Box>
 
                   <Grid container spacing={3} sx={{ flex: 1, alignItems: 'stretch' }}>
@@ -243,7 +242,7 @@ export default function AdminDashboard() {
                         </Box>
                         
                         <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', mb: 1.5 }}>
-                          Daily Volume Progress
+                          System Traffic Throughput
                         </Typography>
                         
                         <Box>
@@ -284,7 +283,7 @@ export default function AdminDashboard() {
                           justifyContent: 'space-between'
                         }}>
                           <Box>
-                            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Waiting Volume</Typography>
+                            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>ACTIVE QUEUE LOAD</Typography>
                             <Typography variant="h4" sx={{ fontWeight: 900, color: '#f59e0b' }}>
                               {queueData.filter(q => q.status === 'WAITING').length}
                             </Typography>
@@ -302,12 +301,12 @@ export default function AdminDashboard() {
                           flexDirection: 'column',
                           justifyContent: 'center'
                         }}>
-                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>Patient Wait Time</Typography>
+                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>Live Clinical Sessions</Typography>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                             <Typography variant="h4" sx={{ fontWeight: 900, color: '#38bdf8' }}>
-                              {avgWaitTime}
+                              {queueData.filter(q => q.status === 'SERVING' || q.status === 'CALLING').length}
                             </Typography>
-                            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 700 }}>Average Today</Typography>
+                            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 700 }}>Active Consultations</Typography>
                           </Box>
                         </Box>
                       </Box>

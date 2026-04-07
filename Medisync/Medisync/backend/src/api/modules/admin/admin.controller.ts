@@ -424,6 +424,8 @@ export const getAllUsers = async (req: Request, res: Response) => {
         u.created_at,
         u.updated_at,
         u.is_active,
+        FALSE as is_walkin,
+        NULL as patient_id,
         COALESCE(
           (SELECT d.first_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
           (SELECT p.first_name FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
@@ -481,9 +483,57 @@ export const getAllUsers = async (req: Request, res: Response) => {
           updated_at: user.updated_at,
           assigned_doctor_id: user.assigned_doctor_id || null,
           is_active: user.is_active !== false,
+          is_walkin: false,
+          patient_id: null,
         });
       }
     });
+    
+    // Include walk-in patients (patients with no user account) when filtering by PATIENT or all roles
+    const upperRole = role ? role.toUpperCase() : null;
+    if (!upperRole || upperRole === 'PATIENT') {
+      const walkinQuery = `
+        SELECT 
+          p.id as patient_id,
+          p.first_name,
+          p.middle_name,
+          p.last_name,
+          p.phone_number as phone,
+          p.gender,
+          p.date_of_birth,
+          p.address,
+          p.email,
+          p.relationship_to_user,
+          p.created_at,
+          p.updated_at
+        FROM patients p
+        WHERE p.user_id IS NULL
+        ORDER BY p.created_at DESC
+      `;
+      const walkinResult = await pool.query(walkinQuery);
+      
+      walkinResult.rows.forEach(patient => {
+        const syntheticId = `walkin-${patient.patient_id}`;
+        if (!userMap.has(syntheticId)) {
+          userMap.set(syntheticId, {
+            id: syntheticId,
+            patient_id: patient.patient_id,
+            email: patient.email || null,
+            first_name: patient.first_name || '',
+            middle_name: patient.middle_name || null,
+            last_name: patient.last_name || '',
+            phone: patient.phone || null,
+            role: 'PATIENT',
+            created_at: patient.created_at,
+            updated_at: patient.updated_at,
+            assigned_doctor_id: null,
+            is_active: true,
+            is_walkin: true,
+            relationship_to_user: patient.relationship_to_user || null,
+          });
+        }
+      });
+    }
     
     const formattedUsers = Array.from(userMap.values());
     
@@ -517,10 +567,11 @@ export const getUserById = async (req: Request, res: Response) => {
           u.email
         ) as full_name,
         d.first_name as doctor_first, d.middle_name as doctor_mid, d.last_name as doctor_last, d.phone_number as doctor_phone, d.specialization as doctor_specialization, d.license_number as doctor_license, d.ptr, d.gender as doctor_gender, d.date_of_birth as doctor_dob, d.address as doctor_address, d.clinic as doctor_clinic, d.consultation_fee as doctor_fee, d.bio as doctor_bio, d.education as doctor_edu,
-        s.first_name as staff_first, s.middle_name as staff_mid, s.last_name as staff_last, s.phone_number as staff_phone, s.employee_id, s.department, s.job_title, s.hire_date, s.salary, s.gender as staff_gender, s.date_of_birth as staff_dob, s.address as staff_address
+        s.first_name as staff_first, s.middle_name as staff_mid, s.last_name as staff_last, s.phone_number as staff_phone, s.employee_id, s.department, s.job_title, s.hire_date, s.salary, s.gender as staff_gender, s.date_of_birth as staff_dob, s.address as staff_address,
+        p.first_name as patient_first, p.middle_name as patient_mid, p.last_name as patient_last, p.phone_number as patient_phone, p.gender as patient_gender, p.date_of_birth as patient_dob, p.address as patient_address
       FROM users u
       LEFT JOIN doctors d ON u.id = d.user_id
-      LEFT JOIN patients p ON u.id = p.user_id
+      LEFT JOIN patients p ON u.id = p.user_id AND (p.relationship_to_user = 'SELF' OR p.relationship_to_user IS NULL)
       LEFT JOIN staff s ON u.id = s.user_id
       WHERE u.id = $1
     `;
@@ -537,12 +588,12 @@ export const getUserById = async (req: Request, res: Response) => {
       id: user.id,
       email: user.email,
       first_name: user.full_name.split(' ')[0] || '',
-      last_name: user.role === 'DOCTOR' ? (user.doctor_last || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_last || '') : (user.full_name.split(' ').slice(1).join(' ') || ''),
-      middle_name: user.role === 'DOCTOR' ? (user.doctor_mid || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_mid || '') : null,
-      phone: user.role === 'DOCTOR' ? (user.doctor_phone || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_phone || '') : null,
-      gender: user.role === 'DOCTOR' ? (user.doctor_gender || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_gender || '') : null,
-      date_of_birth: user.role === 'DOCTOR' ? (user.doctor_dob || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_dob || null) : null,
-      address: user.role === 'DOCTOR' ? (user.doctor_address || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_address || null) : null,
+      last_name: user.role === 'DOCTOR' ? (user.doctor_last || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_last || '') : (user.role === 'PATIENT' ? (user.patient_last || '') : (user.full_name.split(' ').slice(1).join(' ') || '')),
+      middle_name: user.role === 'DOCTOR' ? (user.doctor_mid || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_mid || '') : (user.role === 'PATIENT' ? (user.patient_mid || '') : null),
+      phone: user.role === 'DOCTOR' ? (user.doctor_phone || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_phone || '') : (user.role === 'PATIENT' ? (user.patient_phone || '') : null),
+      gender: user.role === 'DOCTOR' ? (user.doctor_gender || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_gender || '') : (user.role === 'PATIENT' ? (user.patient_gender || '') : null),
+      date_of_birth: user.role === 'DOCTOR' ? (user.doctor_dob || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_dob || null) : (user.role === 'PATIENT' ? (user.patient_dob || null) : null),
+      address: user.role === 'DOCTOR' ? (user.doctor_address || '') : (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(user.role)) ? (user.staff_address || null) : (user.role === 'PATIENT' ? (user.patient_address || null) : null),
       specialization: user.doctor_specialization || user.specialization || null,
       license_number: user.doctor_license || user.license_number || null,
       ptr: user.ptr || null,
@@ -934,6 +985,72 @@ export const updateUser = async (req: Request, res: Response) => {
   }
 };
 
+// Update a walk-in patient (patients with no user account, user_id IS NULL)
+export const updateWalkinPatient = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params; // This is the patient table ID
+    const {
+      first_name,
+      middle_name,
+      last_name,
+      phone,
+      gender,
+      date_of_birth,
+      address,
+      email,
+    } = req.body;
+
+    const sets: string[] = [];
+    const values: any[] = [];
+    let i = 1;
+    const add = (col: string, val: any) => {
+      if (val !== undefined) {
+        sets.push(`${col} = $${i++}`);
+        values.push(val === '' ? null : val);
+      }
+    };
+
+    add('first_name', first_name);
+    add('middle_name', middle_name);
+    add('last_name', last_name);
+    add('phone_number', phone);
+    add('gender', gender);
+    add('date_of_birth', date_of_birth);
+    add('address', address);
+    add('email', email);
+    sets.push(`updated_at = NOW()`);
+
+    if (sets.length === 1) {
+      return res.status(400).json({ message: 'No fields to update' });
+    }
+
+    const sql = `UPDATE patients SET ${sets.join(', ')} WHERE id = $${i} AND user_id IS NULL RETURNING *`;
+    const result = await pool.query(sql, [...values, id]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Walk-in patient not found' });
+    }
+
+    const patient = result.rows[0];
+    res.json({
+      id: `walkin-${patient.id}`,
+      patient_id: patient.id,
+      email: patient.email || null,
+      first_name: patient.first_name || '',
+      middle_name: patient.middle_name || null,
+      last_name: patient.last_name || '',
+      phone: patient.phone_number || null,
+      role: 'PATIENT',
+      is_walkin: true,
+      is_active: true,
+      created_at: patient.created_at,
+      updated_at: patient.updated_at,
+    });
+  } catch (error) {
+    console.error('Error updating walk-in patient:', error);
+    res.status(500).json({ message: 'Failed to update walk-in patient' });
+  }
+};
 
 export const deleteUser = async (req: Request, res: Response) => {
   try {

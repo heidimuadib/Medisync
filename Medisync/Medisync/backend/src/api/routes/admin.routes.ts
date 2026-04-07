@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, getAllMedicalRecords, getMedicalCaseHistory, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord, setUserActiveStatus, getReportData } from '../modules/admin/admin.controller.js';
+import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, getAllMedicalRecords, getMedicalCaseHistory, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord, setUserActiveStatus, getReportData, updateWalkinPatient } from '../modules/admin/admin.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
@@ -17,6 +17,7 @@ router.patch('/users/:id/active', protect, setUserActiveStatus);
 
 // Patient management routes
 router.get('/patients', protect, getAllPatients);
+router.put('/patients/walkin/:id', protect, updateWalkinPatient);
 
 // Medical records routes
 router.get('/medical-records', protect, getAllMedicalRecords);

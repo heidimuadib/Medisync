@@ -138,7 +138,7 @@ export default function POSSales() {
 
   const [timePeriod, setTimePeriod] = useState('this-month');
   const [selectedCashier, setSelectedCashier] = useState<string>('');
-  const [selectedPaymentType, setSelectedPaymentType] = useState<string>('cash');
+  const [selectedPaymentType, setSelectedPaymentType] = useState<string>('');
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
   const [trends, setTrends] = useState<Array<{ date: string; sales: number }>>([]);
@@ -432,35 +432,55 @@ export default function POSSales() {
         `}
       </style>
 
-      {/* Header Section */}
+      {/* Modern Professional Floating Header */}
       <Box sx={{
-        bgcolor: 'rgba(255, 255, 255, 0.8)',
-        backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-        p: 3,
-        boxShadow: '0 4px 30px rgba(0, 0, 0, 0.03)',
+        bgcolor: 'rgba(255, 255, 255, 0.7)',
+        backdropFilter: 'blur(20px) saturate(180%)',
+        border: '1px solid rgba(255, 255, 255, 0.5)',
+        borderRadius: '24px',
+        mx: { xs: 2, md: 3 },
+        mt: 2,
+        mb: 2,
+        p: { xs: 2.5, md: 3 },
+        boxShadow: '0 12px 32px -10px rgba(0, 0, 0, 0.08), 0 4px 12px -5px rgba(0, 0, 0, 0.03)',
         zIndex: 10,
-        position: 'relative'
+        position: 'relative',
+        fontFamily: "'Outfit', 'Inter', sans-serif"
       }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
             <Box sx={{
-              width: 48,
-              height: 48,
-              borderRadius: '12px',
+              width: 52,
+              height: 52,
+              borderRadius: '16px',
               bgcolor: '#3b82f6',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)'
+              boxShadow: '0 8px 16px -4px rgba(59, 130, 246, 0.4)'
             }}>
-              <HistoryIcon sx={{ color: '#ffffff', fontSize: 24 }} />
+              <HistoryIcon sx={{ color: '#ffffff', fontSize: 28 }} />
             </Box>
             <Box>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
+              <Typography variant="h4" sx={{ 
+                fontWeight: 900, 
+                color: '#0f172a', 
+                letterSpacing: '-0.04em',
+                fontFamily: "'Outfit', 'Inter', sans-serif",
+                fontSize: { xs: '1.5rem', md: '1.875rem' }
+              }}>
                 POS Sales
               </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
+              <Typography variant="body2" sx={{ 
+                color: '#64748b', 
+                fontWeight: 600, 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 1,
+                mt: 0.2,
+                fontFamily: "'Outfit', 'Inter', sans-serif"
+              }}>
+                <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#3b82f6' }} />
                 {isAdmin ? 'All transactions across all cashiers' : 'Your sales transactions'}
               </Typography>
             </Box>
@@ -576,6 +596,24 @@ export default function POSSales() {
                 </Select>
               </FormControl>
             )}
+
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <InputLabel>Payment Method</InputLabel>
+              <Select
+                value={selectedPaymentType}
+                onChange={(e) => setSelectedPaymentType(e.target.value)}
+                label="Payment Method"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                }}
+              >
+                <MenuItem value="">All Payments</MenuItem>
+                <MenuItem value="cash">Cash</MenuItem>
+                <MenuItem value="credit_card">Credit Card</MenuItem>
+                <MenuItem value="online">Online Payment</MenuItem>
+              </Select>
+            </FormControl>
 
 
             <Button

@@ -15,6 +15,9 @@ export interface AdminUser {
   updated_at: string;
   assigned_doctor_id?: string | null;
   ptr?: string;
+  is_walkin?: boolean;
+  patient_id?: string | null;
+  relationship_to_user?: string | null;
 }
 
 export interface CreateUserData {
@@ -120,10 +123,16 @@ export function useAdminUser() {
   }, []);
 
   const handleEditUser = useCallback(async (user: AdminUser) => {
+    // Walk-in patients don't have a users table entry, use existing data
+    if (user.is_walkin) {
+      setSelectedUser(user);
+      setIsFormOpen(true);
+      return;
+    }
     try {
       // Fetch fresh user data from the database
       const { data } = await api.get(`/admin/users/${user.id}`);
-      setSelectedUser(data);
+      setSelectedUser({ ...data, is_walkin: false });
       setIsFormOpen(true);
     } catch (error) {
       console.error('Error fetching user data:', error);

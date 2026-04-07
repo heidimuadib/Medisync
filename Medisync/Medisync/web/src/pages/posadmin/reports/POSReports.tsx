@@ -345,36 +345,98 @@ export default function POSReports() {
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: '#f8fafc' }}>
-      {/* Header */}
-      <Paper 
-        elevation={0} 
-        sx={{ 
-          p: 3, 
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
-          color: 'white',
-          boxShadow: '0 4px 20px rgba(59, 130, 246, 0.3)'
-        }}
-      >
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+    <Box sx={{ 
+      height: '100vh', 
+      display: 'flex', 
+      flexDirection: 'column', 
+      overflow: 'hidden', 
+      position: 'relative', 
+      background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)',
+      fontFamily: "'Outfit', 'Inter', sans-serif"
+    }}>
+      {/* Modern Background Effects */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <style>{`
+          @keyframes slide {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(40px, 40px); }
+          }
+          @keyframes breathe {
+            0%, 100% { transform: scale(1); opacity: 0.12; }
+            50% { transform: scale(1.1); opacity: 0.2; }
+          }
+        `}</style>
+        <Box sx={{ 
+          position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
+          opacity: 0.08,
+          backgroundImage: 'radial-gradient(#3b82f6 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          animation: 'slide 60s linear infinite'
+        }} />
+        <Box sx={{ 
+          position: 'absolute', top: '-10%', left: '-5%', width: '50%', height: '50%', 
+          borderRadius: '50%', background: 'radial-gradient(circle, rgba(59,130,246,0.25) 0%, transparent 70%)', 
+          filter: 'blur(80px)', animation: 'breathe 15s infinite ease-in-out' 
+        }} />
+        <Box sx={{ 
+          position: 'absolute', bottom: '-10%', right: '-5%', width: '50%', height: '50%', 
+          borderRadius: '50%', background: 'radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)', 
+          filter: 'blur(80px)', animation: 'breathe 18s infinite ease-in-out reverse' 
+        }} />
+      </Box>
+
+      {/* Modern Professional Floating Header */}
+      <Box sx={{ 
+        position: 'sticky', 
+        top: 20, 
+        mx: { xs: 2, md: 3 },
+        my: 2,
+        zIndex: 1000, 
+        bgcolor: 'rgba(255, 255, 255, 0.7)', 
+        backdropFilter: 'blur(24px) saturate(180%)', 
+        border: '1px solid rgba(255, 255, 255, 0.5)', 
+        borderRadius: '24px',
+        p: { xs: 2.5, md: 3 }, 
+        boxShadow: '0 12px 30px -10px rgba(0, 0, 0, 0.08), 0 4px 12px -5px rgba(0, 0, 0, 0.03)',
+        display: 'flex', 
+        flexDirection: 'column',
+        gap: 2.5
+      }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
             <Box sx={{
-              width: 56,
-              height: 56,
-              borderRadius: 3,
-              bgcolor: 'rgba(255, 255, 255, 0.2)',
+              width: 52,
+              height: 52,
+              borderRadius: '16px',
+              bgcolor: '#3b82f6',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backdropFilter: 'blur(10px)',
+              boxShadow: '0 8px 16px -4px rgba(59, 130, 246, 0.4)',
+              color: 'white'
             }}>
-              <Receipt sx={{ fontSize: 32 }} />
+              <PieChartIcon sx={{ fontSize: 28 }} />
             </Box>
             <Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, mb: 0.5 }}>
+              <Typography variant="h4" sx={{ 
+                fontWeight: 900, 
+                color: '#0f172a', 
+                letterSpacing: '-0.04em',
+                fontFamily: "'Outfit', 'Inter', sans-serif",
+                fontSize: { xs: '1.5rem', md: '1.875rem' }
+              }}>
                 POS Sales Reports
               </Typography>
-              <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 500 }}>
+              <Typography variant="body2" sx={{ 
+                color: '#64748b', 
+                fontWeight: 600, 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 1,
+                mt: 0.2,
+                fontFamily: "'Outfit', 'Inter', sans-serif"
+              }}>
+                <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981' }} />
                 {isAdmin ? 'Complete business analytics dashboard' : 'Your personal sales performance and activity'}
               </Typography>
             </Box>
@@ -383,9 +445,10 @@ export default function POSReports() {
             <IconButton 
               onClick={handleRefresh} 
               sx={{ 
-                bgcolor: 'rgba(255, 255, 255, 0.2)',
-                color: 'white',
-                '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.3)' }
+                bgcolor: 'rgba(59, 130, 246, 0.08)',
+                color: '#3b82f6',
+                border: '1px solid rgba(59, 130, 246, 0.1)',
+                '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.12)' }
               }}
             >
               <RefreshIcon />
@@ -395,12 +458,15 @@ export default function POSReports() {
               startIcon={<DownloadIcon />}
               onClick={(e) => setExportAnchor(e.currentTarget)}
               sx={{ 
-                bgcolor: 'rgba(255, 255, 255, 0.95)',
-                color: '#1e3a8a',
+                bgcolor: '#0f172a',
+                color: 'white',
                 textTransform: 'none',
-                fontWeight: 600,
+                fontWeight: 700,
                 px: 3,
-                '&:hover': { bgcolor: 'white' }
+                borderRadius: '12px',
+                height: 44,
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.2)',
+                '&:hover': { bgcolor: '#1e293b', boxShadow: '0 6px 16px rgba(15, 23, 42, 0.3)' }
               }}
             >
               Export Report
@@ -411,10 +477,11 @@ export default function POSReports() {
               onClose={() => setExportAnchor(null)}
               PaperProps={{
                 sx: {
-                  borderRadius: 2,
+                  borderRadius: 3,
                   boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
-                  border: '1px solid rgba(0,0,0,0.1)',
-                  mt: 1
+                  border: '1px solid rgba(0,0,0,0.05)',
+                  mt: 1,
+                  p: 1
                 }
               }}
             >
@@ -423,14 +490,14 @@ export default function POSReports() {
                   handleExport('pdf'); 
                   setExportAnchor(null); 
                 }}
-                sx={{ py: 1.5, px: 2 }}
+                sx={{ borderRadius: 2, py: 1.2, px: 2 }}
               >
                 <ListItemIcon>
                   <DownloadIcon sx={{ color: '#ef4444' }} />
                 </ListItemIcon>
                 <ListItemText 
                   primary="Export as PDF" 
-                  primaryTypographyProps={{ fontWeight: 600 }}
+                  primaryTypographyProps={{ fontWeight: 700, fontFamily: "'Outfit', sans-serif" }}
                 />
               </MenuItem>
               <MenuItem 
@@ -438,22 +505,22 @@ export default function POSReports() {
                   handleExport('csv'); 
                   setExportAnchor(null); 
                 }}
-                sx={{ py: 1.5, px: 2 }}
+                sx={{ borderRadius: 2, py: 1.2, px: 2 }}
               >
                 <ListItemIcon>
                   <DownloadIcon sx={{ color: '#3b82f6' }} />
                 </ListItemIcon>
                 <ListItemText 
                   primary="Export as CSV" 
-                  primaryTypographyProps={{ fontWeight: 600 }}
+                  primaryTypographyProps={{ fontWeight: 700, fontFamily: "'Outfit', sans-serif" }}
                 />
               </MenuItem>
             </Menu>
           </Box>
         </Box>
 
-        {/* Filters */}
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+        {/* Filters Bar */}
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
           <TextField
             size="small"
             type="date"
@@ -467,15 +534,10 @@ export default function POSReports() {
             sx={{ 
               minWidth: 160,
               '& .MuiOutlinedInput-root': {
-                bgcolor: 'rgba(255, 255, 255, 0.15)',
-                color: 'white',
-                backdropFilter: 'blur(10px)',
-                '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.3)' },
-                '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.5)' },
-                '&.Mui-focused fieldset': { borderColor: 'white' },
+                bgcolor: 'white',
+                borderRadius: '10px',
+                '& fieldset': { borderColor: 'rgba(0,0,0,0.08)' },
               },
-              '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.8)' },
-              '& .MuiInputLabel-root.Mui-focused': { color: 'white' },
             }}
           />
           <TextField
@@ -491,39 +553,19 @@ export default function POSReports() {
             sx={{ 
               minWidth: 160,
               '& .MuiOutlinedInput-root': {
-                bgcolor: 'rgba(255, 255, 255, 0.15)',
-                color: 'white',
-                backdropFilter: 'blur(10px)',
-                '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.3)' },
-                '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.5)' },
-                '&.Mui-focused fieldset': { borderColor: 'white' },
+                bgcolor: 'white',
+                borderRadius: '10px',
+                '& fieldset': { borderColor: 'rgba(0,0,0,0.08)' },
               },
-              '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.8)' },
-              '& .MuiInputLabel-root.Mui-focused': { color: 'white' },
             }}
           />
-          <FormControl 
-            size="small" 
-            sx={{ 
-              minWidth: 140,
-              '& .MuiOutlinedInput-root': {
-                bgcolor: 'rgba(255, 255, 255, 0.15)',
-                color: 'white',
-                backdropFilter: 'blur(10px)',
-                '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.3)' },
-                '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.5)' },
-                '&.Mui-focused fieldset': { borderColor: 'white' },
-              },
-              '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.8)' },
-              '& .MuiInputLabel-root.Mui-focused': { color: 'white' },
-              '& .MuiSvgIcon-root': { color: 'white' },
-            }}
-          >
+          <FormControl size="small" sx={{ minWidth: 150 }}>
             <InputLabel>Time Period</InputLabel>
             <Select
               value={timePeriod}
               onChange={(e) => handlePeriodChange(e.target.value)}
               label="Time Period"
+              sx={{ bgcolor: 'white', borderRadius: '10px' }}
             >
               <MenuItem value="today">Today</MenuItem>
               <MenuItem value="this-week">This Week</MenuItem>
@@ -536,28 +578,13 @@ export default function POSReports() {
           </FormControl>
 
           {isAdmin && (
-            <FormControl 
-              size="small" 
-              sx={{ 
-                minWidth: 180,
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'rgba(255, 255, 255, 0.15)',
-                  color: 'white',
-                  backdropFilter: 'blur(10px)',
-                  '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.3)' },
-                  '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.5)' },
-                  '&.Mui-focused fieldset': { borderColor: 'white' },
-                },
-                '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.8)' },
-                '& .MuiInputLabel-root.Mui-focused': { color: 'white' },
-                '& .MuiSvgIcon-root': { color: 'white' },
-              }}
-            >
+            <FormControl size="small" sx={{ minWidth: 180 }}>
               <InputLabel>Cashier Filter</InputLabel>
               <Select
                 value={selectedCashier}
                 onChange={(e) => setSelectedCashier(e.target.value as string)}
                 label="Cashier Filter"
+                sx={{ bgcolor: 'white', borderRadius: '10px' }}
               >
                 <MenuItem value="all">All Cashiers</MenuItem>
                 {cashiers.map((cashier) => (
@@ -571,7 +598,7 @@ export default function POSReports() {
 
           {(startDate || endDate || selectedCashier !== 'all') && (
             <Button
-              variant="outlined"
+              variant="text"
               onClick={() => {
                 setStartDate('');
                 setEndDate('');
@@ -579,20 +606,16 @@ export default function POSReports() {
               }}
               sx={{ 
                 textTransform: 'none',
-                borderColor: 'rgba(255, 255, 255, 0.5)',
-                color: 'white',
-                fontWeight: 600,
-                '&:hover': {
-                  borderColor: 'white',
-                  bgcolor: 'rgba(255, 255, 255, 0.1)',
-                }
+                color: '#64748b',
+                fontWeight: 700,
+                fontFamily: "'Outfit', sans-serif"
               }}
             >
               Clear Filters
             </Button>
           )}
         </Box>
-      </Paper>
+      </Box>
 
       {/* Content */}
       <Box sx={{ flex: 1, overflow: 'auto', p: 3 }}>

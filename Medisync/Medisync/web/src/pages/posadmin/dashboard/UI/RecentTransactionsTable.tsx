@@ -8,48 +8,58 @@ export default function RecentTransactionsTable({ transactions }: { transactions
       sx={{
         borderRadius: '24px',
         background: 'rgba(255, 255, 255, 0.7)',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid rgba(255, 255, 255, 0.6)',
-        boxShadow: '0 4px 6px rgba(0,0,0,0.02)'
+        backdropFilter: 'blur(24px) saturate(180%)',
+        border: '1px solid rgba(255, 255, 255, 0.5)',
+        boxShadow: '0 8px 32px rgba(31, 38, 135, 0.05)',
+        fontFamily: "'Outfit', 'Inter', sans-serif"
       }}
     >
-      <CardContent sx={{ p: 3 }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b', mb: 3 }}>
+      <CardContent sx={{ p: 3.5 }}>
+        <Typography variant="h6" sx={{ 
+          fontWeight: 800, 
+          color: '#1e293b', 
+          mb: 3,
+          fontFamily: "'Outfit', 'Inter', sans-serif",
+          letterSpacing: '-0.02em'
+        }}>
           Recent Transactions
         </Typography>
         <Table size="medium">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Time</TableCell>
-              <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Product</TableCell>
-              <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Amount</TableCell>
-              <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Payment</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#64748b', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '2px solid rgba(226, 232, 240, 0.8)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Time</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#64748b', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '2px solid rgba(226, 232, 240, 0.8)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Product</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#64748b', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '2px solid rgba(226, 232, 240, 0.8)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Amount</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#64748b', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '2px solid rgba(226, 232, 240, 0.8)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Payment</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {(transactions || []).map((t: { id: string; time: string; products?: string; product?: string; amount: number; paymentType?: string }) => (
+            {(transactions || []).length === 0 ? (
+               <TableRow><TableCell colSpan={4} align="center" sx={{ py: 4, color: '#64748b', fontFamily: "'Outfit', sans-serif" }}>No recent activity</TableCell></TableRow>
+            ) : (transactions || []).map((t: { id: string; time: string; products?: string; product?: string; amount: number; paymentType?: string }) => (
               <TableRow
                 key={t.id}
                 sx={{
                   '&:last-child td, &:last-child th': { border: 0 },
-                  transition: 'background-color 0.2s',
-                  '&:hover': { bgcolor: 'rgba(241, 245, 249, 0.5)' }
+                  transition: 'background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.04)' }
                 }}
               >
-                <TableCell sx={{ color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>{t.time}</TableCell>
-                <TableCell sx={{ fontWeight: 500, color: '#334155', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>{(t.products ?? t.product) || '—'}</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#1e293b', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>₱{Number(t.amount || 0).toLocaleString()}</TableCell>
+                <TableCell sx={{ color: '#64748b', fontWeight: 500, borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>{t.time}</TableCell>
+                <TableCell sx={{ fontWeight: 600, color: '#334155', borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>{(t.products ?? t.product) || '—'}</TableCell>
+                <TableCell sx={{ fontWeight: 800, color: '#0f172a', borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>₱{Number(t.amount || 0).toLocaleString()}</TableCell>
                 <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>
                   <Chip
                     label={(t.paymentType || 'CASH').toUpperCase()}
                     size="small"
                     sx={{
                       borderRadius: '8px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       height: 24,
-                      fontSize: '0.75rem',
-                      bgcolor: 'rgba(34, 197, 94, 0.1)',
-                      color: '#16a34a',
+                      fontSize: '0.7rem',
+                      bgcolor: 'rgba(59, 130, 246, 0.1)',
+                      color: '#2563eb',
+                      border: '1px solid rgba(59, 130, 246, 0.1)'
                     }}
                   />
                 </TableCell>

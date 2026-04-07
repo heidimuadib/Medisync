@@ -1,12 +1,46 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, FormControl, InputLabel, Select, MenuItem, Box, Typography, Grid, Checkbox, FormGroup, FormControlLabel, Chip, IconButton, Divider, Alert, Stepper, Step, StepLabel, Collapse } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { 
+  Dialog, 
+  DialogTitle, 
+  DialogContent, 
+  DialogActions, 
+  TextField, 
+  Button, 
+  FormControl, 
+  InputLabel, 
+  Select, 
+  MenuItem, 
+  Box, 
+  Typography, 
+  Grid, 
+  Chip, 
+  IconButton, 
+  Alert, 
+  InputAdornment,
+  CircularProgress,
+  Fade,
+  Paper
+} from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import DescriptionIcon from '@mui/icons-material/Description';
+import LocationOnIcon from '@mui/icons-material/LocationOn';
+import BadgeIcon from '@mui/icons-material/Badge';
+import SchoolIcon from '@mui/icons-material/School';
+import WorkIcon from '@mui/icons-material/Work';
 import { AdminUser, CreateUserData, UpdateUserData } from '../logic/useAdminUser';
 import PhilippineAddressSelector, { AddressValue } from './PhilippineAddressSelector';
-import UserBasicInfoStep from './UserBasicInfoStep';
-import DoctorProfessionalStep from './DoctorProfessionalStep';
-import StaffProfessionalStep from './StaffProfessionalStep';
-import BirthDatePickerModal from './BirthDatePickerModal';
+import { useAdminDoctors } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
+
+const ROLES = [
+  { label: 'Patient', value: 'PATIENT', color: '#3b82f6', bg: '#eff6ff' },
+  { label: 'Doctor', value: 'DOCTOR', color: '#10b981', bg: '#ecfeff' },
+  { label: 'Staff', value: 'STAFF', color: '#8b5cf6', bg: '#f5f3ff' },
+  { label: 'POS Admin', value: 'POS_ADMIN', color: '#f59e0b', bg: '#fffbeb' },
+  { label: 'Inventory Admin', value: 'INVENTORY_ADMIN', color: '#0ea5e9', bg: '#f0f9ff' },
+  { label: 'Administrator', value: 'ADMIN', color: '#ef4444', bg: '#fef2f2' },
+];
 
 export default function UserForm({ 
   open, 
@@ -21,8 +55,7 @@ export default function UserForm({
   user?: AdminUser | null;
   isEditing?: boolean;
 }) {
-  // Scheduling is handled in Schedule Management; no local schedule types needed here
-
+  const { doctors } = useAdminDoctors();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -34,8 +67,7 @@ export default function UserForm({
     date_of_birth: '',
     address: '' as string,
     addressParts: { province: '', city: '', barangay: '', addressString: '' } as AddressValue,
-    role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'POS_ADMIN' | 'INVENTORY_ADMIN',
-    // Doctor-only
+    role: 'PATIENT' as any,
     specialization: '',
     license_number: '',
     clinic: '',
@@ -43,7 +75,6 @@ export default function UserForm({
     ptr: '',
     bio: '',
     education: '',
-    // Staff-only
     employee_id: '',
     department: '',
     job_title: '',
@@ -51,181 +82,105 @@ export default function UserForm({
     salary: '' as number | string,
     assigned_doctor_id: '',
   });
+
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const [activeStep, setActiveStep] = useState(0);
-  const [dobModalOpen, setDobModalOpen] = useState(false);
-  const [dobYear, setDobYear] = useState<string>('');
-  const [dobMonth, setDobMonth] = useState<string>('');
-  const [dobDay, setDobDay] = useState<string>('');
-
-  // DEBUG: Log renders and dialog state
-  useEffect(() => {
-    console.log('[UserForm] RENDER open:', open, 'activeStep:', activeStep, 'role:', formData.role);
-  });
 
   useEffect(() => {
     if (open) {
-      setActiveStep(0);
-      console.log('[UserForm] Dialog opened. Reset activeStep to 0.');
-    } else {
-      console.log('[UserForm] Dialog closed.');
-    }
-  }, [open]);
-
-  // On open for CREATE flow, hard reset to pristine values to avoid leaking admin/defaults
-  useEffect(() => {
-    if (open && !isEditing && !user) {
-      setFormData({
-        email: '',
-        password: '',
-        first_name: '',
-        middle_name: '',
-        last_name: '',
-        phone: '',
-        gender: '',
-        date_of_birth: '',
-        address: '',
-        addressParts: { province: '', city: '', barangay: '', addressString: '' },
-        role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'POS_ADMIN' | 'INVENTORY_ADMIN',
-        specialization: '',
-        license_number: '',
-        clinic: '',
-        fee: '',
-        ptr: '',
-        bio: '',
-        education: '',
-        employee_id: '',
-        department: '',
-        job_title: '',
-        hire_date: '',
-        salary: '',
-        assigned_doctor_id: '',
-      });
+      if (user) {
+        const u = user as any;
+        
+        // Check for nested profile data
+        const profile = u.patient || u.doctor || u.staff || u.patient_profile || u.doctor_profile || u.staff_profile || {};
+        
+        // Robust mapping with snake_case and camelCase fallbacks
+        setFormData({
+          email: u.email || '',
+          password: '',
+          first_name: u.first_name || u.firstName || profile.first_name || profile.firstName || '',
+          middle_name: u.middle_name || u.middleName || profile.middle_name || profile.middleName || '',
+          last_name: u.last_name || u.lastName || profile.last_name || profile.lastName || '',
+          phone: u.phone || u.phone_number || u.phoneNumber || profile.phone || profile.phone_number || profile.phoneNumber || '',
+          gender: (u.gender || profile.gender || '').toUpperCase(),
+          date_of_birth: (u.date_of_birth || u.dateOfBirth || profile.date_of_birth || profile.dateOfBirth || '').split('T')[0],
+          address: u.address || profile.address || '',
+          addressParts: { province: '', city: '', barangay: '', addressString: u.address || profile.address || '' },
+          role: u.role || 'PATIENT',
+          specialization: u.specialization || profile.specialization || u.speciality || profile.speciality || '',
+          license_number: u.license_number || profile.license_number || u.licenseNumber || profile.licenseNumber || '',
+          clinic: u.clinic || profile.clinic || '',
+          fee: u.fee ?? profile.fee ?? 0,
+          ptr: u.ptr || profile.ptr || '',
+          bio: u.bio || profile.bio || '',
+          education: u.education || profile.education || '',
+          employee_id: u.employee_id || profile.employee_id || u.employeeId || profile.employeeId || '',
+          department: u.department || profile.department || '',
+          job_title: u.job_title || profile.job_title || u.jobTitle || profile.jobTitle || '',
+          hire_date: (u.hire_date || profile.hire_date || u.hireDate || profile.hireDate || '').split('T')[0],
+          salary: u.salary ?? profile.salary ?? 0,
+          assigned_doctor_id: u.assigned_doctor_id || profile.assigned_doctor_id || u.assignedDoctorId || profile.assignedDoctorId || '',
+        });
+      } else {
+        setFormData({
+          email: '',
+          password: '',
+          first_name: '',
+          middle_name: '',
+          last_name: '',
+          phone: '',
+          gender: '',
+          date_of_birth: '',
+          address: '',
+          addressParts: { province: '', city: '', barangay: '', addressString: '' },
+          role: 'PATIENT',
+          specialization: '',
+          license_number: '',
+          clinic: '',
+          fee: '',
+          ptr: '',
+          bio: '',
+          education: '',
+          employee_id: '',
+          department: '',
+          job_title: '',
+          hire_date: '',
+          salary: '',
+          assigned_doctor_id: '',
+        });
+      }
       setErrors([]);
+      setShowPassword(false);
     }
-  }, [open, isEditing, user]);
+  }, [open, user]);
 
-  // Prevent accidental dialog close via backdrop/escape
-  const handleDialogClose = (
-    _event: unknown,
-    reason?: 'backdropClick' | 'escapeKeyDown'
-  ) => {
-    if (reason === 'backdropClick' || reason === 'escapeKeyDown') {
-      console.log('[UserForm] Prevented dialog close: reason', reason);
-      return;
-    }
-    console.log('[UserForm] Dialog will close normally');
-    onClose();
+  const handleChange = (field: string) => (e: any) => {
+    let value = e.target.value;
+    if (field === 'phone') value = value.replace(/\D/g, '').slice(0, 11);
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
-
-  // No weekday constants needed in this form
-
-  // Reset step whenever the dialog opens
-  useEffect(() => {
-    if (open) {
-      setActiveStep(0);
-    }
-  }, [open]);
-
-  // Update form data when user prop changes
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        email: (user as any).email || '',
-        password: '',
-        first_name: (user as any).first_name || '',
-        middle_name: (user as any).middle_name || '',
-        last_name: (user as any).last_name || '',
-        phone: (user as any).phone || '',
-        gender: ((user as any).gender as any) || '',
-        date_of_birth: (user as any).date_of_birth || '',
-        address: (user as any).address || '',
-        addressParts: { province: '', city: '', barangay: '', addressString: (user as any).address || '' },
-        role: (user as any).role || 'PATIENT',
-        specialization: (user as any).specialization || '',
-        license_number: (user as any).license_number || '',
-        clinic: (user as any).clinic || '',
-        fee: ((user as any).fee as any) ?? '',
-        ptr: (user as any).ptr || '',
-        bio: (user as any).bio || '',
-        education: (user as any).education || '',
-        employee_id: (user as any).employee_id || '',
-        department: (user as any).department || '',
-        job_title: (user as any).job_title || '',
-        hire_date: (user as any).hire_date || '',
-        salary: ((user as any).salary as any) ?? '',
-        assigned_doctor_id: (user as any).assigned_doctor_id || '',
-      });
-    } else {
-      setFormData({
-        email: '',
-        password: '',
-        first_name: '',
-        middle_name: '',
-        last_name: '',
-        phone: '',
-        gender: '',
-        date_of_birth: '',
-        address: '',
-        addressParts: { province: '', city: '', barangay: '', addressString: '' },
-        role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'POS_ADMIN' | 'INVENTORY_ADMIN',
-        specialization: '',
-        license_number: '',
-        clinic: '',
-        fee: '',
-        ptr: '',
-        bio: '',
-        education: '',
-        employee_id: '',
-        department: '',
-        job_title: '',
-        hire_date: '',
-        salary: '',
-        assigned_doctor_id: '',
-      });
-    }
-  }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    try {
-      setErrors([]);
-      // Step 1 validations (Basic Info) based on role
-      const isPatient = formData.role === 'PATIENT';
-      const isPhoneRequired = isPatient;
-      const basicErrors: string[] = [];
-      if (!formData.email) basicErrors.push('Email is required.');
-      if (!isEditing && !formData.password) basicErrors.push('Password is required.');
-      if (!formData.first_name) basicErrors.push('First name is required.');
-      if (!formData.last_name) basicErrors.push('Last name is required.');
-      if (isPhoneRequired && !formData.phone) basicErrors.push('Phone number is required.');
-      if (formData.phone) {
-        if (!/^\d{11}$/.test(formData.phone)) {
-          basicErrors.push('Phone number must be exactly 11 digits.');
-        }
-      }
-      if (isPatient) {
-        if (!formData.gender) basicErrors.push('Gender is required for patients.');
-        if (!formData.date_of_birth) basicErrors.push('Birth date is required for patients.');
-        const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
-        if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for patients.');
-      } else if (formData.role === 'DOCTOR') {
-        // Address is required for doctors
-        const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
-        if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for doctors.');
-      }
-      if (basicErrors.length) {
-        setErrors(basicErrors);
-        setLoading(false);
-        return;
-      }
+    setErrors([]);
 
-      // Note: Schedule management is now handled in the dedicated Schedule Management page
-      // Build payloads; exclude empty optional fields
+    const basicErrors: string[] = [];
+    if (!formData.email) basicErrors.push('Email is required.');
+    if (!isEditing && !formData.password) basicErrors.push('Password is required.');
+    if (!formData.first_name) basicErrors.push('First name is required.');
+    if (!formData.last_name) basicErrors.push('Last name is required.');
+
+    if (basicErrors.length) {
+      setErrors(basicErrors);
+      setLoading(false);
+      return;
+    }
+
+    try {
       const addressString = formData.addressParts.addressString || formData.address || undefined;
-      const baseData = {
+      const baseData: any = {
         email: formData.email,
         first_name: formData.first_name,
         middle_name: formData.middle_name || undefined,
@@ -237,372 +192,382 @@ export default function UserForm({
         role: formData.role,
       };
 
-      // Note: Schedule management (including blackout dates) is now handled in the dedicated Schedule Management page
+      if (!isEditing) baseData.password = formData.password;
 
-      const doctorData = formData.role === 'DOCTOR' ? {
-        specialization: formData.specialization || undefined,
-        license_number: formData.license_number || undefined,
-        clinic: formData.clinic || undefined,
-        fee: formData.fee === '' ? undefined : Number(formData.fee),
-        ptr: formData.ptr || undefined,
-        bio: formData.bio || undefined,
-        education: formData.education || undefined,
-      } : {};
-
-      const staffData = formData.role === 'STAFF' ? {
-        employee_id: formData.employee_id || undefined,
-        department: formData.department || undefined,
-        job_title: formData.job_title || undefined,
-        hire_date: formData.hire_date || undefined,
-        salary: formData.salary === '' ? undefined : Number(formData.salary),
-        assigned_doctor_id: formData.assigned_doctor_id || undefined,
-      } : {};
-
-      if (isEditing && user) {
-        const updateData = {
-          ...baseData,
-          ...doctorData,
-          ...staffData,
-        } as any;
-        await onSubmit(updateData);
-      } else {
-        const createData: CreateUserData = {
-          ...baseData,
-          password: formData.password,
-          ...doctorData,
-          ...staffData,
-        } as any;
-        await onSubmit(createData);
+      if (formData.role === 'DOCTOR') {
+        Object.assign(baseData, {
+          specialization: formData.specialization || undefined,
+          license_number: formData.license_number || undefined,
+          clinic: formData.clinic || undefined,
+          fee: formData.fee === '' ? undefined : Number(formData.fee),
+          ptr: formData.ptr || undefined,
+          bio: formData.bio || undefined,
+          education: formData.education || undefined,
+        });
+      } else if (formData.role === 'STAFF') {
+        Object.assign(baseData, {
+          employee_id: formData.employee_id || undefined,
+          department: formData.department || undefined,
+          job_title: formData.job_title || undefined,
+          hire_date: formData.hire_date || undefined,
+          salary: formData.salary === '' ? undefined : Number(formData.salary),
+          assigned_doctor_id: formData.assigned_doctor_id || undefined,
+        });
       }
-      // Do not close here; the caller (mutation onSuccess) will close on success.
-    } catch (error) {
-      console.error('Form submission error:', error);
+
+      await onSubmit(baseData);
+    } catch (err: any) {
+      setErrors([err.message || 'An error occurred while saving user.']);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleNext = (e?: React.MouseEvent) => {
-    // Prevent form submission
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    
-    // Validate basic info before moving to next step (for doctor flow)
-    const isPatient = formData.role === 'PATIENT';
-    const isPhoneRequired = isPatient;
-    const basicErrors: string[] = [];
-    if (!formData.email) basicErrors.push('Email is required.');
-    if (!isEditing && !formData.password) basicErrors.push('Password is required.');
-    if (!formData.first_name) basicErrors.push('First name is required.');
-    if (!formData.last_name) basicErrors.push('Last name is required.');
-    if (isPhoneRequired && !formData.phone) basicErrors.push('Phone number is required.');
-    if (formData.phone) {
-      if (!/^\d{11}$/.test(formData.phone)) {
-        basicErrors.push('Phone number must be exactly 11 digits.');
+  const getSectionTitle = (title: string, icon: React.ReactNode) => (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5, mt: 1 }}>
+      <Box sx={{ 
+        p: 1, 
+        borderRadius: '10px', 
+        bgcolor: 'rgba(59, 130, 246, 0.1)', 
+        color: '#3b82f6',
+        display: 'flex'
+      }}>
+        {icon}
+      </Box>
+      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', letterSpacing: '-0.01em' }}>
+        {title}
+      </Typography>
+    </Box>
+  );
+
+  const textFieldSx = {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '12px',
+      transition: 'all 0.2s ease',
+      '&:hover': {
+        '& .MuiOutlinedInput-notchedOutline': {
+          borderColor: '#3b82f6',
+        }
+      },
+      '&.Mui-focused': {
+        '& .MuiOutlinedInput-notchedOutline': {
+          borderWidth: '2px',
+          borderColor: '#3b82f6',
+          boxShadow: '0 0 0 4px rgba(59, 130, 246, 0.1)'
+        }
       }
-    }
-    
-    // Validate role-specific required fields
-    if (isPatient) {
-      if (!formData.gender) basicErrors.push('Gender is required for patients.');
-      if (!formData.date_of_birth) basicErrors.push('Birth date is required for patients.');
-      const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
-      if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for patients.');
-    } else if (formData.role === 'DOCTOR') {
-      // Address is required for doctors
-      const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
-      if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for doctors.');
-    } else if (formData.role === 'STAFF') {
-      // Staff-related validation will be in step 2
-    }
-    
-    if (basicErrors.length) {
-      setErrors(basicErrors);
-      console.log('[UserForm] Validation errors on Next:', basicErrors);
-      return;
-    }
-    setErrors([]);
-    console.log('[UserForm] handleNext: changing activeStep from', activeStep, 'to', activeStep + 1, 'role:', formData.role);
-    setActiveStep((s) => s + 1);
-  };
-
-  const handleBack = () => {
-    console.log('[UserForm] handleBack: changing activeStep from', activeStep, 'to', Math.max(0, activeStep - 1));
-    setActiveStep((s) => Math.max(0, s - 1));
-  };
-
-  const handleChange = (field: string) => (e: any) => {
-    console.log('[UserForm] handleChange:', field, 'value:', e.target.value);
-    let value = e.target.value as string;
-    if (field === 'phone') {
-      // Allow digits only, max 11 characters
-      value = value.replace(/\D/g, '').slice(0, 11);
-    }
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  // Removed schedule/exception helpers; scheduling lives in Schedule Management
-
-  // Birthdate helpers (mobile-like picker UX)
-  const years = Array.from({ length: 120 }, (_, i) => (new Date().getFullYear() - i).toString());
-  const months = Array.from({ length: 12 }, (_, i) => (i + 1).toString().padStart(2, '0'));
-  const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0'));
-
-  const openDobModal = () => {
-    if (formData.date_of_birth) {
-      const d = new Date(formData.date_of_birth);
-      if (!isNaN(d.getTime())) {
-        setDobYear(d.getFullYear().toString());
-        setDobMonth((d.getMonth() + 1).toString().padStart(2, '0'));
-        setDobDay(d.getDate().toString().padStart(2, '0'));
+    },
+    '& .MuiInputLabel-root': {
+      fontWeight: 600,
+      color: '#64748b',
+      '&.Mui-focused': {
+        color: '#3b82f6'
       }
-    } else {
-      const now = new Date();
-      setDobYear(now.getFullYear().toString());
-      setDobMonth((now.getMonth() + 1).toString().padStart(2, '0'));
-      setDobDay(now.getDate().toString().padStart(2, '0'));
-    }
-    setDobModalOpen(true);
-  };
-
-  const confirmDob = () => {
-    const y = dobYear || '2000';
-    const m = dobMonth || '01';
-    const d = dobDay || '01';
-    const iso = `${y}-${m}-${d}`;
-    setFormData(prev => ({ ...prev, date_of_birth: iso }));
-    setDobModalOpen(false);
-  };
-
-  const formatDobForDisplay = (dateStr: string) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  };
-
-  // Removed schedule/exception helpers; scheduling lives in Schedule Management
-
-  // Also watch for role change and log
-  useEffect(() => {
-    console.log('[UserForm] Role changed to', formData.role);
-  }, [formData.role]);
-
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Only submit if we're on the final step or not a doctor/staff
-    if (formData.role === 'DOCTOR' || formData.role === 'STAFF') {
-      if (activeStep === 1) {
-        handleSubmit(e);
-      }
-    } else {
-      handleSubmit(e);
     }
   };
 
   return (
-    <>
     <Dialog 
       open={open} 
-      onClose={handleDialogClose as any} 
+      onClose={loading ? undefined : onClose}
+      TransitionComponent={Fade}
+      TransitionProps={{ timeout: 400 }}
       maxWidth="md" 
       fullWidth
       PaperProps={{
         sx: {
-          borderRadius: 3,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.08)'
+          borderRadius: '24px',
+          overflow: 'hidden',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.15)',
+          maxHeight: '90vh',
+          display: 'flex',
+          flexDirection: 'column'
         }
       }}
     >
-      <DialogTitle sx={{ 
-        bgcolor: '#f8fafc', 
-        borderBottom: '1px solid #e5e7eb',
-        pb: 2.5,
-        pt: 3
-      }}>
-        <Box component="span" sx={{ 
-          fontWeight: 700, 
-          color: '#0f172a',
-          fontSize: '1.5rem',
-          display: 'block'
+      <form onSubmit={handleSubmit} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {/* Premium Header */}
+        <DialogTitle sx={{ 
+          p: 3, 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center',
+          borderBottom: '1px solid #f1f5f9',
+          bgcolor: '#ffffff',
+          flexShrink: 0
         }}>
-          {isEditing ? 'Edit User' : 'Create New User'}
-        </Box>
-      </DialogTitle>
-      <form onSubmit={handleFormSubmit} autoComplete="off">
-        <DialogContent sx={{ pt: 3, pb: 2 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <Stepper activeStep={activeStep} alternativeLabel>
-              <Step>
-                <StepLabel>Basic Information</StepLabel>
-              </Step>
-              {formData.role === 'DOCTOR' && (
-                <Step>
-                  <StepLabel>Doctor Details</StepLabel>
-                </Step>
-              )}
-               {formData.role === 'STAFF' && (
-                <Step>
-                  <StepLabel>Staff Details</StepLabel>
-                </Step>
-              )}
-            </Stepper>
+          <Box>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+              {isEditing ? 'Edit User Profile' : 'Create New User'}
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500, mt: 0.5 }}>
+              {isEditing ? `Modifying access and details for ${formData.email}` : 'Enter user credentials and clinical details below'}
+            </Typography>
+          </Box>
+          <IconButton onClick={onClose} disabled={loading} sx={{ color: '#94a3b8', '&:hover': { bgcolor: '#f1f5f9', color: '#1e293b' } }}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent sx={{ 
+          p: 4, 
+          bgcolor: '#ffffff',
+          flex: 1,
+          overflowY: 'auto',
+          '&::-webkit-scrollbar': { width: '8px' },
+          '&::-webkit-scrollbar-thumb': { bgcolor: '#e2e8f0', borderRadius: '4px' }
+        }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {errors.length > 0 && (
-              <Alert severity="error">
-                <ul style={{ margin: 0, paddingLeft: 16 }}>
-                  {errors.map((err, idx) => (
-                    <li key={idx}>{err}</li>
-                  ))}
-                </ul>
+              <Alert severity="error" sx={{ borderRadius: '12px', fontWeight: 600 }}>
+                {errors.join(' ')}
               </Alert>
             )}
-            {/* Step 1 - Basic Info (kept mounted) */}
-            <Box sx={{ display: activeStep === 0 ? 'block' : 'none' }}>
-              <UserBasicInfoStep
-                formData={formData}
-                onChange={handleChange}
-                setDobModalOpen={setDobModalOpen}
-                setFormData={setFormData}
-                isEditing={isEditing}
+
+            {/* Section 1: Account Details */}
+            <Paper elevation={0} sx={{ p: 3, borderRadius: '20px', border: '1px solid #f1f5f9', bgcolor: '#f8fafc' }}>
+              {getSectionTitle('Account Configuration', <BadgeIcon fontSize="small" />)}
+              <Grid container spacing={3}>
+                <Grid item xs={12} md={6}>
+                  <FormControl fullWidth sx={textFieldSx}>
+                    <InputLabel>System Role *</InputLabel>
+                    <Select
+                      value={formData.role}
+                      onChange={handleChange('role')}
+                      label="System Role *"
+                      renderValue={(selected) => {
+                        const role = ROLES.find(r => r.value === selected);
+                        return (
+                          <Chip 
+                            label={role?.label} 
+                            size="small" 
+                            sx={{ 
+                              bgcolor: role?.bg, 
+                              color: role?.color, 
+                              fontWeight: 800, 
+                              fontSize: '0.7rem',
+                              height: 24,
+                              borderRadius: '6px'
+                            }} 
+                          />
+                        );
+                      }}
+                    >
+                      {ROLES.map((role) => (
+                        <MenuItem key={role.value} value={role.value} sx={{ py: 1.5 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: role.color }} />
+                            <Typography sx={{ fontWeight: 600 }}>{role.label}</Typography>
+                          </Box>
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                {formData.role === 'STAFF' && (
+                  <Grid item xs={12} md={6}>
+                    <FormControl fullWidth sx={textFieldSx}>
+                      <InputLabel>Assigned Clinician</InputLabel>
+                      <Select
+                        value={formData.assigned_doctor_id || ''}
+                        label="Assigned Clinician"
+                        onChange={handleChange('assigned_doctor_id')}
+                      >
+                        <MenuItem value=""><em>None Selected</em></MenuItem>
+                        {doctors.map((doc: any) => (
+                          <MenuItem key={doc.id} value={doc.id} sx={{ py: 1.5 }}>
+                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                               <Typography sx={{ fontWeight: 600 }}>Dr. {doc.first_name} {doc.last_name}</Typography>
+                               <Chip label="Specialist" size="small" sx={{ fontSize: '0.6rem', height: 18 }} />
+                             </Box>
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  </Grid>
+                )}
+              </Grid>
+            </Paper>
+
+            {/* Section 2: Personal Information */}
+            <Box>
+              {getSectionTitle('Personal & Identity Information', <DescriptionIcon fontSize="small" />)}
+              <Grid container spacing={2.5}>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    label="Email Address"
+                    type="email"
+                    value={formData.email}
+                    onChange={handleChange('email')}
+                    fullWidth
+                    required
+                    sx={textFieldSx}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  {!isEditing && (
+                    <TextField
+                      label="Security Password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={formData.password}
+                      onChange={handleChange('password')}
+                      fullWidth
+                      required
+                      sx={textFieldSx}
+                      InputProps={{
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" size="small">
+                              {showPassword ? <VisibilityOff /> : <Visibility />}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  )}
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField label="First Name" value={formData.first_name} onChange={handleChange('first_name')} fullWidth required sx={textFieldSx} />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField label="Middle Name" value={formData.middle_name} onChange={handleChange('middle_name')} fullWidth sx={textFieldSx} />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField label="Last Name" value={formData.last_name} onChange={handleChange('last_name')} fullWidth required sx={textFieldSx} />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField label="Contact Number" value={formData.phone} onChange={handleChange('phone')} fullWidth sx={textFieldSx} placeholder="09XX XXX XXXX" />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <FormControl fullWidth sx={textFieldSx}>
+                    <InputLabel>Biological Gender</InputLabel>
+                    <Select value={formData.gender} label="Biological Gender" onChange={handleChange('gender')}>
+                      <MenuItem value="MALE">Male</MenuItem>
+                      <MenuItem value="FEMALE">Female</MenuItem>
+                      <MenuItem value="OTHER">Other</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    label="Date of Birth"
+                    type="date"
+                    value={formData.date_of_birth}
+                    onChange={handleChange('date_of_birth')}
+                    fullWidth
+                    InputLabelProps={{ shrink: true }}
+                    sx={textFieldSx}
+                  />
+                </Grid>
+              </Grid>
+            </Box>
+
+            {/* Section 3: Professional/Clinic Details (Conditional) */}
+            {formData.role === 'DOCTOR' && (
+              <Paper elevation={0} sx={{ p: 3, borderRadius: '20px', border: '1px solid #f1f5f9', bgcolor: '#f0fdf4' }}>
+                {getSectionTitle('Clinical Professional Details', <SchoolIcon fontSize="small" />)}
+                <Grid container spacing={2.5}>
+                  <Grid item xs={12} md={6}>
+                    <TextField label="Medical Specialization" value={formData.specialization} onChange={handleChange('specialization')} fullWidth sx={textFieldSx} placeholder="e.g. Cardiologist" />
+                  </Grid>
+                  <Grid item xs={12} md={6}>
+                    <TextField label="PRC License Number" value={formData.license_number} onChange={handleChange('license_number')} fullWidth sx={textFieldSx} />
+                  </Grid>
+                  <Grid item xs={12} md={4}>
+                    <TextField label="Consultation Fee" type="number" value={formData.fee} onChange={handleChange('fee')} fullWidth sx={textFieldSx} InputProps={{ startAdornment: <InputAdornment position="start">₱</InputAdornment> }} />
+                  </Grid>
+                  <Grid item xs={12} md={4}>
+                    <TextField label="PTR Number" value={formData.ptr} onChange={handleChange('ptr')} fullWidth sx={textFieldSx} />
+                  </Grid>
+                  <Grid item xs={12} md={4}>
+                    <TextField label="Clinic Name" value={formData.clinic} onChange={handleChange('clinic')} fullWidth sx={textFieldSx} />
+                  </Grid>
+                </Grid>
+              </Paper>
+            )}
+
+            {formData.role === 'STAFF' && (
+              <Paper elevation={0} sx={{ p: 3, borderRadius: '20px', border: '1px solid #f1f5f9', bgcolor: '#f5f3ff' }}>
+                {getSectionTitle('Employment Details', <WorkIcon fontSize="small" />)}
+                <Grid container spacing={2.5}>
+                  <Grid item xs={12} md={6}>
+                    <TextField label="Employee ID" value={formData.employee_id} onChange={handleChange('employee_id')} fullWidth sx={textFieldSx} />
+                  </Grid>
+                  <Grid item xs={12} md={6}>
+                    <TextField label="Job Title" value={formData.job_title} onChange={handleChange('job_title')} fullWidth sx={textFieldSx} placeholder="e.g. Frontdesk Staff" />
+                  </Grid>
+                  <Grid item xs={12} md={6}>
+                    <TextField label="Department" value={formData.department} onChange={handleChange('department')} fullWidth sx={textFieldSx} />
+                  </Grid>
+                  <Grid item xs={12} md={6}>
+                    <TextField label="Hire Date" type="date" value={formData.hire_date} onChange={handleChange('hire_date')} fullWidth InputLabelProps={{ shrink: true }} sx={textFieldSx} />
+                  </Grid>
+                </Grid>
+              </Paper>
+            )}
+
+            {/* Section 4: Address Information */}
+            <Box>
+              {getSectionTitle('Residential Location', <LocationOnIcon fontSize="small" />)}
+              <PhilippineAddressSelector
+                value={formData.addressParts as AddressValue}
+                onChange={(val) => setFormData((prev: any) => ({ ...prev, addressParts: val }))}
+                required={formData.role === 'PATIENT' || formData.role === 'DOCTOR'}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px' } }}
               />
-            </Box>
-
-            {/* Step 2 - Doctor Details (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && formData.role === 'DOCTOR' ? 'block' : 'none' }}>
-              <Box sx={{ 
-                p: 2.5, 
-                bgcolor: '#f8fafc', 
-                borderRadius: 2, 
-                border: '1px solid #e5e7eb' 
-              }}>
-                <DoctorProfessionalStep
-                  formData={formData}
-                  onChange={handleChange}
-                  setFormData={setFormData}
-                />
-              </Box>
-            </Box>
-
-            {/* Step 2 - Staff Details (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && formData.role === 'STAFF' ? 'block' : 'none' }}>
-              <Box sx={{ 
-                p: 2.5, 
-                bgcolor: '#f8fafc', 
-                borderRadius: 2, 
-                border: '1px solid #e5e7eb' 
-              }}>
-                <StaffProfessionalStep
-                  formData={formData}
-                  onChange={handleChange}
-                  setFormData={setFormData}
-                />
-              </Box>
-            </Box>
-
-            {/* Step 2 - Finish for other roles (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && formData.role !== 'DOCTOR' && formData.role !== 'STAFF' ? 'block' : 'none' }}>
-              <Box sx={{ 
-                p: 2.5, 
-                bgcolor: '#f8fafc', 
-                borderRadius: 2, 
-                border: '1px solid #e5e7eb' 
-              }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Review</Typography>
-                <Typography variant="body2" sx={{ color: '#64748b' }}>
-                  Review the details and click {isEditing ? 'Update' : 'Create'} to proceed.
-                </Typography>
-              </Box>
             </Box>
           </Box>
         </DialogContent>
+
         <DialogActions sx={{ 
           p: 3, 
-          pt: 2,
-          bgcolor: '#f8fafc',
-          borderTop: '1px solid #e5e7eb',
-          gap: 1.5
+          bgcolor: '#ffffff', 
+          borderTop: '1px solid #f1f5f9',
+          gap: 2,
+          flexShrink: 0
         }}>
-          {activeStep > 0 && (
-            <Button 
-              onClick={handleBack} 
-              disabled={loading}
-              sx={{
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 3
-              }}
-            >
-              Back
-            </Button>
-          )}
           <Button 
             onClick={onClose} 
             disabled={loading}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              borderRadius: 2,
-              px: 3
+            sx={{ 
+              textTransform: 'none', 
+              fontWeight: 700, 
+              color: '#64748b',
+              px: 3,
+              '&:hover': { bgcolor: '#f1f5f9', color: '#1e293b' }
             }}
           >
             Cancel
           </Button>
-          {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 0 ? (
-            <Button 
-              type="button" 
-              onClick={(e) => handleNext(e)} 
-              variant="contained" 
-              disabled={loading}
-              sx={{
-                bgcolor: '#0ea5e9',
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 3,
-                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)',
-                '&:hover': {
-                  bgcolor: '#0284c7',
-                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.4)'
-                }
-              }}
-            >
-              Next
-            </Button>
-          ) : (
-            <Button 
-              type="submit" 
-              variant="contained" 
-              disabled={loading}
-              sx={{
-                bgcolor: '#0ea5e9',
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 3,
-                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)',
-                '&:hover': {
-                  bgcolor: '#0284c7',
-                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.4)'
-                }
-              }}
-            >
-              {loading ? 'Saving...' : (isEditing ? 'Update' : 'Create')}
-            </Button>
-          )}
+          <Button 
+            type="submit" 
+            variant="contained" 
+            disabled={loading}
+            sx={{
+              bgcolor: '#3b82f6',
+              textTransform: 'none',
+              fontWeight: 700,
+              borderRadius: '12px',
+              px: 4,
+              py: 1.2,
+              boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)',
+              '&:hover': {
+                bgcolor: '#2563eb',
+                boxShadow: '0 20px 25px -5px rgba(59, 130, 246, 0.4)',
+              }
+            }}
+          >
+            {loading ? (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <CircularProgress size={16} color="inherit" />
+                <span>Processing...</span>
+              </Box>
+            ) : (
+              isEditing ? 'Save Changes' : 'Register User'
+            )}
+          </Button>
         </DialogActions>
       </form>
     </Dialog>
-
-    {/* Birth Date Picker Modal (mobile-like) */}
-    <BirthDatePickerModal
-      open={dobModalOpen}
-      value={formData.date_of_birth}
-      onChange={(dateStr) => setFormData(prev => ({ ...prev, date_of_birth: dateStr }))}
-      onClose={() => setDobModalOpen(false)}
-    />
-    </>
   );
 }

@@ -63,6 +63,22 @@ export default function UserCard({ user, onEdit, onDelete, onView }: {
                 boxShadow: `0 2px 4px ${getRoleColor(user.role)}40`
               }}
             />
+            {(user as any).is_walkin && (
+              <Chip 
+                label="Walk-in" 
+                size="small" 
+                sx={{ 
+                  bgcolor: '#fef3c7', 
+                  color: '#92400e', 
+                  fontWeight: 700, 
+                  fontSize: '0.65rem',
+                  height: 20,
+                  ml: 0.5,
+                  borderRadius: '6px',
+                  border: '1px solid #fde68a'
+                }} 
+              />
+            )}
           </Box>
         </Box>
         
@@ -77,7 +93,7 @@ export default function UserCard({ user, onEdit, onDelete, onView }: {
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap'
             }}>
-              {user.email}
+              {(user as any).is_walkin ? (user.email || 'No Account') : user.email}
             </Typography>
           </Box>
           {user.phone && (
@@ -117,22 +133,24 @@ export default function UserCard({ user, onEdit, onDelete, onView }: {
               <EditIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title={user.is_active ? 'Deactivate User' : 'Activate User'} arrow>
-            <IconButton 
-              size="small" 
-              onClick={() => onDelete(user)} 
-              sx={{
-                color: user.is_active ? '#ef4444' : '#22c55e',
-                '&:hover': {
-                  bgcolor: user.is_active ? '#fef2f2' : '#ecfdf3',
-                  transform: 'scale(1.1)'
-                },
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <PowerSettingsNewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {!(user as any).is_walkin && (
+            <Tooltip title={user.is_active ? 'Deactivate User' : 'Activate User'} arrow>
+              <IconButton 
+                size="small" 
+                onClick={() => onDelete(user)} 
+                sx={{
+                  color: user.is_active ? '#ef4444' : '#22c55e',
+                  '&:hover': {
+                    bgcolor: user.is_active ? '#fef2f2' : '#ecfdf3',
+                    transform: 'scale(1.1)'
+                  },
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <PowerSettingsNewIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Box>
       </CardContent>
     </Card>
