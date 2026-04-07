@@ -12,7 +12,7 @@ const { width: screenWidth } = Dimensions.get('window');
 const isWeb = Platform.OS === 'web';
 const isLargeScreen = isWeb && screenWidth > 768;
 
-import { HeartPulse, Pill, Syringe } from 'lucide-react-native';
+import { HeartPulse, Pill, Syringe, Stethoscope } from 'lucide-react-native';
 
 export default function ScreenLayout({
   children,
@@ -51,24 +51,30 @@ export default function ScreenLayout({
               >
                 <View style={styles.illustrationIcons}>
                   {/* @ts-ignore */}
-                  <HeartPulse color="rgba(255,255,255,0.2)" size={120} style={{ position: 'absolute', top: -20, left: -20, transform: [{ rotate: '-15deg' }] }} />
+                  <HeartPulse color="rgba(255,255,255,0.15)" size={140} style={{ position: 'absolute', top: -30, left: -30, transform: [{ rotate: '-15deg' }] }} />
                   {/* @ts-ignore */}
-                  <Pill color="rgba(255,255,255,0.15)" size={80} style={{ position: 'absolute', bottom: 40, right: 20, transform: [{ rotate: '30deg' }] }} />
+                  <Pill color="rgba(255,255,255,0.12)" size={100} style={{ position: 'absolute', bottom: 60, right: 30, transform: [{ rotate: '30deg' }] }} />
                   {/* @ts-ignore */}
-                  <Syringe color="rgba(255,255,255,0.1)" size={100} style={{ position: 'absolute', top: '40%', right: -30, transform: [{ rotate: '-45deg' }] }} />
+                  <Syringe color="rgba(255,255,255,0.08)" size={120} style={{ position: 'absolute', top: '25%', right: -40, transform: [{ rotate: '-45deg' }] }} />
+                  {/* @ts-ignore */}
+                  <Stethoscope color="rgba(255,255,255,0.1)" size={110} style={{ position: 'absolute', bottom: -20, left: 20, transform: [{ rotate: '15deg' }] }} />
                 </View>
                 <View style={styles.illustrationContent}>
                   <Text style={styles.illustrationTitle}>GSY Pharma</Text>
                   <Text style={styles.illustrationSubtitle}>
-                    Advanced Inventory & Healthcare Management System
+                    Advanced Inventory & Healthcare{"\n"}Management System
                   </Text>
                 </View>
               </LinearGradient>
 
               {/* Right Side: Form */}
-              <View style={styles.authFormPanel}>
+              <ScrollView 
+                style={{ flex: 1, backgroundColor: '#FFFFFF' }} 
+                contentContainerStyle={styles.authFormPanel}
+                showsVerticalScrollIndicator={false}
+              >
                 {children}
-              </View>
+              </ScrollView>
             </View>
           </ScrollView>
         </LinearGradient>
@@ -103,12 +109,25 @@ export default function ScreenLayout({
       style={[styles.fill, style]}
     >
       <Wrapper style={styles.fill}>
+        {/* Background Decorative Icons for Mobile */}
+        {!isLargeScreen && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            {/* @ts-ignore */}
+            <HeartPulse color="rgba(37,99,235,0.05)" size={160} style={{ position: 'absolute', top: -40, right: -40, transform: [{ rotate: '15deg' }] }} />
+            {/* @ts-ignore */}
+            <Pill color="rgba(37,99,235,0.03)" size={120} style={{ position: 'absolute', bottom: 40, left: -30, transform: [{ rotate: '-20deg' }] }} />
+          </View>
+        )}
         <ScrollView
           contentContainerStyle={styles.mobileScrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {children}
+          {variant !== 'content' ? (
+            <View style={styles.mobileCard}>
+              {children}
+            </View>
+          ) : children}
         </ScrollView>
       </Wrapper>
     </LinearGradient>
@@ -136,9 +155,22 @@ const styles = StyleSheet.create({
   mobileScrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 28,
-    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingTop: 40,
     paddingBottom: 40,
+  },
+  mobileCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 32,
+    paddingHorizontal: 24,
+    paddingVertical: 36,
+    shadowColor: '#1E3A8A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
   },
   webCard: {
     width: '100%',
@@ -155,17 +187,17 @@ const styles = StyleSheet.create({
   },
   webAuthCard: {
     width: '100%',
-    maxWidth: 960,
-    minHeight: 600,
+    maxWidth: 1000,
+    height: 720, // Fixed height to allow right-side scrolling
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     flexDirection: 'row',
     overflow: 'hidden',
     shadowColor: '#1E3A8A',
     shadowOffset: { width: 0, height: 24 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 48,
-    elevation: 16,
+    elevation: 20,
   },
   illustrationPanel: {
     flex: 1,
@@ -197,7 +229,7 @@ const styles = StyleSheet.create({
     maxWidth: '90%',
   },
   authFormPanel: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 48,
     paddingVertical: 48,
     justifyContent: 'center',

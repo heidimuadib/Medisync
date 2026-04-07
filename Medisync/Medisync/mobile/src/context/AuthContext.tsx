@@ -276,7 +276,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
         
-        return { isNewUser };
+        return { isNewUser, googleUser: userInfo };
       } catch (error: any) {
         console.error('❌ Google Sign-In error:', error);
         

@@ -108,8 +108,23 @@ export default function RegisterScreen() {
       const { user: loggedInUser, token, isNewUser } = response.data;
       if (isNewUser) {
         try {
-          if (Platform.OS === 'web') { localStorage.setItem('access_token', token); localStorage.setItem('user', JSON.stringify(loggedInUser)); }
-          else { const { secureStorage } = require('../../../utils/secureStorage'); await secureStorage.setItem('access_token', token); }
+          // Store google data for profile completion pre-fill
+          const googleData = {
+            firstName: userInfo.user?.givenName || (userInfo as any).data?.user?.givenName || '',
+            lastName: userInfo.user?.familyName || (userInfo as any).data?.user?.familyName || '',
+            email: googleEmail || ''
+          };
+          console.log('🔍 [Register] Storing Google Data for pre-fill:', googleData);
+          if (Platform.OS === 'web') { 
+            localStorage.setItem('access_token', token); 
+            localStorage.setItem('user', JSON.stringify(loggedInUser)); 
+            localStorage.setItem('pendingGoogleData', JSON.stringify(googleData));
+          }
+          else { 
+            const { secureStorage } = require('../../../utils/secureStorage'); 
+            await secureStorage.setItem('access_token', token); 
+            await secureStorage.setItem('pendingGoogleData', JSON.stringify(googleData));
+          }
           setUserState({ ...loggedInUser, profile_completed: false });
           if (!isWeb) Alert.alert('Success', 'Welcome to GYS Pharma!');
           else navigate?.('/');
@@ -170,7 +185,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <ScreenLayout variant="form">
+    <ScreenLayout variant="auth">
       {/* Logo */}
       <View style={s.logoRow}>
         <GsPharmaLogo size={56} />
@@ -195,7 +210,7 @@ export default function RegisterScreen() {
         {currentStep === 'email' && (
           <>
             <FloatingLabelInput label="Email Address" icon="email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => handleRegister({ email })} />
-            <Button title={loading ? 'Sending...' : 'Continue with Email'} variant="secondary" onPress={() => handleRegister({ email })} disabled={loading || !email} />
+            <Button title={loading ? 'Sending...' : 'Continue with Email'} variant="primary" onPress={() => handleRegister({ email })} disabled={loading || !email} />
             <View style={s.divider}>
               <View style={s.dividerLine} />
               <Text style={s.dividerText}>OR</Text>
@@ -204,7 +219,7 @@ export default function RegisterScreen() {
             <GoogleButton title="Sign up with Google" onPress={handleGoogleSignUp} loading={loading} />
             <View style={s.termsRow}>
               <Text style={s.termsText}>By continuing, you agree to our </Text>
-              <TouchableOpacity onPress={() => setShowTermsModal(true)}>
+              <TouchableOpacity onPress={() => setShowTermsModal(true)} activeOpacity={0.7}>
                 <Text style={s.termsLink}>Terms & Conditions</Text>
               </TouchableOpacity>
             </View>
@@ -214,8 +229,8 @@ export default function RegisterScreen() {
         {currentStep === 'verification' && (
           <>
             <FloatingLabelInput label="Verification Code" icon="verified-user" value={verificationCode} onChangeText={setVerificationCode} keyboardType="numeric" maxLength={6} autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => handleRegister({ email, verificationCode })} />
-            <Button title={loading ? 'Verifying...' : 'Verify Code'} onPress={() => handleRegister({ email, verificationCode })} disabled={loading || !verificationCode} />
-            <LinkButton title="← Back to Email" variant="secondary" onPress={() => setCurrentStep('email')} disabled={loading} />
+            <Button title={loading ? 'Verifying...' : 'Verify Code'} variant="primary" onPress={() => handleRegister({ email, verificationCode })} disabled={loading || !verificationCode} />
+            <LinkButton title="← Back to Email" onPress={() => setCurrentStep('email')} disabled={loading} />
           </>
         )}
 
@@ -223,8 +238,8 @@ export default function RegisterScreen() {
           <>
             <FloatingLabelInput label="Password" icon="lock" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" returnKeyType="next" onSubmitEditing={() => confirmPasswordRef.current?.focus()} blurOnSubmit={false} />
             <FloatingLabelInput label="Confirm Password" icon="lock-outline" ref={confirmPasswordRef} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => handleRegister({ email, verificationCode, password, confirmPassword })} />
-            <Button title={loading ? 'Creating...' : 'Create Account'} onPress={() => handleRegister({ email, verificationCode, password, confirmPassword })} disabled={loading || !password || !confirmPassword} />
-            <LinkButton title="← Back to Verification" variant="secondary" onPress={() => setCurrentStep('verification')} disabled={loading} />
+            <Button title={loading ? 'Creating...' : 'Create Account'} variant="primary" onPress={() => handleRegister({ email, verificationCode, password, confirmPassword })} disabled={loading || !password || !confirmPassword} />
+            <LinkButton title="← Back to Verification" onPress={() => setCurrentStep('verification')} disabled={loading} />
           </>
         )}
 
@@ -244,27 +259,130 @@ export default function RegisterScreen() {
 }
 
 const s = StyleSheet.create({
-  logoRow: { alignItems: 'center', marginBottom: 24 },
-  title: { fontSize: 30, fontWeight: '800', color: '#1E1B4B', textAlign: 'center', letterSpacing: -0.5 },
-  subtitle: { fontSize: 15, color: '#6B7280', textAlign: 'center', marginTop: 4, marginBottom: 20 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
-  stepItem: { flexDirection: 'row', alignItems: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  dotActive: { backgroundColor: '#6366F1' },
-  dotInactive: { backgroundColor: '#D1D5DB' },
-  line: { width: 36, height: 2, marginHorizontal: 4 },
-  lineActive: { backgroundColor: '#6366F1' },
-  lineInactive: { backgroundColor: '#E5E7EB' },
-  form: { width: '100%' },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 24 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#E5E7EB' },
-  dividerText: { marginHorizontal: 14, color: '#9CA3AF', fontSize: 13, fontWeight: '700', letterSpacing: 1 },
-  termsRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 20, flexWrap: 'wrap' },
-  termsText: { color: '#6B7280', fontSize: 13 },
-  termsLink: { color: '#6366F1', fontSize: 13, fontWeight: '600' },
-  errorBox: { backgroundColor: '#FEF2F2', borderRadius: 12, padding: 12, marginTop: 16, borderWidth: 1, borderColor: '#FECACA' },
-  errorText: { color: '#DC2626', fontSize: 14, textAlign: 'center' },
-  footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 32, paddingVertical: 8 },
-  footerText: { color: '#6B7280', fontSize: 15 },
-  footerLink: { color: '#6366F1', fontSize: 15, fontWeight: '700' },
+  logoRow: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#1E3A8A',
+    textAlign: 'center',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+    paddingHorizontal: 20,
+  },
+  stepItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
+  dotActive: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+    transform: [{ scale: 1.2 }],
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+  },
+  dotInactive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D1D5DB',
+  },
+  line: {
+    width: 40,
+    height: 3,
+    marginHorizontal: 2,
+    borderRadius: 1.5,
+  },
+  lineActive: {
+    backgroundColor: '#2563EB',
+  },
+  lineInactive: {
+    backgroundColor: '#E5E7EB',
+  },
+  form: {
+    width: '100%',
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E5E7EB',
+  },
+  dividerText: {
+    marginHorizontal: 14,
+    color: '#9CA3AF',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 20,
+    flexWrap: 'wrap',
+    paddingHorizontal: 10,
+  },
+  termsText: {
+    color: '#6B7280',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  termsLink: {
+    color: '#2563EB',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 32,
+    paddingVertical: 8,
+  },
+  footerText: {
+    color: '#6B7280',
+    fontSize: 15,
+  },
+  footerLink: {
+    color: '#2563EB',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

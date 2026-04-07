@@ -36,7 +36,7 @@ type AuthContextType = {
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   setUserState: (u: NonNullable<User>) => void;
   refreshUser: () => Promise<void>;
-  googleSignIn: () => Promise<{ isNewUser: boolean }>;
+  googleSignIn: () => Promise<{ isNewUser: boolean; googleUser?: any }>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -214,8 +214,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 client_id: clientId,
                 callback: async (response: any) => {
                   try {
-                    console.log('🔑 Google callback received');
+                    // JWT Decoding - Handle UTF-8 safely
+                    const base64Url = response.credential.split('.')[1];
+                    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                    const jwtPayload = JSON.parse(window.atob(base64));
                     
+                    const googleData = {
+                      firstName: jwtPayload.given_name || '',
+                      lastName: jwtPayload.family_name || '',
+                      email: jwtPayload.email || ''
+                    };
+                    
+                    console.log('🔍 [AuthContext Web] Decoded JWT Payload:', jwtPayload);
+                    localStorage.setItem('pendingGoogleData', JSON.stringify(googleData));
+
                     // Send credential to backend
                     const backendResponse = await axios.post(getApiUrl('/auth/google'), {
                       idToken: response.credential
@@ -229,7 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     setUser(loggedInUser);
                     
                     console.log('🎉 Google Sign-In successful - user authenticated:', loggedInUser);
-                    resolve({ isNewUser });
+                    resolve({ isNewUser, googleUser: { data: { user: { givenName: googleData.firstName, familyName: googleData.lastName, email: googleData.email } } } });
                   } catch (error: any) {
                     console.error('❌ Backend authentication error:', error);
                     reject(new Error('Authentication failed'));

@@ -105,7 +105,25 @@ export default function LoginScreen() {
           const response = await axios.post(getApiUrl('/auth/google'), { idToken });
           const { user: loggedInUser, token, isNewUser } = response.data;
           if (isNewUser) {
-            setUserEmail(email || 'this email address'); setShowAccountNotExistsModal(true); await GoogleSignin.signOut();
+            setUserEmail(email || 'this email address'); 
+            
+            // Store google data for profile completion pre-fill
+            const googleData = {
+              firstName: (userInfo as any).user?.givenName || (userInfo as any).data?.user?.givenName || '',
+              lastName: (userInfo as any).user?.familyName || (userInfo as any).data?.user?.familyName || '',
+              email: email || ''
+            };
+            console.log('🔍 [Login] Storing Google Data for pre-fill:', googleData);
+            
+            if (isWeb) {
+               localStorage.setItem('pendingGoogleData', JSON.stringify(googleData));
+            } else {
+               const { secureStorage } = require('../../../utils/secureStorage');
+               await secureStorage.setItem('pendingGoogleData', JSON.stringify(googleData));
+            }
+
+            setShowAccountNotExistsModal(true); 
+            await GoogleSignin.signOut();
           } else {
             const { secureStorage } = require('../../../utils/secureStorage');
             await secureStorage.setItem('access_token', token); setUserState(loggedInUser);

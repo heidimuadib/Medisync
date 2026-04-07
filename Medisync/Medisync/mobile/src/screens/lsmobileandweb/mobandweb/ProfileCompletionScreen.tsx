@@ -7,7 +7,8 @@ const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavig
 import { 
   Typography, 
   Input, 
-  Button
+  Button,
+  ScreenLayout
 } from '../sharedUI';
 import PhilippineAddressSelector from '../sharedUI/components/PhilippineAddressSelector';
 import { useAuth } from '../../../context/AuthContext';
@@ -238,41 +239,73 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
     useEffect(() => {
         if (!user || didPrefill.current) return;
 
-        const loadPendingPatientData = async () => {
-        try {
-            let pendingData = null;
-            if (Platform.OS === 'web') {
-                const stored = localStorage.getItem('pendingPatientData');
-                if (stored) {
-                    pendingData = JSON.parse(stored);
-                    localStorage.removeItem('pendingPatientData'); // Clean up
+        const loadPendingData = async () => {
+            try {
+                // 1. Check for basic Google data first (Name/Email)
+                let googleData = null;
+                if (Platform.OS === 'web') {
+                    const stored = localStorage.getItem('pendingGoogleData');
+                    console.log('🔍 [Profile] Found Google Data in localStorage:', stored);
+                    if (stored) googleData = JSON.parse(stored);
+                } else {
+                    const { secureStorage } = require('../../../utils/secureStorage');
+                    const stored = await secureStorage.getItem('pendingGoogleData');
+                     console.log('🔍 [Profile] Found Google Data in secureStorage:', stored);
+                    if (stored) googleData = JSON.parse(stored);
                 }
-            } else {
-                const { secureStorage } = require('../../../utils/secureStorage');
-                const stored = await secureStorage.getItem('pendingPatientData');
-                if (stored) {
-                    pendingData = JSON.parse(stored);
-                    await secureStorage.removeItem('pendingPatientData'); // Clean up
+
+                if (googleData) {
+                    console.log('🔍 [Profile] Pre-filling from Google Data:', googleData);
+                    setProfileData(prev => ({
+                        ...prev,
+                        first_name: prev.first_name || googleData.firstName || '',
+                        last_name: prev.last_name || googleData.lastName || '',
+                    }));
                 }
-            }
-            if (pendingData) {
-                setProfileData(prev => ({
-                    ...prev,
-                    first_name: pendingData.firstName || '',
-                    middle_name: pendingData.middleName || '',
-                    last_name: pendingData.lastName || '',
-                    phone_number: pendingData.phone || '',
-                    gender: (["MALE", "FEMALE", "OTHER", "NON_BINARY", "PREFER_NOT_TO_SAY"].includes(pendingData.gender) ? pendingData.gender : prev.gender) as ProfileData["gender"],
-                    date_of_birth: pendingData.dateOfBirth || prev.date_of_birth,
-                    ...(pendingData.address ? parseAddress(pendingData.address) : {})
-                }));
+
+                // 2. Check for detailed pending data (Legacy/Other flows)
+                let pendingData = null;
+                if (Platform.OS === 'web') {
+                    const stored = localStorage.getItem('pendingPatientData');
+                    if (stored) {
+                        pendingData = JSON.parse(stored);
+                        localStorage.removeItem('pendingPatientData'); 
+                    }
+                } else {
+                    const { secureStorage } = require('../../../utils/secureStorage');
+                    const stored = await secureStorage.getItem('pendingPatientData');
+                    if (stored) {
+                        pendingData = JSON.parse(stored);
+                        await secureStorage.removeItem('pendingPatientData');
+                    }
+                }
+
+                if (pendingData) {
+                    setProfileData(prev => ({
+                        ...prev,
+                        first_name: pendingData.firstName || prev.first_name || '',
+                        middle_name: pendingData.middleName || prev.middle_name || '',
+                        last_name: pendingData.lastName || prev.last_name || '',
+                        phone_number: pendingData.phone || prev.phone_number || '',
+                        gender: (["MALE", "FEMALE", "OTHER", "NON_BINARY", "PREFER_NOT_TO_SAY"].includes(pendingData.gender) ? pendingData.gender : prev.gender) as ProfileData["gender"],
+                        date_of_birth: pendingData.date_of_birth || pendingData.dateOfBirth || prev.date_of_birth,
+                        ...(pendingData.address ? parseAddress(pendingData.address) : {})
+                    }));
+                }
+                
                 didPrefill.current = true;
+                // Clean up google data after use
+                if (Platform.OS === 'web') localStorage.removeItem('pendingGoogleData');
+                else {
+                    const { secureStorage } = require('../../../utils/secureStorage');
+                    await secureStorage.removeItem('pendingGoogleData');
+                }
+
+            } catch (error) {
+                console.error('Error loading pending data:', error);
             }
-        } catch (error) {
-            console.error('Error loading pending patient data:', error);
-        }
         };
-        loadPendingPatientData();
+        loadPendingData();
     }, [user]);
     
     // ========== MARK PROFILE COMPLETION PROMPT AS SEEN IF FIRST SHOWN ========== //
@@ -423,25 +456,20 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
     const typedGender = allowedGenders.includes(profileData.gender) ? profileData.gender : "MALE";
 
   return (
-    <View style={styles.container}>
-      <ScrollView 
-        contentContainerStyle={styles.scrollViewContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.headerContainer}>
-          <View style={styles.headerIconContainer}>
-            <Text style={styles.headerIcon}>✨</Text>
-          </View>
-          <Typography variant="h1" align="center" style={styles.headerTitle}>
-            Complete Profile
-          </Typography>
-          <Typography variant="body" align="center" style={styles.headerSubtitle}>
-            Please provide your details so we can personalize your GSY Pharma experience.
-          </Typography>
+    <ScreenLayout variant="auth">
+      <View style={styles.headerContainer}>
+        <View style={styles.headerIconContainer}>
+          <Text style={styles.headerIcon}>✨</Text>
         </View>
-        
-        <View style={styles.formContainer}>
+        <Typography variant="h1" align="center" style={styles.headerTitle}>
+          Complete Profile
+        </Typography>
+        <Typography variant="body" align="center" style={styles.headerSubtitle}>
+          Please provide your details so we can personalize your GSY Pharma experience.
+        </Typography>
+      </View>
+      
+      <View style={styles.formWrapper}>
           {/* Full Name */}
           <View style={styles.inputGroup}>
             <View style={{ gap: 14 }}>
@@ -544,14 +572,12 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
             </Text>
           </TouchableOpacity>
 
-        </View>
-
         {error ? (
           <View style={styles.errorText}>
             <Typography variant="caption" color="secondary" align="center" style={{ color: '#EF4444' }}>{error}</Typography>
           </View>
         ) : null}
-      </ScrollView>
+      </View>
 
       {/* Success Modal */}
       <Modal visible={showSuccess} transparent animationType="fade">
@@ -567,22 +593,12 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
           </View>
         </View>
       </Modal>
-    </View>
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  scrollViewContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingBottom: 40,
-  },
   headerContainer: {
-    paddingTop: 60,
     paddingBottom: 24,
     alignItems: 'center',
   },
@@ -609,16 +625,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     maxWidth: '90%',
   },
-  formContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    paddingTop: 30,
-    shadowColor: '#94A3B8',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 8,
+  formWrapper: {
+    width: '100%',
   },
   inputGroup: {
     marginBottom: 20,
