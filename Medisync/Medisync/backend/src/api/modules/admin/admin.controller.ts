@@ -679,8 +679,10 @@ export const createUser = async (req: Request, res: Response) => {
           [user.id, first_name, last_name],
         );
       } else if (['STAFF', 'POS_ADMIN', 'INVENTORY_ADMIN'].includes(role)) {
-        const employeeId = (req.body as any).employee_id || null;
-        const hireDate = (req.body as any).hire_date || null;
+        // Fallback to defaults only if blank, because the DB columns are NOT NULL
+        const employeeId = (req.body as any).employee_id || `EMP-${Date.now()}`;
+        const hireDate = (req.body as any).hire_date || new Date().toISOString().split('T')[0];
+        
         await client.query(
           'INSERT INTO staff (user_id, first_name, last_name, employee_id, hire_date, assigned_doctor_id) VALUES ($1, $2, $3, $4, $5, $6)',
           [user.id, first_name, last_name, employeeId, hireDate, assigned_doctor_id || null],
@@ -936,8 +938,8 @@ export const updateUser = async (req: Request, res: Response) => {
         add('job_title', job_title);
         add('salary', salary);
         add('assigned_doctor_id', assigned_doctor_id);
-        add('employee_id', employee_id);
-        add('hire_date', hire_date);
+        add('employee_id', employee_id || `EMP-${Date.now()}`);
+        add('hire_date', hire_date || new Date().toISOString().split('T')[0]);
         add('gender', gender);
         add('date_of_birth', date_of_birth);
         add('address', address);
