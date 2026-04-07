@@ -232,13 +232,16 @@ export default function StaffAppointmentScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     setViewMode(mode);
     if (mode === 'calendar') {
+      // Clear status filter so all statuses show on calendar, 
+      // and ensure the current month range is applied
       setFilters(prev => ({ 
         ...prev, 
-        status: 'PENDING,APPROVED,SCHEDULED,IN_PROGRESS,COMPLETED,CANCELLED,REJECTED,NO_SHOW',
-        showPast: true 
+        status: undefined,
+        dateFrom: monthRange.dateFrom,
+        dateTo: monthRange.dateTo,
       }));
     }
-  }, []);
+  }, [monthRange]);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {
     setCurrentMonth(month);

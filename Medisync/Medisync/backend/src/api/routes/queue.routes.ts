@@ -633,6 +633,54 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
       } catch (err) {
         console.error('Socket error in finish:', err);
       }
+
+      // ── Bridge: Update linked appointment to COMPLETED ──
+      // If this queue entry was created from an appointment, mark it as done
+      if (updated.appointment_id) {
+        try {
+          const appointmentUpdate = await pool.query(
+            `UPDATE appointments SET status = 'COMPLETED', updated_at = NOW() WHERE id = $1 RETURNING *`,
+            [updated.appointment_id]
+          );
+          
+          if (appointmentUpdate.rowCount && appointmentUpdate.rowCount > 0) {
+            const completedAppointment = appointmentUpdate.rows[0];
+            console.log(`✅ Appointment ${updated.appointment_id} marked as COMPLETED (consultation finished)`);
+            
+            // Broadcast appointment:updated so doctor/patient/staff calendars update in real-time
+            const { io } = await import('../../server.js');
+            const appointmentPayload = {
+              appointment: {
+                id: completedAppointment.id,
+                status: 'COMPLETED',
+                appointmentDate: completedAppointment.appointment_date,
+                patient: {
+                  userId: patient.patient_user_id,
+                  firstName: patient.first_name,
+                  lastName: patient.last_name,
+                },
+                doctor: {
+                  userId: doctor.doctor_user_id,
+                  firstName: doctor.first_name,
+                  lastName: doctor.last_name,
+                },
+              }
+            };
+            
+            // Emit to all relevant rooms
+            io.to('staff').emit('appointment:updated', appointmentPayload);
+            io.to('staff:all').emit('appointment:updated', appointmentPayload);
+            io.to('appointments').emit('appointment:updated', appointmentPayload);
+            io.to(`queue:doctor:${doctor.doctor_user_id}`).emit('appointment:updated', appointmentPayload);
+            io.to(`queue:patient:${patient.patient_user_id}`).emit('appointment:updated', appointmentPayload);
+            // Also emit globally for any listeners
+            io.emit('appointment:global_update', appointmentPayload);
+          }
+        } catch (aptErr) {
+          console.error('Failed to update linked appointment to COMPLETED:', aptErr);
+          // Don't fail the whole request — queue is already done
+        }
+      }
     }
     
     res.json({ 

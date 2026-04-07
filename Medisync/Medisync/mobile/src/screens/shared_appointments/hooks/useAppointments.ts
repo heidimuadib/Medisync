@@ -111,6 +111,7 @@ async function saveDoctorCache(cacheKey: string, data: Partial<DoctorCachedData>
         approved: 0,
         rejected: 0,
         rescheduled: 0,
+        expired: 0,
         todayCount: 0,
         thisWeekCount: 0,
       },
@@ -159,6 +160,7 @@ export const useDoctorAppointments = (
     approved: 0,
     rejected: 0,
     rescheduled: 0,
+    expired: 0,
     todayCount: 0,
     thisWeekCount: 0,
   });
@@ -649,6 +651,7 @@ export const usePatientAppointments = (
     approved: 0,
     rejected: 0,
     rescheduled: 0,
+    expired: 0,
     todayCount: 0,
     thisWeekCount: 0,
   });
@@ -792,6 +795,7 @@ export const useStaffAppointments = (
     approved: 0,
     rejected: 0,
     rescheduled: 0,
+    expired: 0,
     todayCount: 0,
     thisWeekCount: 0,
   });
@@ -820,7 +824,11 @@ export const useStaffAppointments = (
 
       // Prevent backend failure on combined statuses and prepare for master caching
       const apiFilters = { ...filters };
-      if (apiFilters.status === 'REJECTED,CANCELLED' || !apiFilters.status) {
+      // Clear multi-status strings or empty status — the backend only accepts single status values
+      if (!apiFilters.status || (apiFilters.status.includes(',') && apiFilters.status !== 'REJECTED,CANCELLED')) {
+        apiFilters.status = undefined;
+      }
+      if (apiFilters.status === 'REJECTED,CANCELLED') {
         apiFilters.status = undefined;
       }
 
