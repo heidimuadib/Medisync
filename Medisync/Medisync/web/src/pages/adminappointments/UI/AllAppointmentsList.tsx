@@ -69,8 +69,8 @@ export default function AllAppointmentsList({
   // Sort appointments by date (most recent first), then by priority
   const sortedAppointments = useMemo(() => {
     return [...appointments].sort((a, b) => {
-      const dateA = new Date(a.appointmentDate || a.start_time || a.date);
-      const dateB = new Date(b.appointmentDate || b.start_time || b.date);
+      const dateA = new Date(a.appointmentDate);
+      const dateB = new Date(b.appointmentDate);
 
       if (dateA.getTime() !== dateB.getTime()) {
         return dateB.getTime() - dateA.getTime();
@@ -323,7 +323,7 @@ export default function AllAppointmentsList({
                           Date
                         </Typography>
                         <Typography variant="body2" sx={{ fontWeight: 800, color: '#475569' }}>
-                          {format(new Date(appt.appointmentDate || appt.start_time || appt.date), 'MMM d, yyyy')}
+                          {format(new Date(appt.appointmentDate), 'MMM d, yyyy')}
                         </Typography>
                       </Box>
                     </Box>

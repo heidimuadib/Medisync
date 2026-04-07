@@ -53,7 +53,7 @@ export default function AdminAppointments() {
     const yearsSet = new Set<string>();
 
     appointments.forEach((appt: any) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return;
 
       const date = new Date(apptDate);
@@ -86,7 +86,7 @@ export default function AdminAppointments() {
     // Filter by month/year
     if (selectedMonth !== 'ALL') {
       filtered = filtered.filter((appt) => {
-        const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+        const apptDate = appt.appointmentDate;
         if (!apptDate) return false;
         const date = new Date(apptDate);
         if (isNaN(date.getTime())) return false;
@@ -95,7 +95,7 @@ export default function AdminAppointments() {
       });
     } else if (selectedYear !== 'ALL') {
       filtered = filtered.filter((appt) => {
-        const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+        const apptDate = appt.appointmentDate;
         if (!apptDate) return false;
         const date = new Date(apptDate);
         if (isNaN(date.getTime())) return false;
@@ -139,7 +139,7 @@ export default function AdminAppointments() {
     const currentMonth = calendarDate.getMonth();
     const currentYear = calendarDate.getFullYear();
     let filtered = appointments.filter((appt: any) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return false;
       const date = new Date(apptDate);
       if (isNaN(date.getTime())) return false;
@@ -170,7 +170,7 @@ export default function AdminAppointments() {
   const availableYears = useMemo(() => {
     const yearsSet = new Set<string>();
     appointments.forEach((appt: any) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return;
       const date = new Date(apptDate);
       if (!isNaN(date.getTime())) yearsSet.add(format(date, 'yyyy'));
@@ -181,7 +181,7 @@ export default function AdminAppointments() {
   const availableMonths = useMemo(() => {
     const monthsSet = new Set<string>();
     appointments.forEach((appt: any) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return;
       const date = new Date(apptDate);
       if (!isNaN(date.getTime())) {

@@ -27,7 +27,7 @@ export default function AppointmentsSummary({
     const byStatus: { [status: string]: number } = {};
 
     appointments.forEach((appt) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return;
 
       const date = new Date(apptDate);

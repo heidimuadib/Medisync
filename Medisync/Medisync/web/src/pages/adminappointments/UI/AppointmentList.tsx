@@ -49,7 +49,7 @@ export default function AppointmentList({
 
     const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
     return appointments.filter((appt) => {
-      const apptDate = appt.appointmentDate || appt.start_time || appt.date;
+      const apptDate = appt.appointmentDate;
       if (!apptDate) return false;
 
       const dateStr = typeof apptDate === 'string'
