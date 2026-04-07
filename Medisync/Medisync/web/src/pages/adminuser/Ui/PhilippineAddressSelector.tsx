@@ -88,12 +88,62 @@ export default function PhilippineAddressSelector({ value, onChange, required, c
 
   // Compose address string when complete
   useEffect(() => {
-    if (selectedProvince && selectedCity && selectedBarangay) {
+    if (selectedProvince && selectedCity && selectedBarangay && provinceName && cityName && barangayName) {
       const addressString = `${barangayName}, ${cityName}, ${provinceName}`;
-      onChange({ province: selectedProvince, city: selectedCity, barangay: selectedBarangay, addressString });
+      // Only trigger onChange if the actual composition has changed and isn't just a result of splitting
+      if (addressString !== value.addressString) {
+        onChange({ province: selectedProvince, city: selectedCity, barangay: selectedBarangay, addressString });
+      }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedProvince, selectedCity, selectedBarangay, provinceName, cityName, barangayName]);
+  }, [selectedProvince, selectedCity, selectedBarangay, provinceName, cityName, barangayName, value.addressString]);
+
+  // AUTO-SYNC CODES FROM STRING Logic
+  // This allows the UI to recover dropdown selections from a plain address string saved in DB
+  useEffect(() => {
+    if (!value.addressString || (selectedProvince && selectedCity && selectedBarangay)) return;
+
+    // Standard format: "Barangay, City/Municipality, Province"
+    const parts = value.addressString.split(',').map(p => p.trim());
+    if (parts.length < 2) return;
+
+    // 1. Try to find Province
+    if (!selectedProvince && provinces.length > 0) {
+      const pName = parts[parts.length - 1].toLowerCase(); 
+      const found = provinces.find(p => {
+        const name = p.name.toLowerCase();
+        return name === pName || name.includes(pName) || pName.includes(name);
+      });
+      if (found) {
+        onChange({ ...value, province: found.code });
+        return; 
+      }
+    }
+
+    // 2. Try to find City
+    if (selectedProvince && !selectedCity && cities.length > 0) {
+      const cName = (parts[1] || parts[0]).toLowerCase(); 
+      const found = cities.find(c => {
+        const name = c.name.toLowerCase();
+        return name === cName || name.includes(cName) || cName.includes(name);
+      });
+      if (found) {
+        onChange({ ...value, city: found.code });
+        return;
+      }
+    }
+
+    // 3. Try to find Barangay
+    if (selectedProvince && selectedCity && !selectedBarangay && barangays.length > 0) {
+      const bName = parts[0].toLowerCase();
+      const found = barangays.find(b => {
+        const name = b.name.toLowerCase();
+        return name === bName || name.includes(bName) || bName.includes(name);
+      });
+      if (found) {
+        onChange({ ...value, barangay: found.code });
+      }
+    }
+  }, [value.addressString, provinces, cities, barangays, selectedProvince, selectedCity, selectedBarangay]);
 
   const handleProvince = (provinceCode: string) => {
     onChange({ province: provinceCode, city: '', barangay: '', addressString: '' });

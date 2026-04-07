@@ -1,4 +1,18 @@
 import React, { useState, useMemo } from 'react';
+import { 
+  format, 
+  startOfDay, 
+  endOfDay, 
+  subDays, 
+  startOfWeek, 
+  endOfWeek, 
+  subWeeks, 
+  startOfMonth, 
+  endOfMonth, 
+  subMonths, 
+  startOfYear, 
+  endOfYear 
+} from 'date-fns';
 import { Box, Container, Grid, Typography, Paper, Stack, TextField, MenuItem, IconButton, Tooltip, InputAdornment, Fade, CircularProgress, Button, Divider } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
@@ -60,6 +74,52 @@ export default function AdminMedicalRecords() {
   const [printableRecord, setPrintableRecord] = useState<MedicalRecord | null>(null);
   const [selectedAuditRecord, setSelectedAuditRecord] = useState<MedicalRecord | null>(null);
   const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
+  const [timePeriod, setTimePeriod] = useState('CUSTOM');
+
+  const handleTimePeriodChange = (period: string) => {
+    setTimePeriod(period);
+    if (period === 'CUSTOM') return;
+
+    const now = new Date();
+    let from: Date;
+    let to: Date;
+
+    switch (period) {
+      case 'TODAY':
+        from = startOfDay(now);
+        to = endOfDay(now);
+        break;
+      case 'YESTERDAY':
+        from = startOfDay(subDays(now, 1));
+        to = endOfDay(subDays(now, 1));
+        break;
+      case 'THIS_WEEK':
+        from = startOfWeek(now);
+        to = endOfWeek(now);
+        break;
+      case 'LAST_WEEK':
+        from = startOfWeek(subWeeks(now, 1));
+        to = endOfWeek(subWeeks(now, 1));
+        break;
+      case 'THIS_MONTH':
+        from = startOfMonth(now);
+        to = endOfMonth(now);
+        break;
+      case 'LAST_MONTH':
+        from = startOfMonth(subMonths(now, 1));
+        to = endOfMonth(subMonths(now, 1));
+        break;
+      case 'THIS_YEAR':
+        from = startOfYear(now);
+        to = endOfYear(now);
+        break;
+      default:
+        return;
+    }
+
+    setAuditDateFrom(format(from, 'yyyy-MM-dd'));
+    setAuditDateTo(format(to, 'yyyy-MM-dd'));
+  };
 
   const calculateAge = (dob?: string) => {
     if (!dob) return undefined;
@@ -218,7 +278,7 @@ export default function AdminMedicalRecords() {
               </Stack>
 
               <Grid container spacing={2} alignItems="center">
-                <Grid item xs={12} sm={4}>
+                <Grid item xs={12} sm={3}>
                   <TextField
                     fullWidth
                     placeholder="Search Patient or Doctor..."
@@ -231,7 +291,7 @@ export default function AdminMedicalRecords() {
                     }}
                   />
                 </Grid>
-                <Grid item xs={12} sm={3}>
+                <Grid item xs={12} sm={2.5}>
                   <TextField
                     select
                     fullWidth
@@ -247,14 +307,37 @@ export default function AdminMedicalRecords() {
                     ))}
                   </TextField>
                 </Grid>
-                <Grid item xs={12} sm={5}>
+                <Grid item xs={12} sm={2}>
+                  <TextField
+                    select
+                    fullWidth
+                    size="small"
+                    label="Time Period"
+                    value={timePeriod}
+                    onChange={(e) => handleTimePeriodChange(e.target.value)}
+                    InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white' } }}
+                  >
+                    <MenuItem value="CUSTOM">Custom Range</MenuItem>
+                    <MenuItem value="TODAY">Today</MenuItem>
+                    <MenuItem value="YESTERDAY">Yesterday</MenuItem>
+                    <MenuItem value="THIS_WEEK">This Week</MenuItem>
+                    <MenuItem value="LAST_WEEK">Last Week</MenuItem>
+                    <MenuItem value="THIS_MONTH">This Month</MenuItem>
+                    <MenuItem value="LAST_MONTH">Last Month</MenuItem>
+                    <MenuItem value="THIS_YEAR">This Year</MenuItem>
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={4.5}>
                   <Stack direction="row" spacing={1} alignItems="center">
                     <TextField
                       type="date"
                       size="small"
                       label="From"
                       value={auditDateFrom || ''}
-                      onChange={(e) => setAuditDateFrom(e.target.value)}
+                      onChange={(e) => {
+                        setAuditDateFrom(e.target.value);
+                        setTimePeriod('CUSTOM');
+                      }}
                       InputLabelProps={{ shrink: true }}
                       InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white' } }}
                     />
@@ -263,9 +346,12 @@ export default function AdminMedicalRecords() {
                       size="small"
                       label="To"
                       value={auditDateTo || ''}
-                      onChange={(e) => setAuditDateTo(e.target.value)}
+                      onChange={(e) => {
+                        setAuditDateTo(e.target.value);
+                        setTimePeriod('CUSTOM');
+                      }}
                       InputLabelProps={{ shrink: true }}
-                      InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white', minWidth: 150 } }}
+                      InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white' } }}
                     />
                     {(auditDoctorId !== 'ALL' || auditDateFrom || auditDateTo || recordSearchTerm) && (
                       <Tooltip title="Clear Filters">
@@ -273,6 +359,7 @@ export default function AdminMedicalRecords() {
                           setAuditDoctorId('ALL');
                           setAuditDateFrom(null);
                           setAuditDateTo(null);
+                          setTimePeriod('CUSTOM');
                           handleRecordSearch('');
                         }} sx={{ color: '#ef4444' }}>
                           <CloseIcon />

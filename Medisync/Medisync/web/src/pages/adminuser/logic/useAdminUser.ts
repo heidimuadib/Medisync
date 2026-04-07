@@ -39,7 +39,7 @@ export interface UpdateUserData {
   ptr?: string;
 }
 
-export function useAdminUser() {
+export function useAdminUser({ onSuccess }: { onSuccess?: (message: string) => void } = {}) {
   const queryClient = useQueryClient();
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -87,6 +87,7 @@ export function useAdminUser() {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       setIsFormOpen(false);
       setSelectedUser(null);
+      if (onSuccess) onSuccess('User registered successfully!');
     },
   });
 
@@ -100,6 +101,7 @@ export function useAdminUser() {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       setIsFormOpen(false);
       setSelectedUser(null);
+      if (onSuccess) onSuccess('User updated successfully!');
     },
   });
 
@@ -109,10 +111,11 @@ export function useAdminUser() {
       const { data } = await api.patch(`/admin/users/${userId}/active`, { is_active });
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data: any, variables: any) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       setIsDeleteDialogOpen(false);
       setSelectedUser(null);
+      if (onSuccess) onSuccess(`User ${variables.is_active ? 'activated' : 'deactivated'} successfully!`);
     },
   });
 

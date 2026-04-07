@@ -359,6 +359,7 @@ export default function AppointmentCalendar({
           endAccessor="end"
           style={{ height: '600px' }}
           date={selectedDate}
+          popup={false}
           onSelectSlot={handleSelectSlot}
           onSelectEvent={handleSelectEvent}
           onNavigate={onNavigate}
@@ -384,6 +385,29 @@ export default function AppointmentCalendar({
             eventTimeRangeFormat: () => '', // Hide time in events
           }}
         />
+        <style>
+          {`
+            .rbc-show-more {
+              background: transparent !important;
+              color: #64748b !important;
+              font-weight: 700 !important;
+              font-size: 11px !important;
+              pointer-events: none !important; /* This makes it unclickable as requested */
+              margin-top: 2px !important;
+            }
+            .rbc-day-bg:hover {
+              background-color: rgba(59, 130, 246, 0.04) !important;
+              cursor: pointer;
+            }
+            .rbc-event {
+              box-shadow: 0 4px 12px rgba(0,0,0,0.05) !important;
+              transition: transform 0.2s !important;
+            }
+            .rbc-event:hover {
+              transform: scale(1.02) !important;
+            }
+          `}
+        </style>
       </Box>
       {/* Legend */}
       <Box
@@ -440,6 +464,21 @@ export default function AppointmentCalendar({
           />
           <Typography variant="body2" sx={{ fontWeight: 600, color: '#1e293b' }}>
             Cancelled
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box
+            sx={{
+              width: 12,
+              height: 12,
+              borderRadius: '50%',
+              bgcolor: '#6366F1', // Indigo for completed
+              border: '1px solid #4F46E5',
+              boxShadow: '0 0 0 2px rgba(99, 102, 241, 0.2)'
+            }}
+          />
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#1e293b' }}>
+            Completed
           </Typography>
         </Box>
       </Box>

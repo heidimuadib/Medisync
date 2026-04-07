@@ -1,5 +1,5 @@
-import React from 'react';
-import { Typography, Box, Alert, LinearProgress } from '@mui/material';
+import React, { useState } from 'react';
+import { Typography, Box, Alert, LinearProgress, Snackbar } from '@mui/material';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminUser, AdminUser as AdminUserType, CreateUserData } from '../logic/useAdminUser';
 import { useAdminDoctors } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
@@ -39,7 +39,11 @@ export default function AdminUserPage() {
     handleSearch,
     handleRoleFilter,
     handleViewModeChange
-  } = useAdminUser();
+  } = useAdminUser({
+    onSuccess: (message) => setSnackbar({ open: true, message, severity: 'success' })
+  });
+
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
 
   if (!currentUser || (currentUser.role !== 'ADMIN' && currentUser.role !== 'SUPERADMIN')) {
     return (
@@ -161,6 +165,7 @@ export default function AdminUserPage() {
             if ((selectedUser as any).is_walkin && (selectedUser as any).patient_id) {
               // Walk-in patient: update directly in patients table
               await api.put(`/admin/patients/walkin/${(selectedUser as any).patient_id}`, userData);
+              setSnackbar({ open: true, message: 'Direct Entry profile updated successfully!', severity: 'success' });
               handleCloseForm();
               queryClient.invalidateQueries({ queryKey: ['admin-users'] });
             } else {
@@ -179,6 +184,23 @@ export default function AdminUserPage() {
         onClose={handleCloseDeleteDialog}
         onConfirm={handleConfirmDelete}
       />
+
+      {/* Toast Notification */}
+      <Snackbar 
+        open={snackbar.open} 
+        autoHideDuration={4000} 
+        onClose={() => setSnackbar((prev: any) => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert 
+          onClose={() => setSnackbar((prev: any) => ({ ...prev, open: false }))} 
+          severity={snackbar.severity} 
+          variant="filled"
+          sx={{ width: '100%', borderRadius: '12px', fontWeight: 600 }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

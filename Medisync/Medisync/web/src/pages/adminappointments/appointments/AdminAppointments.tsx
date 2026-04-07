@@ -42,8 +42,8 @@ export default function AdminAppointments() {
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [calendarDate, setCalendarDate] = useState<Date>(selectedDate);
   const [viewTab, setViewTab] = useState(0); // 0: Calendar, 1: All Appointments
-  const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
-  const [selectedYear, setSelectedYear] = useState<string>('ALL');
+  const [selectedMonth, setSelectedMonth] = useState<string>('04'); // Default to April
+  const [selectedYear, setSelectedYear] = useState<string>('2026'); // Default to 2026
   const [toast, setToast] = useState<string | null>(null);
 
 
@@ -335,110 +335,106 @@ export default function AdminAppointments() {
                 { 
                   label: 'Pending Requests', 
                   value: appointmentStatsLocal.pending, 
-                  bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)',
-                  boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4), 0 4px 16px rgba(245, 158, 11, 0.2)',
-                  hoverShadow: '0 12px 40px rgba(245, 158, 11, 0.5), 0 6px 20px rgba(245, 158, 11, 0.3)',
+                  bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4)',
                   icon: <PendingIcon sx={{ fontSize: 32 }} />
                 },
                 { 
                   label: 'Approved Appointments', 
                   value: appointmentStatsLocal.approved, 
-                  bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)',
-                  boxShadow: '0 8px 32px rgba(14, 165, 233, 0.4), 0 4px 16px rgba(14, 165, 233, 0.2)',
-                  hoverShadow: '0 12px 40px rgba(14, 165, 233, 0.5), 0 6px 20px rgba(14, 165, 233, 0.3)',
+                  bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                  boxShadow: '0 8px 32px rgba(14, 165, 233, 0.4)',
                   icon: <ApprovedIcon sx={{ fontSize: 32 }} />
                 },
                 { 
                   label: 'Completed Visits', 
                   value: appointmentStatsLocal.completed, 
-                  bg: 'linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%)',
-                  boxShadow: '0 8px 32px rgba(16, 185, 129, 0.4), 0 4px 16px rgba(16, 185, 129, 0.2)',
-                  hoverShadow: '0 12px 40px rgba(16, 185, 129, 0.5), 0 6px 20px rgba(16, 185, 129, 0.3)',
+                  bg: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  boxShadow: '0 8px 32px rgba(16, 185, 129, 0.4)',
                   icon: <CompletedIcon sx={{ fontSize: 32 }} />
                 },
                 { 
                   label: 'No Shows / Cancelled', 
                   value: appointmentStatsLocal.cancelled, 
-                  bg: 'linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)',
-                  boxShadow: '0 8px 32px rgba(239, 68, 68, 0.4), 0 4px 16px rgba(239, 68, 68, 0.2)',
-                  hoverShadow: '0 12px 40px rgba(239, 68, 68, 0.5), 0 6px 20px rgba(239, 68, 68, 0.3)',
+                  bg: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                  boxShadow: '0 8px 32px rgba(239, 68, 68, 0.4)',
                   icon: <CancelledIcon sx={{ fontSize: 32 }} />
                 }
               ].map((stat, i) => (
-                <Grid item xs={12} sm={6} md={3} key={i}>
-                  <Paper
-                    sx={{
-                      p: 3,
-                      borderRadius: 3,
-                      background: stat.bg,
-                      color: 'white',
-                      boxShadow: stat.boxShadow,
-                      position: 'relative',
-                      overflow: 'hidden',
-                      transition: 'all 0.3s ease',
-                      '&::before': {
-                        content: '""',
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        background:
-                          'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
-                        pointerEvents: 'none',
-                      },
-                      '&:hover': {
-                        transform: 'translateY(-4px)',
-                        boxShadow: stat.hoverShadow,
-                      },
-                    }}
-                  >
-                    <Box
+                  <Grid item xs={12} sm={6} md={3} key={i}>
+                    <Paper
                       sx={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'flex-start',
+                        p: 3,
+                        borderRadius: 3,
+                        background: stat.bg,
+                        color: 'white',
+                        boxShadow: stat.boxShadow,
                         position: 'relative',
-                        zIndex: 1,
+                        overflow: 'hidden',
+                        transition: 'all 0.3s ease',
+                        '&::before': {
+                          content: '""',
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          background:
+                            'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
+                          pointerEvents: 'none',
+                        },
+                        '&:hover': {
+                          transform: 'translateY(-4px)',
+                          boxShadow: '0 12px 40px rgba(0,0,0,0.15)',
+                        },
                       }}
                     >
-                      <Box>
-                        <Typography
-                          variant="body2"
-                          sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
-                        >
-                          {stat.label}
-                        </Typography>
-                        <Typography
-                          variant="h4"
-                          sx={{
-                            fontWeight: 900,
-                            fontSize: '2.2rem',
-                            letterSpacing: '-0.02em',
-                            mt: 0.5
-                          }}
-                        >
-                          {stat.value}
-                        </Typography>
-                      </Box>
                       <Box
                         sx={{
-                          bgcolor: 'rgba(255, 255, 255, 0.25)',
-                          borderRadius: 2,
-                          p: 1.5,
                           display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backdropFilter: 'blur(10px)',
-                          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          position: 'relative',
+                          zIndex: 1,
                         }}
                       >
-                        {stat.icon}
+                        <Box>
+                          <Typography
+                            variant="body2"
+                            sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
+                          >
+                            {stat.label}
+                          </Typography>
+                          <Typography
+                            variant="h4"
+                            sx={{
+                              fontWeight: 900,
+                              fontSize: '2.2rem',
+                              letterSpacing: '-0.02em',
+                              mt: 0.5
+                            }}
+                          >
+                            {stat.value}
+                          </Typography>
+                        </Box>
+                        <Box
+                          sx={{
+                            bgcolor: 'rgba(255, 255, 255, 0.25)',
+                            borderRadius: 2,
+                            p: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backdropFilter: 'blur(10px)',
+                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                          }}
+                        >
+                          {stat.icon}
+                        </Box>
                       </Box>
-                    </Box>
-                  </Paper>
-                </Grid>
-              ))}
+                    </Paper>
+                  </Grid>
+                ))}
             </Grid>
           </Paper>
         </Container>

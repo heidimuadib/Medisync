@@ -66,6 +66,9 @@ export default function AllAppointmentsList({
   onSearch,
   onAddBooking,
 }: AllAppointmentsListProps) {
+  const [page, setPage] = React.useState(0);
+  const [rowsPerPage, setRowsPerPage] = React.useState(10);
+
   // Sort appointments by date (most recent first), then by priority
   const sortedAppointments = useMemo(() => {
     return [...appointments].sort((a, b) => {
@@ -242,7 +245,7 @@ export default function AllAppointmentsList({
         </Box>
       </Box>
 
-      {/* Appointments List */}
+      {/* Appointments List - Optimized with Pagination */}
       <Box sx={{
         flex: 1,
         overflow: 'auto',
@@ -254,83 +257,166 @@ export default function AllAppointmentsList({
       }}>
         {sortedAppointments.length === 0 ? (
           <Box sx={{ textAlign: 'center', py: 8 }}>
-            <Typography color="textSecondary">No appointments found matching your filters.</Typography>
+            <Typography sx={{ color: '#94a3b8', fontWeight: 600 }}>No appointments found matching your filters.</Typography>
           </Box>
         ) : (
-          <List sx={{ p: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {sortedAppointments.map((appt) => (
-              <ListItem
-                key={appt.id}
-                disablePadding
-                sx={{
-                  borderRadius: '20px',
-                  bgcolor: 'rgba(255, 255, 255, 0.4)',
-                  backdropFilter: 'blur(10px)',
-                  border: '1px solid rgba(255, 255, 255, 0.5)',
-                  transition: 'all 0.2s',
-                  '&:hover': {
-                    bgcolor: 'rgba(255, 255, 255, 0.7)',
-                    transform: 'translateY(-2px)',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.04)'
-                  }
-                }}
-              >
-                <ListItemButton
-                  onClick={() => onAppointmentClick?.(appt)}
-                  sx={{ p: 2.5, borderRadius: '20px' }}
+          <Box>
+            <List sx={{ p: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {sortedAppointments.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((appt) => (
+                <ListItem
+                  key={appt.id}
+                  disablePadding
+                  sx={{
+                    borderRadius: '20px',
+                    bgcolor: 'rgba(255, 255, 255, 0.4)',
+                    backdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255, 255, 255, 0.5)',
+                    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                    '&:hover': {
+                      bgcolor: 'rgba(255, 255, 255, 0.8)',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 12px 30px rgba(0,0,0,0.04)',
+                      borderColor: '#3b82f640'
+                    }
+                  }}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'center', width: '100%', gap: 2.5 }}>
-                    <Avatar
-                      sx={{
-                        width: 54,
-                        height: 54,
-                        bgcolor: 'rgba(37, 99, 235, 0.1)',
-                        color: '#2563eb',
-                        fontWeight: 800,
-                        fontSize: '1.2rem',
-                        border: '2px solid rgba(37, 99, 235, 0.2)'
-                      }}
-                    >
-                      {appt.patient?.firstName?.[0] || appt.patient_name?.[0] || 'P'}
-                    </Avatar>
-
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', mb: 0.2 }}>
-                        {appt.patient ? `${appt.patient.firstName} ${appt.patient.lastName}` : appt.patient_name}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 600 }}>
-                        Dr. {appt.doctor ? `${appt.doctor.firstName} ${appt.doctor.lastName}` : appt.doctor_name || appt.doctor_user?.first_name || 'Unassigned'}
-                      </Typography>
-                    </Box>
-
-                    <Box sx={{ textAlign: 'right' }}>
-                      <Chip
-                        label={getStatusLabel(appt.status)}
-                        size="small"
-                        color={getStatusColor(appt.status) as any}
+                  <ListItemButton
+                    onClick={() => onAppointmentClick?.(appt)}
+                    sx={{ p: 2.5, borderRadius: '20px' }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', width: '100%', gap: 2.5 }}>
+                      <Avatar
                         sx={{
+                          width: 58,
+                          height: 58,
+                          background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                          color: '#2563eb',
                           fontWeight: 800,
-                          fontSize: '0.65rem',
-                          textTransform: 'uppercase',
-                          borderRadius: '8px',
-                          height: 24,
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
+                          fontSize: '1.3rem',
+                          border: '2px solid #fff',
+                          boxShadow: '0 4px 12px rgba(37, 99, 235, 0.1)'
                         }}
-                      />
-                      <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                          Date
+                      >
+                        {appt.patient?.firstName?.[0] || appt.patient_name?.[0] || 'P'}
+                      </Avatar>
+
+                      <Box sx={{ flex: 1 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', mb: 0.2, fontSize: '1.05rem' }}>
+                          {appt.patient ? `${appt.patient.firstName} ${appt.patient.lastName}` : appt.patient_name}
                         </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#475569' }}>
-                          {format(new Date(appt.appointmentDate), 'MMM d, yyyy')}
-                        </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 600 }}>
+                            Dr. {appt.doctor ? `${appt.doctor.firstName} ${appt.doctor.lastName}` : appt.doctor_name || appt.doctor_user?.first_name || 'Unassigned'}
+                          </Typography>
+                          <Box sx={{ width: 4, height: 4, borderRadius: '50%', bgcolor: '#cbd5e1' }} />
+                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
+                            {appt.reasonForVisit || 'Regular Consultation'}
+                          </Typography>
+                        </Box>
+                      </Box>
+
+                      <Box sx={{ textAlign: 'right' }}>
+                        <Chip
+                          label={getStatusLabel(appt.status)}
+                          size="small"
+                          color={getStatusColor(appt.status) as any}
+                          sx={{
+                            fontWeight: 800,
+                            fontSize: '0.68rem',
+                            textTransform: 'uppercase',
+                            borderRadius: '10px',
+                            height: 26,
+                            px: 1,
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                            bgcolor: (theme) => {
+                              const color = getStatusColor(appt.status);
+                              if (color === 'success') return '#d1fae5';
+                              if (color === 'warning') return '#fef3c7';
+                              if (color === 'error') return '#fee2e2';
+                              if (color === 'info') return '#dbeafe';
+                              return '#f1f5f9';
+                            },
+                            color: (theme) => {
+                              const color = getStatusColor(appt.status);
+                              if (color === 'success') return '#065f46';
+                              if (color === 'warning') return '#92400e';
+                              if (color === 'error') return '#991b1b';
+                              if (color === 'info') return '#1e40af';
+                              return '#475569';
+                            }
+                          }}
+                        />
+                        <Box sx={{ mt: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.8 }}>
+                          <Box sx={{ textAlign: 'right' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1 }}>
+                              {format(new Date(appt.appointmentDate), 'MMM d, yyyy')}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>
+                              {format(new Date(appt.appointmentDate), 'EEEE')}
+                            </Typography>
+                          </Box>
+                        </Box>
                       </Box>
                     </Box>
-                  </Box>
-                </ListItemButton>
-              </ListItem>
-            ))}
-          </List>
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
+
+            {/* Premium Pagination Control */}
+            <Box sx={{
+              mt: 4,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              p: 2,
+              borderRadius: '16px',
+              bgcolor: 'rgba(0,0,0,0.02)',
+              border: '1px solid rgba(0,0,0,0.04)'
+            }}>
+              <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
+                Showing <strong>{page * rowsPerPage + 1}</strong> to <strong>{Math.min((page + 1) * rowsPerPage, sortedAppointments.length)}</strong> of <strong>{sortedAppointments.length}</strong> results
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  size="small"
+                  disabled={page === 0}
+                  onClick={() => setPage(p => p - 1)}
+                  sx={{ borderRadius: '10px', textTransform: 'none', fontWeight: 700 }}
+                >
+                  Previous
+                </Button>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                  {Array.from({ length: Math.min(5, Math.ceil(sortedAppointments.length / rowsPerPage)) }).map((_, i) => (
+                    <IconButton
+                      key={i}
+                      size="small"
+                      onClick={() => setPage(i)}
+                      sx={{
+                        width: 32,
+                        height: 32,
+                        fontSize: '0.8rem',
+                        fontWeight: 800,
+                        bgcolor: page === i ? '#3b82f6' : 'transparent',
+                        color: page === i ? '#fff' : '#64748b',
+                        '&:hover': { bgcolor: page === i ? '#2563eb' : 'rgba(0,0,0,0.05)' }
+                      }}
+                    >
+                      {i + 1}
+                    </IconButton>
+                  ))}
+                </Box>
+                <Button
+                  size="small"
+                  disabled={page >= Math.ceil(sortedAppointments.length / rowsPerPage) - 1}
+                  onClick={() => setPage(p => p + 1)}
+                  sx={{ borderRadius: '10px', textTransform: 'none', fontWeight: 700 }}
+                >
+                  Next
+                </Button>
+              </Box>
+            </Box>
+          </Box>
         )}
       </Box>
     </Paper>

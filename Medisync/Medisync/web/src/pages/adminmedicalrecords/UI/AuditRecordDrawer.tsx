@@ -108,32 +108,64 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
         }
       }}
     >
-      <Box sx={{ p: 4, height: '100%', overflowY: 'auto' }}>
-        {/* Header */}
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {/* Compact Modern Sticky Header Section */}
+        <Box sx={{ 
+          p: 2.5, 
+          px: 3.5, 
+          bgcolor: 'rgba(255, 255, 255, 0.85)', 
+          backdropFilter: 'blur(16px)',
+          borderBottom: '1px solid rgba(226, 232, 240, 0.8)',
+          position: 'relative',
+          zIndex: 10,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
           <Box>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-              <ShieldIcon sx={{ color: '#10b981', fontSize: 18 }} />
-              <Typography variant="overline" sx={{ fontWeight: 800, color: '#10b981', letterSpacing: '0.1em' }}>
-                SUPERADMIN AUDIT MODE (READ-ONLY)
-              </Typography>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 0.75, 
+                bgcolor: 'rgba(16, 185, 129, 0.1)', 
+                px: 1.5, 
+                py: 0.25, 
+                borderRadius: '100px',
+                border: '1px solid rgba(16, 185, 129, 0.2)'
+              }}>
+                <ShieldIcon sx={{ color: '#10b981', fontSize: 13 }} />
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#059669', letterSpacing: '0.05em', fontSize: '0.65rem' }}>
+                  SUPERADMIN AUDIT MODE
+                </Typography>
+              </Box>
             </Stack>
-            <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em' }}>
-              {record.case_title || 'Clinical Case Detail'}
+            <Typography variant="h5" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em', mb: 0.25, fontSize: '1.4rem' }}>
+               {record.case_title || 'Clinical Case Detail'}
             </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-               Viewing permanent medical problem thread and visit history.
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500, fontSize: '0.8rem' }}>
+               Viewing permanent medical problem thread and visit history
             </Typography>
           </Box>
           <IconButton 
             onClick={onClose} 
-            sx={{ bgcolor: 'white', border: '1px solid #e2e8f0', '&:hover': { bgcolor: '#f1f5f9' } }}
+            sx={{ 
+              bgcolor: '#f1f5f9', 
+              color: '#64748b',
+              width: 32,
+              height: 32,
+              '&:hover': { bgcolor: '#e2e8f0', color: '#0f172a', transform: 'rotate(90deg)' },
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+            }}
           >
-            <CloseIcon fontSize="small" />
+            <CloseIcon sx={{ fontSize: 18 }} />
           </IconButton>
-        </Stack>
+        </Box>
 
-        <Divider sx={{ mb: 4 }} />
+
+        {/* Scrollable Content Body */}
+        <Box sx={{ p: 4, pt: 3, flex: 1, overflowY: 'auto', '&::-webkit-scrollbar': { width: 6 }, '&::-webkit-scrollbar-thumb': { bgcolor: '#e2e8f0', borderRadius: 10 } }}>
+
 
         {/* 1. Case Timeline Selection */}
         <AuditSectionHeader icon={<HistoryToggleOffIcon sx={{ color: '#3b82f6' }} />} title="Case Visit Timeline" />
@@ -418,6 +450,7 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
            >
              Close Audit View
            </Button>
+        </Box>
         </Box>
       </Box>
       {passwordPromptOpen && user && (
