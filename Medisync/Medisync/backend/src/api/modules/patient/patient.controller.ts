@@ -79,21 +79,29 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       showPast: showPast === 'true'
     });
     
-    // Get ALL appointments for accurate statistics (without ANY filters)
+    // Get ALL user appointments for general counters (today/week)
     const allAppointments = await patientService.getPatientAppointments(patientIds, {});
     
-    // Calculate basic stats from ALL appointments
+    // Determine if we are filtering by date for stats
+    const hasDateFilter = dateFrom || dateTo;
+    
+    // Get stats specifically for the filtered date range if provided, otherwise for all time
+    const statsAppointments = hasDateFilter 
+      ? await patientService.getPatientAppointments(patientIds, { dateFrom: dateFrom as string, dateTo: dateTo as string })
+      : allAppointments;
+    
+    // Calculate basic stats from the scoped appointments
     const stats = {
-      total: allAppointments.length,
-      scheduled: allAppointments.filter((apt: any) => apt.status === 'SCHEDULED').length,
-      completed: allAppointments.filter((apt: any) => apt.status === 'COMPLETED').length,
-      cancelled: allAppointments.filter((apt: any) => apt.status === 'CANCELLED').length,
-      noShow: allAppointments.filter((apt: any) => apt.status === 'NO_SHOW').length,
-      inProgress: allAppointments.filter((apt: any) => apt.status === 'IN_PROGRESS').length,
-      pending: allAppointments.filter((apt: any) => apt.status === 'PENDING').length,
-      approved: allAppointments.filter((apt: any) => apt.status === 'APPROVED').length,
-      rejected: allAppointments.filter((apt: any) => apt.status === 'REJECTED').length,
-      rescheduled: allAppointments.filter((apt: any) => apt.status === 'RESCHEDULED').length,
+      total: statsAppointments.length,
+      scheduled: statsAppointments.filter((apt: any) => apt.status === 'SCHEDULED' || apt.status === 'APPROVED').length,
+      completed: statsAppointments.filter((apt: any) => apt.status === 'COMPLETED').length,
+      cancelled: statsAppointments.filter((apt: any) => apt.status === 'CANCELLED' || apt.status === 'REJECTED').length,
+      noShow: statsAppointments.filter((apt: any) => apt.status === 'NO_SHOW').length,
+      inProgress: statsAppointments.filter((apt: any) => apt.status === 'IN_PROGRESS').length,
+      pending: statsAppointments.filter((apt: any) => apt.status === 'PENDING').length,
+      approved: statsAppointments.filter((apt: any) => apt.status === 'APPROVED').length,
+      rejected: statsAppointments.filter((apt: any) => apt.status === 'REJECTED').length,
+      rescheduled: statsAppointments.filter((apt: any) => apt.status === 'RESCHEDULED').length,
       // Today tab should only count active appointments (same logic as client Today filter)
       todayCount: allAppointments.filter((apt: any) => {
         const today = new Date().toISOString().split('T')[0];

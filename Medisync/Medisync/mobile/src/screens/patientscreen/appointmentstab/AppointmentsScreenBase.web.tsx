@@ -135,6 +135,16 @@ export default function AppointmentsScreenBaseWeb() {
     setSelectedMonth(month);
     setSelectedYear(year);
     
+    if (month === -1) {
+      // All Time
+      handleFiltersChange({
+        ...filters,
+        dateFrom: undefined,
+        dateTo: undefined
+      });
+      return;
+    }
+
     // Update filters to match the selected month/year
     const monthStr = String(month + 1).padStart(2, '0');
     const firstDay = `${year}-${monthStr}-01`;

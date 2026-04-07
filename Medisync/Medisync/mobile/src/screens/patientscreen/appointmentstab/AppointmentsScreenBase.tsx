@@ -192,6 +192,16 @@ export default function AppointmentsScreenBase() {
     setSelectedMonth(month);
     setSelectedYear(year);
     
+    if (month === -1) {
+      // All Time
+      setFilters((prev: any) => ({
+        ...prev,
+        dateFrom: undefined,
+        dateTo: undefined
+      }));
+      return;
+    }
+
     const monthStr = String(month + 1).padStart(2, '0');
     const firstDay = `${year}-${monthStr}-01`;
     const lastDay = new Date(year, month + 1, 0).toISOString().split('T')[0];

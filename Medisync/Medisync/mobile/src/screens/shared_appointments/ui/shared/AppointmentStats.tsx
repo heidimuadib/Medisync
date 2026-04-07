@@ -87,11 +87,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
 
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'All Time'
   ];
 
-  const [currentYear] = React.useState(new Date().getFullYear());
-  const years = React.useMemo(() => Array.from({ length: 5 }, (_, i) => currentYear - 2 + i), [currentYear]);
+  const years = React.useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    return Array.from({ length: 12 }, (_, i) => currentYear - 10 + i);
+  }, []);
 
 
   // Helper to render individual stat card
@@ -278,7 +281,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
               activeOpacity={0.7}
             >
               <Calendar size={12} {...({ color: "#3b82f6" } as any)} style={{ marginRight: 6 }} />
-              <Text style={styles.filterPillCombinedText}>{months[month]} {year}</Text>
+              <Text style={styles.filterPillCombinedText}>
+                {month === -1 ? 'All Time' : `${months[month]} ${year}`}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -366,15 +371,20 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
 
                 {/* Months Grid */}
                 <View style={styles.pickerGrid}>
-                  {months.map((m, i) => (
-                    <TouchableOpacity 
-                      key={m} 
-                      style={[styles.monthItem, month === i && styles.monthItemActive]}
-                      onPress={() => onMonthYearChange?.(i, year)}
-                    >
-                      <Text style={[styles.monthItemText, month === i && styles.monthItemTextActive]}>{m}</Text>
-                    </TouchableOpacity>
-                  ))}
+                  {months.map((m, i) => {
+                    const isAllTime = m === 'All Time';
+                    const isSelected = isAllTime ? month === -1 : month === i;
+                    const index = isAllTime ? -1 : i;
+                    return (
+                      <TouchableOpacity 
+                        key={m} 
+                        style={[styles.monthItem, isSelected && styles.monthItemActive]}
+                        onPress={() => onMonthYearChange?.(index, year)}
+                      >
+                        <Text style={[styles.monthItemText, isSelected && styles.monthItemTextActive]}>{m}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
             </TouchableOpacity>
