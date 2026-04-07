@@ -101,23 +101,23 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
       elevation={0}
       sx={{
         borderRadius: '24px',
-        border: '1px solid rgba(226, 232, 240, 0.8)',
-        background: 'rgba(255, 255, 255, 0.8)',
-        backdropFilter: 'blur(12px)',
+        border: '1px solid rgba(255, 255, 255, 0.4)',
+        background: 'rgba(255, 255, 255, 0.65)',
+        backdropFilter: 'blur(16px)',
         overflow: 'hidden',
-        boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.04)',
       }}
     >
       <Table sx={{ minWidth: 800 }}>
         <TableHead sx={{ bgcolor: '#f8fafc' }}>
           <TableRow>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Patient Name</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Recent Doctor</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Medical Problem / Case</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Visits</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Latest Visit</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Case Created</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }} align="right">Actions</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Patient Name</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Recent Doctor</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Medical Problem / Case</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Visits</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Latest Visit</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>Case Created</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }} align="right">Actions</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -125,27 +125,28 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
             <TableRow
               key={record.case_id || record.record_id}
               sx={{
-                '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.02)' },
-                transition: 'background-color 0.2s',
-                cursor: 'pointer'
+                background: 'rgba(255, 255, 255, 0.4)',
+                '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.08)', transform: 'translateY(-2px)', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' },
+                transition: 'all 0.2s ease',
+                cursor: 'pointer',
               }}
               onClick={() => onView(record)}
             >
-              <TableCell>
-                <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>
+              <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                   {record.patient_first_name} {record.patient_last_name}
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#64748b' }}>
                   {record.patient_gender} • {safeFormat(record.patient_dob, 'MMM d, yyyy', 'No DOB')}
                 </Typography>
               </TableCell>
-              <TableCell>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>
+              <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155', fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                   Dr. {record.doctor_first_name} {record.doctor_last_name}
                 </Typography>
               </TableCell>
-              <TableCell>
-                <Typography variant="body2" noWrap sx={{ fontWeight: 800, color: '#1e293b', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 800, color: '#1e293b', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                   {record.case_title || record.chief_complaint || 'General Consultation'}
                 </Typography>
                 {record.diagnosis && (
@@ -154,7 +155,7 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
                   </Typography>
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
                 <Chip
                   label={`${record.total_visits || 1} visit${(record.total_visits || 1) > 1 ? 's' : ''}`}
                   size="small"
@@ -163,21 +164,22 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
                     color: '#2563eb',
                     fontWeight: 700,
                     borderRadius: '8px',
-                    fontSize: '0.7rem',
+                    fontSize: '0.75rem',
+                    fontFamily: "'Outfit', 'Inter', sans-serif",
                   }}
                 />
               </TableCell>
-              <TableCell>
-                <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
+              <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
+                <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 600, fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                   {safeFormat(record.visit_date, 'MMM d, yyyy', 'No Date')}
                 </Typography>
               </TableCell>
-              <TableCell>
-                <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block' }}>
+              <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
+                <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', fontWeight: 500, fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                   {safeFormat(record.case_created_at, 'MMM d, yyyy', 'No Date')}
                 </Typography>
               </TableCell>
-              <TableCell align="right">
+              <TableCell align="right" sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.5)' }}>
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                   <Tooltip title="View Read-Only Details">
                     <IconButton

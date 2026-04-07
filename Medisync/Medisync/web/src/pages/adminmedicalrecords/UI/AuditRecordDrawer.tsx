@@ -10,7 +10,14 @@ import {
   Grid,
   Paper,
   Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
 } from '@mui/material';
+import { useAuth } from '../../../context/AuthContext';
+import api from '../../../services/api';
 import CloseIcon from '@mui/icons-material/Close';
 import PersonIcon from '@mui/icons-material/Person';
 import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
@@ -51,6 +58,8 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
   const [history, setHistory] = useState<MedicalRecord[]>([]);
   const [activeRecord, setActiveRecord] = useState<MedicalRecord | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [passwordPromptOpen, setPasswordPromptOpen] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     if (open && record?.case_id) {
@@ -224,7 +233,7 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
                 <Button 
                   variant="contained" 
                   startIcon={<VisibilityIcon />}
-                  onClick={() => setShowSensitive(true)}
+                  onClick={() => setPasswordPromptOpen(true)}
                   sx={{ 
                     borderRadius: '12px', 
                     px: 4, 
@@ -411,7 +420,69 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
            </Button>
         </Box>
       </Box>
+      {passwordPromptOpen && user && (
+        <PasswordPromptDialog
+          open={passwordPromptOpen}
+          onClose={() => setPasswordPromptOpen(false)}
+          onSuccess={() => {
+            setPasswordPromptOpen(false);
+            setShowSensitive(true);
+          }}
+          userEmail={user?.email || ''}
+        />
+      )}
     </Drawer>
+  );
+}
+
+function PasswordPromptDialog({ open, onClose, onSuccess, userEmail }: { open: boolean, onClose: () => void, onSuccess: () => void, userEmail: string }) {
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async () => {
+    if (!password) return;
+    setLoading(true);
+    setError('');
+    try {
+      await api.post('/auth/login', { email: userEmail, password });
+      onSuccess();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Incorrect password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: '20px' } }}>
+      <DialogTitle sx={{ fontWeight: 800, color: '#1e293b' }}>Security Verification</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" sx={{ mb: 3, color: '#64748b' }}>
+          Please enter your password to view sensitive clinical data. This action is audited.
+        </Typography>
+        <TextField
+          autoFocus
+          margin="dense"
+          label="Password"
+          type="password"
+          fullWidth
+          variant="outlined"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+          error={!!error}
+          helperText={error}
+          sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px' } }}
+        />
+      </DialogContent>
+      <DialogActions sx={{ p: 3, pt: 0 }}>
+        <Button onClick={onClose} color="inherit" disabled={loading} sx={{ fontWeight: 700, borderRadius: '10px' }}>Cancel</Button>
+        <Button variant="contained" onClick={handleSubmit} disabled={loading || !password} sx={{ fontWeight: 700, borderRadius: '10px', boxShadow: 'none' }}>
+          {loading ? 'Verifying...' : 'Verify Access'}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 

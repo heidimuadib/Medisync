@@ -48,59 +48,32 @@ export default function AdminAppointments() {
 
 
   // Get available months and years from appointments
-  const availableMonthsYears = useMemo(() => {
-    const monthsSet = new Set<string>();
-    const yearsSet = new Set<string>();
-
-    appointments.forEach((appt: any) => {
-      const apptDate = appt.appointmentDate;
-      if (!apptDate) return;
-
-      const date = new Date(apptDate);
-      if (isNaN(date.getTime())) return;
-
-      const monthKey = format(date, 'yyyy-MM');
-      const monthLabel = format(date, 'MMMM yyyy');
-      const year = format(date, 'yyyy');
-
-      monthsSet.add(`${monthKey}|${monthLabel}`);
-      yearsSet.add(year);
-    });
-
-    const months = Array.from(monthsSet)
-      .map(item => {
-        const [key, label] = item.split('|');
-        return { key, label };
-      })
-      .sort((a, b) => a.key.localeCompare(b.key));
-
-    const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a)); // Most recent first
-
-    return { months, years };
-  }, [appointments]);
+  // No longer needed, using separate static lists below
+  // const availableMonthsYears = useMemo(() => { ... });
 
   // Filter appointments for All Appointments and Summary views (search, month/year, status)
   const allFilteredAppointments = useMemo(() => {
     let filtered = [...appointments];
 
-    // Filter by month/year
+    // Filter by month
     if (selectedMonth !== 'ALL') {
       filtered = filtered.filter((appt) => {
         const apptDate = appt.appointmentDate;
         if (!apptDate) return false;
         const date = new Date(apptDate);
         if (isNaN(date.getTime())) return false;
-        const monthKey = format(date, 'yyyy-MM');
-        return monthKey === selectedMonth;
+        return format(date, 'MM') === selectedMonth;
       });
-    } else if (selectedYear !== 'ALL') {
+    }
+    
+    // Filter by year
+    if (selectedYear !== 'ALL') {
       filtered = filtered.filter((appt) => {
         const apptDate = appt.appointmentDate;
         if (!apptDate) return false;
         const date = new Date(apptDate);
         if (isNaN(date.getTime())) return false;
-        const year = format(date, 'yyyy');
-        return year === selectedYear;
+        return format(date, 'yyyy') === selectedYear;
       });
     }
 
@@ -168,33 +141,41 @@ export default function AdminAppointments() {
   }, [appointments, searchTerm, calendarDate]);
 
   const availableYears = useMemo(() => {
-    const yearsSet = new Set<string>();
-    appointments.forEach((appt: any) => {
-      const apptDate = appt.appointmentDate;
-      if (!apptDate) return;
-      const date = new Date(apptDate);
-      if (!isNaN(date.getTime())) yearsSet.add(format(date, 'yyyy'));
-    });
-    return Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
-  }, [appointments]);
+    const years = [];
+    const currentYear = 2026;
+    for (let i = 0; i < 10; i++) {
+      years.push((currentYear + i).toString());
+    }
+    return years;
+  }, []);
 
   const availableMonths = useMemo(() => {
-    const monthsSet = new Set<string>();
-    appointments.forEach((appt: any) => {
-      const apptDate = appt.appointmentDate;
-      if (!apptDate) return;
-      const date = new Date(apptDate);
-      if (!isNaN(date.getTime())) {
-        const key = format(date, 'yyyy-MM');
-        const label = format(date, 'MMMM yyyy');
-        monthsSet.add(`${key}|${label}`);
-      }
-    });
-    return Array.from(monthsSet).map(m => {
-      const [key, label] = m.split('|');
-      return { key, label };
-    }).sort((a, b) => a.key.localeCompare(b.key));
-  }, [appointments]);
+    return [
+      { key: '01', label: 'January' },
+      { key: '02', label: 'February' },
+      { key: '03', label: 'March' },
+      { key: '04', label: 'April' },
+      { key: '05', label: 'May' },
+      { key: '06', label: 'June' },
+      { key: '07', label: 'July' },
+      { key: '08', label: 'August' },
+      { key: '09', label: 'September' },
+      { key: '10', label: 'October' },
+      { key: '11', label: 'November' },
+      { key: '12', label: 'December' },
+    ];
+  }, []);
+
+  // Use effect to sync calendar navigation with month/year filters
+  React.useEffect(() => {
+    const targetYear = selectedYear !== 'ALL' ? parseInt(selectedYear) : calendarDate.getFullYear();
+    const targetMonth = selectedMonth !== 'ALL' ? parseInt(selectedMonth) - 1 : calendarDate.getMonth();
+    
+    // Only update if it's different from the current calendar view
+    if (targetYear !== calendarDate.getFullYear() || targetMonth !== calendarDate.getMonth()) {
+      setCalendarDate(new Date(targetYear, targetMonth, 1));
+    }
+  }, [selectedMonth, selectedYear]);
 
   const appointmentStatsLocal = useMemo(() => {
     const pending = allFilteredAppointments.filter((a: any) => a.status === 'PENDING').length;
@@ -498,8 +479,8 @@ export default function AdminAppointments() {
                   selectedYear={selectedYear}
                   availableMonths={availableMonths}
                   availableYears={availableYears}
-                  onMonthChange={(m) => { setSelectedMonth(m); setSelectedYear('ALL'); }}
-                  onYearChange={(y) => { setSelectedYear(y); setSelectedMonth('ALL'); }}
+                  onMonthChange={(m) => setSelectedMonth(m)}
+                  onYearChange={(y) => setSelectedYear(y)}
                 />
               </Grid>
               <Grid item xs={12} md={4}>
@@ -539,8 +520,8 @@ export default function AdminAppointments() {
               availableYears={availableYears}
               onChangeDoctor={handleChangeDoctor}
               onChangeStatus={handleChangeStatus}
-              onChangeMonth={(m) => { setSelectedMonth(m); setSelectedYear('ALL'); }}
-              onChangeYear={(y) => { setSelectedYear(y); setSelectedMonth('ALL'); }}
+              onChangeMonth={(m) => setSelectedMonth(m)}
+              onChangeYear={(y) => setSelectedYear(y)}
               onSearch={setSearchTerm}
               onAddBooking={() => setIsBookingOpen(true)}
               onApproveAppointment={async (appt) => {

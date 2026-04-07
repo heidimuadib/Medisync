@@ -1353,7 +1353,7 @@ export const getAllMedicalRecords = async (req: Request, res: Response) => {
     let paramIndex = 1;
 
     if (doctorId && doctorId !== 'ALL') {
-      whereClause += ` AND mr.doctor_id = $${paramIndex++}`;
+      whereClause += ` AND d.user_id = $${paramIndex++}`;
       params.push(doctorId);
     }
     if (dateFrom) {

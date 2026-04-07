@@ -107,208 +107,269 @@ export default function AdminQueueing() {
   }, [transformedQueue]);
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      {/* Unified Compact Command Console */}
-      <Paper sx={{
-        p: 2.5,
-        mb: 4,
-        borderRadius: '24px',
-        bgcolor: 'rgba(255, 255, 255, 0.6)',
-        backdropFilter: 'blur(24px)',
-        border: '1px solid rgba(255, 255, 255, 0.9)',
-        boxShadow: '0 10px 40px rgba(0,0,0,0.03)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 2
-      }}>
-        {/* Title Section */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Box>
-            <Typography variant="h5" sx={{ 
-              fontWeight: 900, 
-              background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              letterSpacing: '-0.02em',
-            }}>
-              Queue Management
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#3b82f6', boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)', animation: 'pulse 2s infinite' }} />
-              Live Patient Floor
-            </Typography>
-          </Box>
-        </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', position: 'relative', background: '#f0f4f8' }}>
+      {/* Futuristic Animated Background */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <Box sx={{
+          position: 'absolute',
+          top: '-20%',
+          left: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 20s infinite ease-in-out',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          bottom: '-20%',
+          right: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 25s infinite ease-in-out reverse',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          top: '40%',
+          left: '40%',
+          width: '40%',
+          height: '40%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(139,92,246,0.1) 0%, rgba(139,92,246,0) 70%)',
+          filter: 'blur(50px)',
+          animation: 'pulse 15s infinite ease-in-out',
+        }} />
+      </Box>
 
-        <Box sx={{ flex: 1 }} />
+      <style>
+        {`
+          @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, 20px); }
+          }
+          @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+          }
+        `}
+      </style>
 
-        {/* Filters & Actions Section */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              bgcolor: 'rgba(99, 102, 241, 0.08)',
-              color: '#4f46e5',
-              px: 2,
-              py: '7px',
-              borderRadius: '12px',
-              border: '1px solid rgba(99, 102, 241, 0.2)',
-            }}
-          >
-            <AccessTimeIcon sx={{ fontSize: 16 }} />
-            <Typography variant="subtitle2" sx={{ fontWeight: 800, letterSpacing: '0.01em', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-              {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-            </Typography>
-          </Box>
+      {/* Sticky Header - Filters and Tabs */}
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 1100, bgcolor: 'rgba(248, 250, 252, 0.6)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.4)' }}>
+        <Container maxWidth="xl" sx={{ py: 2.5 }}>
+          {/* Unified Compact Command Console */}
+          <Paper sx={{
+            p: 3,
+            borderRadius: '24px',
+            bgcolor: 'rgba(255, 255, 255, 0.6)',
+            backdropFilter: 'blur(24px)',
+            border: '1px solid rgba(255, 255, 255, 0.9)',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.03)',
+            display: 'flex',
+            flexDirection: 'column',
+          }}>
+            {/* Header Section */}
+            <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
+              <Box>
+                <Typography variant="h5" sx={{ 
+                  fontWeight: 900, 
+                  background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  letterSpacing: '-0.02em',
+                }}>
+                  Queue Management
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#3b82f6', boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)', animation: 'pulse 2s infinite' }} />
+                  Live Patient Floor
+                </Typography>
+              </Box>
 
-          <QueueFilters
-            selectedDoctor={selectedDoctor}
-            setSelectedDoctor={setSelectedDoctor}
-            selectedStatus={selectedStatus}
-            setSelectedStatus={setSelectedStatus}
-            onAddQueue={() => setIsManualDrawerOpen(true)}
-            loadingDoctors={loadingDoctors}
-            doctors={doctors}
-            isAdmin={isSuperadmin}
-          />
-        </Box>
-      </Paper>
-
-      {/* Statistics Cards */}
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        {[
-          { label: 'Patients Served', value: stats.served, subtext: 'Served patients', bg: 'linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%)', boxShadow: 'rgba(16, 185, 129, 0.4)', icon: <CheckCircleIcon sx={{ fontSize: 32 }} />, delay: 300 },
-          { label: 'Currently in Queue', value: stats.inQueue, subtext: 'Waiting or serving', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)', boxShadow: 'rgba(14, 165, 233, 0.4)', icon: <PeopleIcon sx={{ fontSize: 32 }} />, delay: 400 },
-          { label: 'Skipped / NAWC', value: stats.skipped, subtext: 'Not around when called', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)', boxShadow: 'rgba(245, 158, 11, 0.4)', icon: <NextPlanIcon sx={{ fontSize: 32 }} />, delay: 500 },
-          { label: 'Cancelled', value: stats.cancelled, subtext: 'Queue cancelled', bg: 'linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)', boxShadow: 'rgba(239, 68, 68, 0.4)', icon: <CancelIcon sx={{ fontSize: 32 }} />, delay: 600 }
-        ].map((stat, idx) => (
-          <Grid item xs={12} sm={6} md={3} key={idx}>
-            <Fade in={true} timeout={stat.delay}>
-              <Paper
-                sx={{
-                  p: 3,
-                  borderRadius: 3,
-                  background: stat.bg,
-                  color: 'white',
-                  boxShadow: `0 8px 32px ${stat.boxShadow}, 0 4px 16px ${stat.boxShadow.replace('0.4', '0.2')}`,
-                  position: 'relative',
-                  overflow: 'hidden',
-                  transition: 'all 0.3s ease',
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background:
-                      'linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
-                    pointerEvents: 'none',
-                  },
-                  '&:hover': {
-                    transform: 'translateY(-4px)',
-                    boxShadow: `0 12px 40px ${stat.boxShadow.replace('0.4', '0.5')}, 0 6px 20px ${stat.boxShadow.replace('0.4', '0.3')}`,
-                  },
-                }}
-              >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <Box
                   sx={{
                     display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    mb: 2,
-                    position: 'relative',
-                    zIndex: 1,
+                    alignItems: 'center',
+                    gap: 1,
+                    bgcolor: 'rgba(99, 102, 241, 0.08)',
+                    color: '#4f46e5',
+                    px: 2,
+                    py: '7px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(99, 102, 241, 0.2)',
                   }}
                 >
-                  <Box>
-                    <Typography variant="body2" sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}>
-                      {stat.label}
-                    </Typography>
-                    <Typography
-                      variant="h4"
+                  <AccessTimeIcon sx={{ fontSize: 16 }} />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 800, letterSpacing: '0.01em', fontSize: '0.75rem', textTransform: 'uppercase' }}>
+                    {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </Typography>
+                </Box>
+
+                <QueueFilters
+                  selectedDoctor={selectedDoctor}
+                  setSelectedDoctor={setSelectedDoctor}
+                  selectedStatus={selectedStatus}
+                  setSelectedStatus={setSelectedStatus}
+                  onAddQueue={() => setIsManualDrawerOpen(true)}
+                  loadingDoctors={loadingDoctors}
+                  doctors={doctors}
+                  isAdmin={isSuperadmin}
+                />
+              </Box>
+            </Box>
+
+            {/* Premium Statistics Row */}
+            <Grid container spacing={2.5}>
+              {[
+                { label: 'Patients Served', value: stats.served, subtext: 'Served patients', bg: 'linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%)', boxShadow: '0 8px 32px rgba(16, 185, 129, 0.4), 0 4px 16px rgba(16, 185, 129, 0.2)', hoverShadow: '0 12px 40px rgba(16, 185, 129, 0.5), 0 6px 20px rgba(16, 185, 129, 0.3)', icon: <CheckCircleIcon sx={{ fontSize: 32 }} /> },
+                { label: 'Currently in Queue', value: stats.inQueue, subtext: 'Waiting or serving', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)', boxShadow: '0 8px 32px rgba(14, 165, 233, 0.4), 0 4px 16px rgba(14, 165, 233, 0.2)', hoverShadow: '0 12px 40px rgba(14, 165, 233, 0.5), 0 6px 20px rgba(14, 165, 233, 0.3)', icon: <PeopleIcon sx={{ fontSize: 32 }} /> },
+                { label: 'Skipped / NAWC', value: stats.skipped, subtext: 'Not around when called', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)', boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4), 0 4px 16px rgba(245, 158, 11, 0.2)', hoverShadow: '0 12px 40px rgba(245, 158, 11, 0.5), 0 6px 20px rgba(245, 158, 11, 0.3)', icon: <NextPlanIcon sx={{ fontSize: 32 }} /> },
+                { label: 'Cancelled', value: stats.cancelled, subtext: 'Queue cancelled', bg: 'linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)', boxShadow: '0 8px 32px rgba(239, 68, 68, 0.4), 0 4px 16px rgba(239, 68, 68, 0.2)', hoverShadow: '0 12px 40px rgba(239, 68, 68, 0.5), 0 6px 20px rgba(239, 68, 68, 0.3)', icon: <CancelIcon sx={{ fontSize: 32 }} /> }
+              ].map((stat, i) => (
+                <Grid item xs={12} sm={6} md={3} key={i}>
+                  <Fade in={true} timeout={300 + (i * 100)}>
+                    <Paper
                       sx={{
-                        fontWeight: 900,
-                        mb: 0.5,
-                        fontSize: '2rem',
-                        letterSpacing: '-0.02em',
+                        p: 3,
+                        borderRadius: 3,
+                        background: stat.bg,
+                        color: 'white',
+                        boxShadow: stat.boxShadow,
+                        position: 'relative',
+                        overflow: 'hidden',
+                        transition: 'all 0.3s ease',
+                        '&::before': {
+                          content: '""',
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          background:
+                            'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
+                          pointerEvents: 'none',
+                        },
+                        '&:hover': {
+                          transform: 'translateY(-4px)',
+                          boxShadow: stat.hoverShadow,
+                        },
                       }}
                     >
-                      {stat.value}
-                    </Typography>
-                    <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
-                      {stat.subtext}
-                    </Typography>
-                  </Box>
-                  <Box
-                    sx={{
-                      bgcolor: 'rgba(255, 255, 255, 0.25)',
-                      borderRadius: 2,
-                      p: 1.5,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backdropFilter: 'blur(10px)',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                    }}
-                  >
-                    {stat.icon}
-                  </Box>
-                </Box>
-              </Paper>
-            </Fade>
-          </Grid>
-        ))}
-      </Grid>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          position: 'relative',
+                          zIndex: 1,
+                        }}
+                      >
+                        <Box>
+                          <Typography
+                            variant="body2"
+                            sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
+                          >
+                            {stat.label}
+                          </Typography>
+                          <Typography
+                            variant="h4"
+                            sx={{
+                              fontWeight: 900,
+                              fontSize: '2.2rem',
+                              letterSpacing: '-0.02em',
+                              mt: 0.5
+                            }}
+                          >
+                            {stat.value}
+                          </Typography>
+                          <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem', display: 'block', mt: 0.5 }}>
+                            {stat.subtext}
+                          </Typography>
+                        </Box>
+                        <Box
+                          sx={{
+                            bgcolor: 'rgba(255, 255, 255, 0.25)',
+                            borderRadius: 2,
+                            p: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backdropFilter: 'blur(10px)',
+                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                          }}
+                        >
+                          {stat.icon}
+                        </Box>
+                      </Box>
+                    </Paper>
+                  </Fade>
+                </Grid>
+              ))}
+            </Grid>
+          </Paper>
+        </Container>
+      </Box>
 
-      {/* Queue List */}
-      <Box>
-        {loadingQueue ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-            <CircularProgress size={48} />
-          </Box>
-        ) : (
-          <QueueList queue={transformedQueue} isAdmin={isSuperadmin} onAction={async (action, entry) => {
-            try {
-              switch (action) {
-                case 'markArrived':
-                  await markArrived(entry.id);
-                  break;
-                case 'callPatient':
-                  await callPatient(entry.id);
-                  break;
-                case 'skip':
-                  await skipQueue(entry.id);
-                  break;
-                case 'recall':
-                  await recallQueue(entry.id);
-                  break;
-                case 'startConsultation':
-                  await startConsultation({ queueId: entry.id, status: 'SERVING', queueType: 'walk-in' });
-                  break;
-                case 'finishConsultation':
-                  await finishConsultation(entry.id);
-                  break;
-                case 'markAsDone':
-                  // Mark as done is same as finish consultation
-                  await finishConsultation(entry.id);
-                  break;
-                case 'removePatient':
-                  if (window.confirm(`Are you sure you want to remove ${entry.patientName} from the queue?`)) {
-                    await markAsNoShow(entry.id);
+      {/* Scrollable Content */}
+      <Box sx={{
+        flex: 1,
+        overflow: 'auto',
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none'
+      }}>
+        <Container maxWidth="xl" sx={{ py: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {/* Queue List */}
+          <Box>
+            {loadingQueue ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <CircularProgress size={48} />
+              </Box>
+            ) : (
+              <QueueList queue={transformedQueue} isAdmin={isSuperadmin} onAction={async (action, entry) => {
+                try {
+                  switch (action) {
+                    case 'markArrived':
+                      await markArrived(entry.id);
+                      break;
+                    case 'callPatient':
+                      await callPatient(entry.id);
+                      break;
+                    case 'skip':
+                      await skipQueue(entry.id);
+                      break;
+                    case 'recall':
+                      await recallQueue(entry.id);
+                      break;
+                    case 'startConsultation':
+                      await startConsultation({ queueId: entry.id, status: 'SERVING', queueType: 'walk-in' });
+                      break;
+                    case 'finishConsultation':
+                      await finishConsultation(entry.id);
+                      break;
+                    case 'markAsDone':
+                      // Mark as done is same as finish consultation
+                      await finishConsultation(entry.id);
+                      break;
+                    case 'removePatient':
+                      if (window.confirm(`Are you sure you want to remove ${entry.patientName} from the queue?`)) {
+                        await markAsNoShow(entry.id);
+                      }
+                      break;
                   }
-                  break;
-              }
-              await refetch(); // Refresh queue after action
-            } catch (error) {
-              console.error('Error performing queue action:', error);
-            }
-          }} />
-        )}
+                  await refetch(); // Refresh queue after action
+                } catch (error) {
+                  console.error('Error performing queue action:', error);
+                }
+              }} />
+            )}
+          </Box>
+        </Container>
       </Box>
 
       <ManualBookingDrawer
@@ -321,6 +382,6 @@ export default function AdminQueueing() {
           refetch(); // Refresh queue data after adding
         }}
       />
-    </Container>
+    </Box>
   );
 }

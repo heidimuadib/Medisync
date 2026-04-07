@@ -215,7 +215,6 @@ export default function AllAppointmentsList({
             label="Year"
             value={selectedYear}
             onChange={(e) => onChangeYear?.(e.target.value)}
-            disabled={selectedMonth !== 'ALL'}
             sx={{ minWidth: 100, '& .MuiOutlinedInput-root': { borderRadius: '10px', height: 38, fontSize: '0.85rem' }, '& .MuiInputLabel-root': { fontSize: '0.85rem', transform: 'translate(14px, 9px) scale(1)' }, '& .MuiInputLabel-shrink': { transform: 'translate(14px, -6px) scale(0.75)' } }}
           >
             <MenuItem value="ALL">All Years</MenuItem>

@@ -100,10 +100,28 @@ export default function AdminMedicalRecords() {
         overflow: 'hidden',
         position: 'relative',
         background: '#f8fafc',
+        fontFamily: "'Outfit', 'Inter', sans-serif",
       }}
     >
       {/* Dynamic Background Effects */}
-      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0, background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)' }}>
+        <style>{`
+          @keyframes bgShift {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-32px); }
+          }
+          @keyframes pulseBg {
+            0% { transform: scale(1); opacity: 0.5; }
+            100% { transform: scale(1.1); opacity: 0.8; }
+          }
+        `}</style>
+        <Box sx={{
+          position: 'absolute', top: 0, left: 0, width: '100%', height: '120%', /* extra height for animation */
+          opacity: 0.2,
+          backgroundImage: 'radial-gradient(#94a3b8 1px, transparent 1px)',
+          backgroundSize: '32px 32px',
+          animation: 'bgShift 60s linear infinite',
+        }} />
         <Box sx={{
           position: 'absolute',
           top: '-20%',
@@ -111,8 +129,9 @@ export default function AdminMedicalRecords() {
           width: '60%',
           height: '60%',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(59,130,246,0.08) 0%, rgba(59,130,246,0) 70%)',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
           filter: 'blur(60px)',
+          animation: 'pulseBg 10s ease-in-out infinite alternate',
         }} />
         <Box sx={{
           position: 'absolute',
@@ -121,8 +140,9 @@ export default function AdminMedicalRecords() {
           width: '60%',
           height: '60%',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(14,165,233,0.08) 0%, rgba(14,165,233,0) 70%)',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
           filter: 'blur(60px)',
+          animation: 'pulseBg 12s ease-in-out infinite alternate-reverse',
         }} />
       </Box>
 
@@ -148,7 +168,7 @@ export default function AdminMedicalRecords() {
             alignItems: 'center'
           }}>
             <Box>
-              <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.03em', mb: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.03em', mb: 0.5, fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                 Medical Records Center
               </Typography>
               <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -178,7 +198,7 @@ export default function AdminMedicalRecords() {
             {/* Console Header Info */}
             <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <Box>
-                <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.03em', mb: 0.5 }}>
+                <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.03em', mb: 0.5, fontFamily: "'Outfit', 'Inter', sans-serif" }}>
                   Medical Records Audit Console
                 </Typography>
                 <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -194,7 +214,7 @@ export default function AdminMedicalRecords() {
             <Box sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, alignItems: 'center', gap: 3 }}>
               <Stack direction="row" spacing={1.5} alignItems="center" sx={{ color: '#64748b', minWidth: 140 }}>
                 <FilterAltIcon fontSize="small" />
-                <Typography variant="body2" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>AUDIT FILTERS</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 900, letterSpacing: '0.05em', fontFamily: "'Outfit', 'Inter', sans-serif" }}>AUDIT FILTERS</Typography>
               </Stack>
 
               <Grid container spacing={2} alignItems="center">
@@ -207,7 +227,7 @@ export default function AdminMedicalRecords() {
                     size="small"
                     InputProps={{
                       startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" sx={{ color: '#94a3b8' }} /></InputAdornment>,
-                      sx: { borderRadius: '12px', bgcolor: 'white' }
+                      sx: { borderRadius: '12px', bgcolor: 'white', '& .MuiOutlinedInput-root': { fontFamily: "'Outfit', 'Inter', sans-serif" } }
                     }}
                   />
                 </Grid>

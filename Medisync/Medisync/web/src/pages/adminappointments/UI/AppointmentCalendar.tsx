@@ -301,7 +301,6 @@ export default function AppointmentCalendar({
             size="small"
             value={selectedYear}
             onChange={(e) => onYearChange?.(e.target.value)}
-            disabled={selectedMonth !== 'ALL'}
             sx={{ minWidth: 120, '& .MuiOutlinedInput-root': { borderRadius: '10px', height: 38, fontSize: '0.85rem' } }}
           >
             <MenuItem value="ALL">All Years</MenuItem>
