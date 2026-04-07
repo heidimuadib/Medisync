@@ -872,22 +872,24 @@ export default function registerSocketHandlers(io: Server) {
         socket.broadcast.to(`user:${user.id}`).emit('call:dismissed', { from: data.targetId, roomId });
     });
 
-    socket.on('call:ice-candidate', (data: { targetId: string; candidate: any }) => {
+    socket.on('call:ice-candidate', (data: { targetId: string; candidate: any; roomId?: string }) => {
       if (!user) return;
-      console.log(`[Socket] Emitting ice-candidate to user:${data.targetId}`);
+      console.log(`[Socket] Emitting ice-candidate from ${user.id} to user:${data.targetId} (Room: ${data.roomId})`);
       io.to(`user:${data.targetId}`).emit('call:ice-candidate', {
         from: user.id,
-        candidate: data.candidate
+        candidate: data.candidate,
+        roomId: data.roomId // 🔑 Pass through RoomID to prevent frontend filtering
       });
     });
 
-    socket.on('call:track-state', (data: { targetId: string; type: 'audio' | 'video'; enabled: boolean }) => {
+    socket.on('call:track-state', (data: { targetId: string; type: 'audio' | 'video'; enabled: boolean; roomId?: string }) => {
       if (!user) return;
-      console.log(`[Socket] Emitting track-state (${data.type}: ${data.enabled}) to user:${data.targetId}`);
+      console.log(`[Socket] Emitting track-state on room ${data.roomId} to user:${data.targetId}`);
       io.to(`user:${data.targetId}`).emit('call:track-state', {
         from: user.id,
         type: data.type,
-        enabled: data.enabled
+        enabled: data.enabled,
+        roomId: data.roomId
       });
     });
 

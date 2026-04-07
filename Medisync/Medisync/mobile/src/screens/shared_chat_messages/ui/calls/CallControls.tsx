@@ -36,64 +36,52 @@ export default function CallControls({
   return (
     <View style={styles.controlsShell}>
       <View style={[styles.controls, isWebMobile && styles.controlsWebMobile, isCompact && styles.controlsCompact]}>
-      <TouchableOpacity 
-        onPress={onSpeaker} 
-        style={[
-          styles.controlBtn,
-          { width: controlSize, height: controlSize, borderRadius: controlSize / 2 },
-          isSpeakerOn && styles.activeBtn,
-        ]}
-        activeOpacity={0.7}
-      >
-        <Ionicons 
-          name={speakerIcon}
-          size={iconSize} 
-          color="#FFFFFF" 
-        />
-      </TouchableOpacity>
+        <TouchableOpacity 
+          onPress={onSpeaker} 
+          style={[
+            styles.controlBtn,
+            { width: controlSize, height: controlSize, borderRadius: controlSize / 2 },
+            isSpeakerOn && styles.activeBtn,
+          ]}
+          activeOpacity={0.7}
+        >
+          <Ionicons name={speakerIcon} size={iconSize} color="#FFFFFF" />
+        </TouchableOpacity>
 
-      <TouchableOpacity 
-        onPress={onMute} 
-        style={[
-          styles.controlBtn,
-          { width: controlSize, height: controlSize, borderRadius: controlSize / 2 },
-          isMuted && styles.warningBtn,
-        ]}
-        activeOpacity={0.7}
-      >
-        <Ionicons 
-          name={muteIcon}
-          size={iconSize} 
-          color="#FFFFFF" 
-        />
-      </TouchableOpacity>
-      
-      <TouchableOpacity 
-        onPress={onVideo} 
-        style={[
-          styles.controlBtn,
-          { width: controlSize, height: controlSize, borderRadius: controlSize / 2 },
-          !isVideoEnabled && styles.warningBtn,
-        ]}
-        activeOpacity={0.7}
-      >
-        <Ionicons 
-          name={videoIcon}
-          size={iconSize} 
-          color="#FFFFFF" 
-        />
-      </TouchableOpacity>
-      
-      <TouchableOpacity 
-        onPress={onEnd} 
-        style={[
-          styles.endBtn,
-          { width: endSize, height: endSize, borderRadius: endSize / 2 },
-        ]}
-        activeOpacity={0.7}
-      >
-        <Ionicons name="call" size={isWebMobile ? 24 : 28} color="#FFFFFF" style={styles.endIcon} />
-      </TouchableOpacity>
+        <TouchableOpacity 
+          onPress={onMute} 
+          style={[
+            styles.controlBtn,
+            { width: controlSize, height: controlSize, borderRadius: controlSize / 2 },
+            isMuted && styles.warningBtn,
+          ]}
+          activeOpacity={0.7}
+        >
+          <Ionicons name={muteIcon} size={iconSize} color="#FFFFFF" />
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          onPress={onVideo} 
+          style={[
+            styles.controlBtn,
+            { width: controlSize, height: controlSize, borderRadius: controlSize / 2 },
+            !isVideoEnabled && styles.warningBtn,
+          ]}
+          activeOpacity={0.7}
+        >
+          <Ionicons name={videoIcon} size={iconSize} color="#FFFFFF" />
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          onPress={onEnd} 
+          style={[
+            styles.endBtn,
+            { width: endSize, height: endSize, borderRadius: endSize / 2 },
+          ]}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="call" size={isWebMobile ? 24 : 28} color="#FFFFFF" style={styles.endIcon} />
+        </TouchableOpacity>
       </View>
     </View>
   );

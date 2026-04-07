@@ -5,80 +5,60 @@ export default function RemoteStream({ stream, muted, videoEnabled = true, track
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isAutoplayMuted, setIsAutoplayMuted] = useState(false);
 
-  const tryUnmute = useCallback(async () => {
+  const tryUnmute = useCallback(() => {
     if (!videoRef.current) return;
-    try {
-      videoRef.current.muted = false;
-      await videoRef.current.play();
+    videoRef.current.muted = false;
+    videoRef.current.play().then(() => {
       setIsAutoplayMuted(false);
-      console.log('[RemoteStream.web] Unmuted remote video successfully');
-    } catch (e) {
-      console.warn('[RemoteStream.web] Unmute blocked by browser policy:', e);
-      videoRef.current.muted = true;
-      setIsAutoplayMuted(true);
-    }
+    }).catch(e => {
+        console.warn('[RemoteStream.web] Manual unmute failed:', e);
+    });
   }, []);
 
   useEffect(() => {
-    // We attach the stream if it exists, regardless of videoEnabled, 
-    // because audio tracks need a media element to play.
-    if (videoRef.current && stream) {
-      console.log('[RemoteStream.web] Attaching stream to media element. Stream:', stream.id, 'VideoEnabled:', videoEnabled);
-      stream.getTracks().forEach((track: any) => {
-        console.log('[RemoteStream.web] Track found:', track.kind, 'enabled:', track.enabled, 'readyState:', track.readyState);
-      });
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
 
-      const videoEl = videoRef.current;
-
-      // Only set srcObject if it's different to avoid unnecessary reloads
+    if (stream) {
+      console.log('[RemoteStream.web] Evaluated stream:', stream.id, 'Tracks:', stream.getTracks().length);
+      
+      let needsPlay = false;
       if (videoEl.srcObject !== stream) {
+        console.log('[RemoteStream.web] Attaching new stream to srcObject');
         videoEl.srcObject = stream;
+        needsPlay = true;
+      }
+      
+      // If a track update fired (e.g. video track arrived late or unmuted), we must explicitly
+      // assure the video element plays, since some browsers freeze on black if unmuted asynchronously
+      if (videoEl.paused) {
+        needsPlay = true;
       }
 
-      // Try playing
-      const playMedia = async () => {
-        try {
-          videoEl.muted = false;
-          await videoEl.play();
-          setIsAutoplayMuted(false);
-          console.log('[RemoteStream.web] Playback started successfully');
-        } catch (e) {
-          console.warn('[RemoteStream.web] Initial play blocked, retrying muted:', e);
-          try {
-            videoEl.muted = true;
-            await videoEl.play();
-            setIsAutoplayMuted(true);
-            console.log('[RemoteStream.web] Playing muted (requires user interaction to unmute)');
-          } catch (e2) {
-            console.error('[RemoteStream.web] Playback failed completely:', e2);
-          }
+      videoEl.onloadedmetadata = () => {
+        console.log('[RemoteStream.web] Metadata loaded, forcing play');
+        videoEl.play().catch(e => console.warn('[RemoteStream.web] Metadata AutoPlay blocked:', e));
+      };
+      
+      if (needsPlay) {
+        const playPromise = videoEl.play();
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                setIsAutoplayMuted(false);
+                console.log('[RemoteStream.web] Play succeeded natively');
+            }).catch((err) => {
+                console.warn('[RemoteStream.web] Play blocked, falling back to muted auto-play', err);
+                videoEl.muted = true;
+                videoEl.play().then(() => {
+                   setIsAutoplayMuted(true);
+                }).catch(e => console.error('[RemoteStream.web] Muted fallback play failed:', e));
+            });
         }
-      };
-
-      playMedia();
-
-      const logVideoState = () => {
-        console.log('[RemoteStream.web] Media element state:', {
-          readyState: videoEl.readyState,
-          videoWidth: videoEl.videoWidth,
-          paused: videoEl.paused,
-          muted: videoEl.muted
-        });
-      };
-
-      videoEl.addEventListener('loadedmetadata', logVideoState);
-      videoEl.addEventListener('canplay', logVideoState);
-
-      return () => {
-        videoEl.removeEventListener('loadedmetadata', logVideoState);
-        videoEl.removeEventListener('canplay', logVideoState);
-      };
-    } else if (videoRef.current) {
-      console.log('[RemoteStream.web] Detaching stream: No stream provided');
-      videoRef.current.srcObject = null;
-      setIsAutoplayMuted(false);
+      }
+    } else {
+      videoEl.srcObject = null;
     }
-  }, [stream, videoEnabled, trackUpdateTrigger]); // Keep videoEnabled and trackUpdateTrigger in deps to trigger re-check if user interaction state changes or new tracks are added
+  }, [stream, trackUpdateTrigger]);
 
   // Render the persistent media element regardless of video status to ensure audio tracks play
   const mediaElement = (

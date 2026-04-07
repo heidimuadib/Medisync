@@ -223,8 +223,6 @@ export default function CallLayout(props: Props) {
       <StatusBar barStyle="light-content" backgroundColor="#070B14" />
       <View pointerEvents="none" style={[styles.backgroundOrb, styles.orbOne]} />
       <View pointerEvents="none" style={[styles.backgroundOrb, styles.orbTwo]} />
-
-
       {/* Main video stage — tap to toggle controls */}
       <TouchableWithoutFeedback onPress={toggleControls}>
         <View

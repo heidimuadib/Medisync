@@ -137,10 +137,36 @@ export default function IncomingCallHandler() {
     }
   }, [user?.role, user?.id]);
 
-  const handleClearCall = useCallback((data?: any) => {
-    console.log('🐞 [DEBUG MOBILE IncomingCallHandler] 📞 handleClearCall triggered. Data:', data, 'Current incomingCall:', incomingCallRef.current);
+  const handleClearCall = useCallback((data?: { roomId?: string; from?: string }) => {
+    const currentCall = incomingCallRef.current;
+    
+    // 🛡️ Context Protection: If we are already ON the Call screen, 
+    // ignore global "clear" events to prevent socket flickers from killing the session.
+    if (Platform.OS === 'web' && webNav?.activeScreen === 'call') {
+      console.log('[IncomingCallHandler] Ignoring clear event (Web is currently in active call screen)');
+      return;
+    }
+    
+    if (nativeNavigation) {
+      try {
+        const state = nativeNavigation.getState();
+        const currentRoute = state?.routes[state.index]?.name;
+        if (currentRoute === 'Call' || currentRoute === 'DoctorCall' || currentRoute === 'StaffCall') {
+          console.log('[IncomingCallHandler] Ignoring clear event (Native is currently in active call screen)');
+          return;
+        }
+      } catch (e) {}
+    }
+
+    // 🛡️ Room Isolation: Only clear if the event matches the current modal's room
+    if (data?.roomId && currentCall?.roomId && String(data.roomId) !== String(currentCall.roomId)) {
+      console.log('[IncomingCallHandler] Ignoring clear event: Room ID mismatch', { eventRoom: data.roomId, modalRoom: currentCall.roomId });
+      return;
+    }
+
+    console.log('🐞 [DEBUG MOBILE IncomingCallHandler] 📞 handleClearCall executing. Clearing Modal State.');
     setIncomingCall(null);
-  }, []);
+  }, [webNav, nativeNavigation]);
 
   // State Fallback: Check if call is still valid on app focus
   const handleAppStateChange = useCallback((nextAppState: AppStateStatus) => {

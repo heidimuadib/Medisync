@@ -14,7 +14,20 @@ try {
 export default function RemoteStream({ stream, muted, videoEnabled = true, trackUpdateTrigger }: StreamComponentProps) {
   const streamId = stream?.id || stream?._id;
   const videoTracks = stream ? stream.getVideoTracks() : [];
-  const hasActiveVideoTrack = videoTracks.length > 0 && videoTracks[0].enabled && videoTracks[0].readyState === 'live';
+  
+  console.log(
+    '[RemoteStream] Native Video tracks:',
+    videoTracks.map((t: any) => ({
+      id: t.id,
+      enabled: t.enabled,
+      readyState: t.readyState,
+      muted: t.muted,
+    }))
+  );
+
+  const hasActiveVideoTrack = 
+    videoTracks.length > 0 && 
+    videoTracks.some((track: any) => track.enabled && track.readyState !== 'ended');
 
   console.log('[RemoteStream] Rendering. StreamId:', streamId, 'VideoEnabled:', videoEnabled, 'HasActiveVideoTrack:', hasActiveVideoTrack, 'Muted:', muted);
 
@@ -59,7 +72,7 @@ export default function RemoteStream({ stream, muted, videoEnabled = true, track
   return (
     <View style={styles.container} collapsable={false}>
       <RTCView
-        key={`remote-video-${streamId}-${videoTracks.length}-${videoEnabled}-${hasActiveVideoTrack}`}
+        key={`remote-video-${streamId}`}
         streamURL={streamURL}
         style={styles.rtcView}
         objectFit="cover"
