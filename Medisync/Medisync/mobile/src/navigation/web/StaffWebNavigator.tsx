@@ -63,6 +63,13 @@ function NavigatorInner() {
     ActiveComponent = StaffChangePasswordScreen;
   }
 
+  if (activeScreen === 'messages') {
+    componentProps = {
+      ...componentProps,
+      onNavigateToCall: handleNavigateToCall
+    };
+  }
+
   if (activeScreen === 'call' && callParams) {
     const handleEndCall = () => {
       setActiveScreen('queue' as any);

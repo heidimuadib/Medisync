@@ -210,12 +210,6 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     if (!navigation && selectedContact) {
       return (
         <View style={{ flex: 1, height: '100%', backgroundColor: '#fff' }}>
-          <View style={styles.chatHeader}>
-            <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-              <Ionicons name="arrow-back" size={24} color="#374151" />
-            </TouchableOpacity>
-            <Text style={styles.chatTitle}>{fixedContact?.first_name} {fixedContact?.last_name}</Text>
-          </View>
           <ChatLayout
             contactName={`${fixedContact?.first_name} ${fixedContact?.last_name}`}
             contactEmail={fixedContact?.email || ''}
