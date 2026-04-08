@@ -418,24 +418,13 @@ export function useWebRTC({
           setTrackUpdateTrigger(prev => prev + 1);
         };
 
-        // If the track just arrived and is muted, wait until the first keyframe arrives (unmute) 
-        // to attach it to the DOM. This strictly prevents the Web browser from permanently freezing on a black slate.
-        // NOTE: On Native, we attach immediately because react-native-webrtc hardware tracks 
-        // often stay "muted: true" until the decoder wakes up, but onunmute might not fire reliably.
-        if (event.track && event.track.muted && Platform.OS === 'web') {
-          console.log(`[WebRTC] Track ${event.track.kind} is muted (Web). Waiting for unmute to attach stream...`);
-          
-          const originalOnUnmute = event.track.onunmute;
-          event.track.onunmute = (e: any) => {
-             console.log(`[WebRTC] TRACK UNMUTED (Delayed Attach): ${event.track.kind}`);
-             attachStream();
-             if (originalOnUnmute) originalOnUnmute(e);
-          };
-        } else {
-          // Already unmuted (or Native), attach immediately
-          if (Platform.OS !== 'web') console.log(`[WebRTC] Native track (${event.track.kind}) attaching immediately.`);
-          attachStream();
-        }
+        // 🛡️ Bypass Muted Lock: 
+        // Previously, we waited for 'onunmute' on Web before attaching muted tracks. 
+        // However, packets arriving from Native devices sometimes never trigger 'onunmute', 
+        // causing the Web call to be stuck on "Connecting indefinitely".
+        // Attaching immediately guarantees rendering when packets flow.
+        console.log(`[WebRTC] Track (${event.track.kind}) attaching immediately.`);
+        attachStream();
         
         return;
       }
@@ -467,19 +456,9 @@ export function useWebRTC({
               setTrackUpdateTrigger(prev => prev + 1);
             };
 
-            // 🛡️ Safety: Only wait for unmute on Web. Native tracks attach immediately 
-            // as they often stay "muted" until packets actually start flowing.
-            if (event.track && event.track.muted && Platform.OS === 'web') {
-              console.log(`[WebRTC] Synthesized Track ${event.track.kind} is muted (Web). Waiting for unmute...`);
-              const originalOnUnmuteFallback = event.track.onunmute;
-              event.track.onunmute = (e: any) => {
-                 console.log(`[WebRTC] SYNTHESIZED TRACK UNMUTED (Web): ${event.track.kind}`);
-                 attachSynthesizedStream();
-                 if (originalOnUnmuteFallback) originalOnUnmuteFallback(e);
-              };
-            } else {
-              attachSynthesizedStream();
-            }
+            // 🛡️ Bypass Muted Lock: Allow synthetic tracks to attach immediately.
+            console.log(`[WebRTC] Synthesized Track (${event.track.kind}) attaching immediately.`);
+            attachSynthesizedStream();
           }
           return;
         }
@@ -541,7 +520,7 @@ export function useWebRTC({
 
     pcRef.current = pc;
     return pc;
-  }, [socket, targetId, getTurnServers]);
+  }, [socket, targetId, getTurnServers, roomId]);
 
   const startLocalStream = useCallback(async () => {
     try {
@@ -713,13 +692,10 @@ export function useWebRTC({
         try {
           stream.getTracks().forEach((track: any) => {
             if (typeof pc.addTransceiver === 'function') {
-              console.log('[WebRTC] Adding track via addTransceiver (caller):', track.kind, 'stream:', stream.id);
-              // CRITICAL FACTOR: react-native-webrtc often negotiates 'sendonly' if addTrack is used
-              // on the caller. Forcing addTransceiver ensures the Web side knows to send media back.
-              pc.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
+               console.log('[WebRTC] Perfect Negotiation Caller: addTransceiver', track.kind);
+               pc.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
             } else {
-              console.log('[WebRTC] Adding track via legacy addTrack (caller):', track.kind);
-              pc.addTrack(track, stream);
+               pc.addTrack(track, stream);
             }
           });
         } catch (error) {
@@ -730,10 +706,9 @@ export function useWebRTC({
       }
 
       try {
-        let offer = await pc.createOffer({
-          offerToReceiveAudio: true,
-          offerToReceiveVideo: true
-        });
+        // 🌟 Perfect Negotiation: DO NOT USE legacy offerToReceiveAudio/Video flags.
+        // They generate duplicate recvonly m-lines that corrupt the Answerer's pairings.
+        let offer = await pc.createOffer();
 
         // 🛡️ Codec Normalization: Prioritize VP8 for cross-platform and Android-to-Android stability.
         // Many Android hardware decoders prefer VP8 over H264 profiles.
@@ -760,7 +735,7 @@ export function useWebRTC({
     } catch (error) {
       console.error('[WebRTC] Error creating offer:', error);
     }
-  }, [targetId, socket, cleanup, startLocalStream, createPeerConnection, sentViaStaffId]);
+  }, [targetId, socket, cleanup, startLocalStream, createPeerConnection, sentViaStaffId, callType]);
 
   const handleOffer = useCallback(async (offer: any) => {
     if (!socket || !targetId) return;
@@ -817,35 +792,13 @@ export function useWebRTC({
       try {
         const localTracks = stream.getTracks();
         
-        if (Platform.OS !== 'web' && typeof pc.getTransceivers === 'function') {
-          console.log('[WebRTC] Attempting to hook into Offer transceivers (Native Answerer Handshake)');
-          const transceivers = pc.getTransceivers();
-          
-          localTracks.forEach((track: any) => {
-            const transceiver = transceivers.find((t: any) => 
-               t.receiver?.track?.kind === track.kind || t.sender?.track?.kind === track.kind
-            );
-            
-            if (transceiver) {
-              console.log(`[WebRTC] Found existing ${track.kind} transceiver. Pairing track.`);
-              if (transceiver.sender && typeof transceiver.sender.replaceTrack === 'function') {
-                transceiver.sender.replaceTrack(track);
-              }
-              if (typeof transceiver.setDirection === 'function') {
-                transceiver.setDirection('sendrecv');
-              }
-            } else {
-              console.log(`[WebRTC] No existing transceiver for ${track.kind}. Creating new one.`);
-              pc.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
-            }
-          });
-        } else {
-          // Standard addTrack for Web and legacy native fallbacks
-          localTracks.forEach((track: any) => {
-            console.log('[WebRTC] Adding track via addTrack (answer):', track.kind);
-            pc.addTrack(track, stream);
-          });
-        }
+        // 🌟 Perfect Negotiation Answerer: simply addTrack.
+        // Because the Caller generated a perfect SDP without phantom transceivers,
+        // addTrack will flawlessly map into the 'recvonly' pipe created by setRemoteDescription.
+        localTracks.forEach((track: any) => {
+          console.log('[WebRTC] Perfect Negotiation Answerer: addTrack', track.kind);
+          pc.addTrack(track, stream);
+        });
       } catch (error) {
         console.error('[WebRTC] Error adding tracks to PC for answer:', error);
       }
@@ -883,7 +836,7 @@ export function useWebRTC({
         });
       }
     }
-  }, [socket, targetId, cleanup, startLocalStream, createPeerConnection]);
+  }, [socket, targetId, cleanup, startLocalStream, createPeerConnection, roomId]);
 
   const handleAnswer = useCallback(async (answer: any) => {
     if (pcRef.current && RTCSessionDescription) {
