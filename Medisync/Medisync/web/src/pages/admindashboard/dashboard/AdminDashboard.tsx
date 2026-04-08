@@ -301,12 +301,15 @@ export default function AdminDashboard() {
                           flexDirection: 'column',
                           justifyContent: 'center'
                         }}>
-                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>Live Clinical Sessions</Typography>
+                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>Clinical Service Velocity</Typography>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                             <Typography variant="h4" sx={{ fontWeight: 900, color: '#38bdf8' }}>
-                              {queueData.filter(q => q.status === 'SERVING' || q.status === 'CALLING').length}
+                              {avgWaitTime}
                             </Typography>
-                            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 700 }}>Active Consultations</Typography>
+                            <Box>
+                              <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 700, lineHeight: 1 }}>Average Wait</Typography>
+                              <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>{queueData.filter(q => q.status === 'SERVING' || q.status === 'CALLING').length} Active sessions</Typography>
+                            </Box>
                           </Box>
                         </Box>
                       </Box>
