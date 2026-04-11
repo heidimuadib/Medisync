@@ -119,8 +119,8 @@ export const addPatientToWalkInQueue = async (patientId: string, doctorId: strin
   return await queueModel.addPatientToWalkInQueue(patientId, doctorId, reasonForVisit);
 };
 
-export const addPatientToQueue = async (patientId: string, doctorId: string, queueType: 'walk-in' | 'appointment', reasonForVisit?: string, appointmentId?: string) => {
-  return await queueModel.addPatientToQueue(patientId, doctorId, queueType, reasonForVisit, appointmentId);
+export const addPatientToQueue = async (patientId: string, doctorId: string, queueType: 'walk-in' | 'appointment', reasonForVisit?: string, appointmentId?: string, initialStatus?: string) => {
+  return await queueModel.addPatientToQueue(patientId, doctorId, queueType, reasonForVisit, appointmentId, initialStatus);
 };
 
 export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'appointment') => {

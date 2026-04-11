@@ -181,7 +181,8 @@ export const addPatientToQueue = async (
   doctorId: string,
   queueType: 'walk-in' | 'appointment',
   reasonForVisit?: string,
-  appointmentId?: string
+  appointmentId?: string,
+  initialStatus: string = 'WAITING'
 ): Promise<QueueEntry> => {
   let retryCount = 0;
   const maxRetries = 3;
@@ -193,11 +194,11 @@ export const addPatientToQueue = async (
       const nextQueueNumber = queueNumberResult.rows[0].next_number;
       const insertResult = await pool.query(
         `INSERT INTO queue (
-           patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at
+           patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at, was_arrived_before_skip
          ) VALUES (
-           $1, $2, $3, $4, CURRENT_DATE, $5, 'WAITING', $6, NOW(), NOW()
+           $1, $2, $3, $4, CURRENT_DATE, $5, $6, $7, NOW(), NOW(), $8
          ) RETURNING id, check_in_time, consultation_start_time, consultation_end_time, created_at, updated_at`,
-        [patientId, doctorId, appointmentId, queueType, nextQueueNumber, reasonForVisit]
+        [patientId, doctorId, appointmentId, queueType, nextQueueNumber, initialStatus, reasonForVisit, initialStatus === 'ARRIVED']
       );
       const patientResult = await pool.query(`SELECT p.first_name, p.last_name FROM patients p WHERE p.id = $1`, [patientId]);
       return {
@@ -207,7 +208,7 @@ export const addPatientToQueue = async (
         patient_name: `${patientResult.rows[0].first_name} ${patientResult.rows[0].last_name}`,
         doctor_id: doctorId,
         queue_number: nextQueueNumber,
-        status: 'WAITING',
+        status: initialStatus,
         reason_for_visit: reasonForVisit,
         check_in_time: insertResult.rows[0].check_in_time,
         consultation_start_time: insertResult.rows[0].consultation_start_time,

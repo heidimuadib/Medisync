@@ -157,8 +157,6 @@ export const getPatientWalkInHistory = async (req: Request, res: Response) => {
   }
 };
 
-
-
 export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
   try {
     const { doctorUserId, reasonForVisit, patientId } = req.body;
@@ -1436,7 +1434,9 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         patientId,
         actualDoctorId,
         'walk-in',
-        reasonForVisit
+        reasonForVisit,
+        undefined,
+        'ARRIVED'
       );
 
       // Update queue entry to set created_by_staff_id

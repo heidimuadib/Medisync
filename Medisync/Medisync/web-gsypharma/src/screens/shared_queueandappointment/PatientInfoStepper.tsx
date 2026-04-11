@@ -3,10 +3,11 @@ import {
   Box, Typography, Stack, CircularProgress,
   Button, TextField, InputAdornment, Avatar, Chip, Grid,
   MenuItem, Dialog, DialogTitle, DialogContent, DialogActions,
-  useTheme, Divider
+  useTheme, Divider, FormControl, Select
 } from '@mui/material';
-import { Search, UserCheck, User, Phone, Mail, MapPin, Calendar, Heart } from 'lucide-react';
+import { Search, UserCheck, User, Phone, Mail, MapPin, Calendar, Heart, ShieldCheck } from 'lucide-react';
 import api from '../../api';
+import PhilippineAddressSelector from './PhilippineAddressSelector';
 
 interface Patient {
   id: string;
@@ -67,11 +68,24 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
     email: '',
     phone: '',
     gender: 'MALE',
-    dateOfBirth: '',
+    dateOfBirth: '', // Keeps the YYYY-MM-DD for backend
     doctorId: '',
     reason: '',
+    address: '',
     appointmentDate: new Date().toISOString().split('T')[0]
   });
+
+  const [dobParts, setDobParts] = useState({ day: '', month: '', year: '' });
+  
+  const [toast, setToast] = useState({
+    open: false,
+    message: '',
+    severity: 'info' as 'info' | 'warning' | 'error' | 'success'
+  });
+
+  const showToast = (message: string, severity: 'info' | 'warning' | 'error' | 'success' = 'info') => {
+    setToast({ open: true, message, severity });
+  };
 
   useEffect(() => {
     if (open) {
@@ -94,8 +108,10 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       dateOfBirth: '',
       doctorId: '',
       reason: '',
+      address: '',
       appointmentDate: new Date().toISOString().split('T')[0]
     });
+    setDobParts({ day: '', month: '', year: '' });
   };
 
   const fetchDoctors = async () => {
@@ -143,26 +159,40 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
 
   const handleSelectPatient = (patient: Patient) => {
     setSelectedPatient(patient);
+    const dob = (patient.dateOfBirth || patient.date_of_birth || '');
+    let d = '', m = '', y = '';
+    if (dob && dob.includes('-')) {
+      const parts = dob.split('-');
+      y = parts[0];
+      m = parts[1];
+      d = parts[2];
+    }
+
     setForm(prev => ({
       ...prev,
       firstName: patient.firstName || patient.first_name || '',
       lastName: patient.lastName || patient.last_name || '',
-      email: patient.email || patient.patient_email || patient.patient_email_direct || '',
-      phone: patient.phoneNumber || patient.phone_number || '',
+      email: patient.email || patient.patient_email || patient.patient_email_direct || patient.primary_email || '',
+      phone: (patient.phoneNumber || patient.phone_number || '').replace(/\D/g, '').slice(0, 11),
       gender: (patient.gender?.toUpperCase() as any) || 'MALE',
-      dateOfBirth: (patient.dateOfBirth || patient.date_of_birth) ? new Date(patient.dateOfBirth || patient.date_of_birth || '').toISOString().split('T')[0] : '',
+      dateOfBirth: dob,
       address: patient.address || '',
     }));
+    setDobParts({ day: d, month: m, year: y });
     setStep('confirm');
   };
 
   const handleSubmit = async () => {
+    const finalDob = (dobParts.year && dobParts.month && dobParts.day) 
+      ? `${dobParts.year}-${dobParts.month.padStart(2, '0')}-${dobParts.day.padStart(2, '0')}`
+      : form.dateOfBirth || '1900-01-01';
+
     if (!form.firstName || !form.lastName || !form.doctorId) {
-      alert('First name, last name, and doctor are required.');
+      showToast('First name, last name, and doctor are required.', 'warning');
       return;
     }
     if (mode === 'appointment' && !form.appointmentDate) {
-      alert('Appointment date is required.');
+      showToast('Appointment date is required.', 'warning');
       return;
     }
 
@@ -175,7 +205,8 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           patientEmail: form.email || undefined,
           primary_phone: form.phone || undefined,
           primary_gender: form.gender || 'MALE',
-          primary_dob: form.dateOfBirth || '1900-01-01',
+          primary_dob: finalDob,
+          primary_address: form.address || undefined,
           doctorId: form.doctorId,
           target: 'SELF',
           reasonForVisit: form.reason || 'General Consultation',
@@ -188,7 +219,8 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           patientEmail: form.email || undefined,
           primary_phone: form.phone || undefined,
           primary_gender: form.gender || 'MALE',
-          primary_dob: form.dateOfBirth || '1900-01-01',
+          primary_dob: finalDob,
+          primary_address: form.address || undefined,
           doctorId: form.doctorId,
           appointmentDate: form.appointmentDate,
           target: 'SELF',
@@ -201,9 +233,9 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
     } catch (err: any) {
       console.error(`${mode} creation failed:`, err);
       if (err.response?.data?.code === 'ALREADY_IN_QUEUE') {
-        alert('⚠️ Warning: This patient is already joined in the queue for today.');
+        showToast('⚠️ This patient is already joined in today\'s queue.', 'warning');
       } else {
-        alert(err.response?.data?.message || `Failed to create ${mode}.`);
+        showToast(err.response?.data?.message || `Failed to create ${mode}.`, 'error');
       }
     } finally {
       setIsSubmitting(false);
@@ -467,26 +499,112 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
               <TextField autoFocus label="First Name" fullWidth value={form.firstName} onChange={e => setForm(f => ({...f, firstName: e.target.value}))} />
               <TextField label="Last Name" fullWidth value={form.lastName} onChange={e => setForm(f => ({...f, lastName: e.target.value}))} />
             </Stack>
+            
             <TextField label="Email Address (Optional)" fullWidth value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} />
+            
             <Stack direction="row" spacing={2}>
-              <TextField label="Phone Number" fullWidth value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} />
+              <TextField 
+                label="Phone Number" 
+                fullWidth 
+                placeholder="09XXXXXXXXX"
+                value={form.phone} 
+                onChange={e => {
+                  const val = e.target.value.replace(/\D/g, '').slice(0, 11);
+                  setForm(f => ({...f, phone: val}));
+                }} 
+              />
               <TextField select label="Gender" fullWidth value={form.gender} onChange={e => setForm(f => ({...f, gender: e.target.value}))}>
                 <MenuItem value="MALE">Male</MenuItem>
                 <MenuItem value="FEMALE">Female</MenuItem>
               </TextField>
             </Stack>
-            <TextField 
-              label="Date of Birth" 
-              type="date" 
-              fullWidth 
-              value={form.dateOfBirth} 
-              onChange={e => setForm(f => ({...f, dateOfBirth: e.target.value}))} 
-              slotProps={{ inputLabel: { shrink: true } }} 
-            />
+
+            <Box>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1, display: 'block' }}>
+                Date of Birth *
+              </Typography>
+              <Stack direction="row" spacing={1}>
+                <FormControl fullWidth size="small">
+                  <Select
+                    value={dobParts.month}
+                    displayEmpty
+                    onChange={e => setDobParts(d => ({ ...d, month: e.target.value }))}
+                  >
+                    <MenuItem value="" disabled>Month</MenuItem>
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <MenuItem key={i + 1} value={(i + 1).toString().padStart(2, '0')}>
+                        {new Date(0, i).toLocaleString('en-US', { month: 'long' })}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                
+                <FormControl sx={{ width: 100 }} size="small">
+                  <Select
+                    value={dobParts.day}
+                    displayEmpty
+                    onChange={e => setDobParts(d => ({ ...d, day: e.target.value }))}
+                  >
+                    <MenuItem value="" disabled>Day</MenuItem>
+                    {Array.from({ length: 31 }, (_, i) => (
+                      <MenuItem key={i + 1} value={(i + 1).toString().padStart(2, '0')}>
+                        {i + 1}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+
+                <FormControl sx={{ width: 120 }} size="small">
+                  <Select
+                    value={dobParts.year}
+                    displayEmpty
+                    onChange={e => setDobParts(d => ({ ...d, year: e.target.value }))}
+                  >
+                    <MenuItem value="" disabled>Year</MenuItem>
+                    {Array.from({ length: 100 }, (_, i) => {
+                      const y = new Date().getFullYear() - i;
+                      return <MenuItem key={y} value={y.toString()}>{y}</MenuItem>;
+                    })}
+                  </Select>
+                </FormControl>
+              </Stack>
+            </Box>
+
+            <Box>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1.5, display: 'block' }}>
+                Home Address Selection *
+              </Typography>
+              <PhilippineAddressSelector 
+                onAddressChange={(addr) => {
+                  setForm(f => ({
+                    ...f,
+                    address: `${addr.barangayName}, ${addr.cityName}, ${addr.provinceName}`
+                  }));
+                }}
+                initialAddressNames={{
+                  provinceName: form.address.split(', ')?.[2],
+                  cityName: form.address.split(', ')?.[1],
+                  barangayName: form.address.split(', ')?.[0]
+                }}
+              />
+            </Box>
           </DialogContent>
           <DialogActions sx={{ p: 3, pt: 1 }}>
             <Button onClick={() => setStep('search')} sx={{ color: 'text.secondary', fontWeight: 600 }}>Back</Button>
-            <Button onClick={() => setStep('final')} variant="contained" disabled={!form.firstName || !form.lastName} sx={{ borderRadius: 2, fontWeight: 700 }}>
+            <Button 
+              onClick={() => setStep('final')} 
+              variant="contained" 
+              disabled={
+                !form.firstName || 
+                !form.lastName || 
+                form.phone.length !== 11 || 
+                !form.address || 
+                !dobParts.day || 
+                !dobParts.month || 
+                dobParts.year.length !== 4
+              } 
+              sx={{ borderRadius: 2, fontWeight: 700 }}
+            >
               Next
             </Button>
           </DialogActions>
@@ -533,6 +651,32 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           </DialogActions>
         </>
       )}
+
+      {/* Modern Toast Notification */}
+      <Dialog
+        open={toast.open}
+        onClose={() => setToast(t => ({ ...t, open: false }))}
+        hideBackdrop
+        PaperProps={{
+          sx: {
+            position: 'absolute',
+            top: 20,
+            m: 0,
+            bgcolor: toast.severity === 'warning' ? 'rgba(255, 152, 0, 0.95)' : 'rgba(211, 47, 47, 0.95)',
+            color: 'white',
+            borderRadius: 3,
+            backdropFilter: 'blur(8px)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+            minWidth: 300,
+            pointerEvents: 'auto'
+          }
+        }}
+      >
+        <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Typography sx={{ fontWeight: 700, flex: 1 }}>{toast.message}</Typography>
+          <Button size="small" sx={{ color: 'white', fontWeight: 800 }} onClick={() => setToast(t => ({ ...t, open: false }))}>OK</Button>
+        </Box>
+      </Dialog>
     </Dialog>
   );
 };
