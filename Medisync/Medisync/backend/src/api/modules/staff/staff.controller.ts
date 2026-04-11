@@ -745,7 +745,7 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         p.middle_name as patient_middle_name,
         p.last_name as patient_last_name,
         p.phone_number as patient_phone,
-        p.email as patient_email,
+        COALESCE(pu.email, p.email) as patient_email,
         p.date_of_birth as patient_dob,
         p.gender as patient_gender,
         p.address as patient_address,
@@ -755,6 +755,7 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         d.specialization as doctor_specialization
       FROM queue q
       LEFT JOIN patients p ON q.patient_id = p.id
+      LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON q.doctor_id = d.id
       WHERE 1=1
     `;
