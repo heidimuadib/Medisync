@@ -108,8 +108,8 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       }));
       setDoctors(mappedDoctors);
 
-      // AUTO-SELECT for dedicated staff: Use the only doctor if only 1 exists
-      if (mappedDoctors.length === 1 && !form.doctorId) {
+      // AUTO-SELECT for dedicated staff: Use the ONLY doctor if exactly 1 exists
+      if (mappedDoctors.length === 1) {
         setForm(prev => ({ ...prev, doctorId: mappedDoctors[0].id }));
       }
     } catch (err) {
@@ -200,7 +200,11 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       onClose();
     } catch (err: any) {
       console.error(`${mode} creation failed:`, err);
-      alert(err.response?.data?.message || `Failed to create ${mode}.`);
+      if (err.response?.data?.code === 'ALREADY_IN_QUEUE') {
+        alert('⚠️ Warning: This patient is already joined in the queue for today.');
+      } else {
+        alert(err.response?.data?.message || `Failed to create ${mode}.`);
+      }
     } finally {
       setIsSubmitting(false);
     }

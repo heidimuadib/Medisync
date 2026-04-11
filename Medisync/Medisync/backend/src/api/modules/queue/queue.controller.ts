@@ -1417,11 +1417,19 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     let queueEntry: any;
 
     if (existingQueueRes.rowCount && existingQueueRes.rowCount > 0) {
-      // Reuse existing queue entry (could be appointment or walk-in) to avoid duplicates
-      queueEntry = existingQueueRes.rows[0];
+      // BLOCK duplicate join and inform staff
+      return res.status(400).json({ 
+        message: 'This patient is already in the queue for this doctor today.',
+        code: 'ALREADY_IN_QUEUE',
+        existingEntry: existingQueueRes.rows[0]
+      });
     } else if (existingByEmailRes.rowCount && existingByEmailRes.rowCount > 0) {
       // Same email already in this doctor's queue today
-      queueEntry = existingByEmailRes.rows[0];
+      return res.status(400).json({ 
+        message: 'A patient with this email is already in the queue for this doctor today.',
+        code: 'ALREADY_IN_QUEUE',
+        existingEntry: existingByEmailRes.rows[0]
+      });
     } else {
       // Create new walk-in queue entry with staff ID
       queueEntry = await queueService.addPatientToQueue(
