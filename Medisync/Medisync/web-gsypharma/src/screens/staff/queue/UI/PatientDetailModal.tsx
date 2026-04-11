@@ -183,36 +183,38 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
             </Button>
           )}
 
-          <Stack direction="row" spacing={2}>
-            <Button
-              fullWidth variant="outlined"
-              onClick={() => { onAction(entry.id, 'skip'); onClose(); }}
-              startIcon={<SkipForward size={18} />}
-              sx={{ 
-                color: '#f59e0b', 
-                borderColor: 'rgba(245,158,11,0.3)',
-                py: 1.5, 
-                borderRadius: 3, 
-                fontWeight: 700,
-                '&:hover': { bgcolor: 'rgba(245,158,11,0.05)', borderColor: '#f59e0b' } 
-              }}>
-              Skip
-            </Button>
-            <Button
-              fullWidth variant="outlined"
-              onClick={() => { onAction(entry.id, 'mark-no-show'); onClose(); }}
-              startIcon={<Trash2 size={18} />}
-              sx={{ 
-                color: '#ef4444', 
-                borderColor: 'rgba(239,68,68,0.3)',
-                py: 1.5, 
-                borderRadius: 3, 
-                fontWeight: 700,
-                '&:hover': { bgcolor: 'rgba(239,68,68,0.05)', borderColor: '#ef4444' } 
-              }}>
-              Remove
-            </Button>
-          </Stack>
+          {!['DONE', 'SERVING', 'SKIPPED'].includes(entry.status) && (
+            <Stack direction="row" spacing={2}>
+              <Button
+                fullWidth variant="outlined"
+                onClick={() => { onAction(entry.id, 'skip'); onClose(); }}
+                startIcon={<SkipForward size={18} />}
+                sx={{ 
+                  color: '#f59e0b', 
+                  borderColor: 'rgba(245,158,11,0.3)',
+                  py: 1.5, 
+                  borderRadius: 3, 
+                  fontWeight: 700,
+                  '&:hover': { bgcolor: 'rgba(245,158,11,0.05)', borderColor: '#f59e0b' } 
+                }}>
+                Skip
+              </Button>
+              <Button
+                fullWidth variant="outlined"
+                onClick={() => { onAction(entry.id, 'mark-no-show'); onClose(); }}
+                startIcon={<Trash2 size={18} />}
+                sx={{ 
+                  color: '#ef4444', 
+                  borderColor: 'rgba(239,68,68,0.3)',
+                  py: 1.5, 
+                  borderRadius: 3, 
+                  fontWeight: 700,
+                  '&:hover': { bgcolor: 'rgba(239,68,68,0.05)', borderColor: '#ef4444' } 
+                }}>
+                Remove
+              </Button>
+            </Stack>
+          )}
         </Stack>
       </DialogContent>
     </Dialog>

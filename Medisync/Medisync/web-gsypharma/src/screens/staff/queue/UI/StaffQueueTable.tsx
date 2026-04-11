@@ -187,16 +187,20 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                           </>
                         )}
                         {entry.status === 'CALLING' && (
-                          <>
-                            <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                              sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                              title="Remove from Queue">
-                              <Trash2 size={14} />
-                            </IconButton>
-                          </>
+                          <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
+                        )}
+                        {(entry.status === 'DONE' || entry.status === 'SERVING') && (
+                          <Chip 
+                            label={entry.status === 'DONE' ? 'Completed' : 'In Consultation'} 
+                            size="small" 
+                            sx={{ 
+                              fontWeight: 700, 
+                              fontSize: '0.65rem',
+                              bgcolor: entry.status === 'DONE' ? 'rgba(16,185,129,0.1)' : 'rgba(59,130,246,0.1)',
+                              color: entry.status === 'DONE' ? '#10b981' : '#3b82f6',
+                              border: '1px solid rgba(16,185,129,0.2)'
+                            }} 
+                          />
                         )}
                       </Stack>
                     </TableCell>

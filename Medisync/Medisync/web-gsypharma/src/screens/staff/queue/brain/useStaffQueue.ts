@@ -26,8 +26,6 @@ export const useStaffQueue = () => {
       const rawQueue = rawData?.queue || (Array.isArray(rawData) ? rawData : []);
       const statsData = rawData?.stats;
       
-      console.log('DEBUG: RAW QUEUE DATA FROM BACKEND:', JSON.stringify(rawQueue, null, 2));
-      
       // Standardize data from either old or new backend versions
       // Use local date (YYYY-MM-DD) to avoid UTC timezone shifts
       const today = new Date().toLocaleDateString('en-CA'); 

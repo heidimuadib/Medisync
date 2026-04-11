@@ -790,9 +790,6 @@ export const getAllQueueData = async (req: Request, res: Response) => {
     query += ` ORDER BY q.created_at DESC`;
 
     const result = await pool.query(query, queryParams);
-    if(result.rows.length > 0) {
-      console.log('DEBUG [getAllQueueData] - First Record Sent to Frontend:', JSON.stringify(result.rows[0], null, 2));
-    }
     res.json(result.rows);
   } catch (error: any) {
     console.error('Error fetching queue data:', error);
@@ -2256,5 +2253,109 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       message: 'Failed to mark patient as no show', 
       error: error.message 
     });
+  }
+};
+
+// Skip patient (CALLING | ARRIVED → SKIPPED)
+export const skipPatient = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    const { queueEntryId } = req.params;
+    
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+
+    const entryResult = await pool.query(`
+      SELECT q.*, d.user_id as doctor_user_id 
+      FROM queue q 
+      JOIN doctors d ON q.doctor_id = d.id 
+      WHERE q.id = $1
+    `, [queueEntryId]);
+    
+    if (entryResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const currentEntry = entryResult.rows[0];
+
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
+    await updateQueueStatus(queueEntryId, 'SKIPPED', currentEntry.queue_type as any);
+    
+    // Broadcast updates
+    try {
+      await socketService.broadcastQueueStatusUpdate({
+        queueId: queueEntryId,
+        doctorId: currentEntry.doctor_user_id,
+        status: 'SKIPPED',
+        queueNumber: currentEntry.queue_number,
+        timestamp: new Date().toISOString()
+      });
+
+      const io = (global as any).io;
+      if (io && currentEntry.doctor_user_id) {
+        const fullQueue = await doctorService.getDoctorQueue(currentEntry.doctor_user_id);
+        io.to(`queue:doctor:${currentEntry.doctor_user_id}`).emit('queue:updated', fullQueue);
+        io.to('staff:all').emit('queue:global_update', { queueEntryId, status: 'SKIPPED' });
+      }
+    } catch (err) {
+      console.error('Socket fail in skip:', err);
+    }
+
+    res.status(200).json({ success: true, message: 'Patient skipped' });
+  } catch (error: any) {
+    console.error('Error skipping patient:', error);
+    res.status(500).json({ message: 'Failed to skip patient', error: error.message });
+  }
+};
+
+// Start consultation (CALLING | ARRIVED → SERVING)
+export const startConsultation = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    const { queueEntryId } = req.params;
+    
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+
+    const entryResult = await pool.query(`
+      SELECT q.*, d.user_id as doctor_user_id 
+      FROM queue q 
+      JOIN doctors d ON q.doctor_id = d.id 
+      WHERE q.id = $1
+    `, [queueEntryId]);
+    
+    if (entryResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const currentEntry = entryResult.rows[0];
+
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
+    await updateQueueStatus(queueEntryId, 'SERVING', currentEntry.queue_type as any);
+    
+    // Broadcast updates
+    try {
+      await socketService.broadcastQueueStatusUpdate({
+        queueId: queueEntryId,
+        doctorId: currentEntry.doctor_user_id,
+        status: 'SERVING',
+        queueNumber: currentEntry.queue_number,
+        timestamp: new Date().toISOString()
+      });
+
+      const io = (global as any).io;
+      if (io && currentEntry.doctor_user_id) {
+        const fullQueue = await doctorService.getDoctorQueue(currentEntry.doctor_user_id);
+        io.to(`queue:doctor:${currentEntry.doctor_user_id}`).emit('queue:updated', fullQueue);
+        io.to('staff:all').emit('queue:global_update', { queueEntryId, status: 'SERVING' });
+      }
+    } catch (err) {
+      console.error('Socket fail in start-consultation:', err);
+    }
+
+    res.status(200).json({ success: true, message: 'Consultation started' });
+  } catch (error: any) {
+    console.error('Error starting consultation:', error);
+    res.status(500).json({ message: 'Failed to start consultation', error: error.message });
   }
 };

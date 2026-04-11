@@ -10,6 +10,8 @@ import {
   callPatient,
   recallPatient,
   markPatientAsNoShow,
+  skipPatient,
+  startConsultation,
   createPatientVitalsByStaff,
   getLatestPatientVitalsForStaff,
   getPatientVitalsHistoryForStaff
@@ -30,6 +32,8 @@ router.post('/queue/:queueEntryId/mark-arrived', protect, markPatientAsArrived);
 router.post('/queue/:queueEntryId/call', protect, callPatient);
 router.post('/queue/:queueEntryId/recall', protect, recallPatient);
 router.post('/queue/:queueEntryId/mark-no-show', protect, markPatientAsNoShow);
+router.post('/queue/:queueEntryId/skip', protect, skipPatient);
+router.post('/queue/:queueEntryId/start-consultation', protect, startConsultation);
 
 router.patch('/appointments/:id', protect, updateAppointmentStatus);
 
