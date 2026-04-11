@@ -1,0 +1,70 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Box, Typography } from '@mui/material';
+import { LandingPage } from './screens/landing/LandingPage';
+import { AuthScreen } from './screens/auth/AuthScreen';
+import { PatientLayout } from './screens/patient/queue/PatientLayout';
+import { PatientQueueScreen } from './screens/patient/queue/PatientQueueScreen';
+import { PatientAppointmentScreen } from './screens/patient/appointment/PatientAppointmentScreen';
+import { PatientDashboardDirector } from './screens/patient/dashboard/director/PatientDashboardDirector';
+import { DoctorDashboardDirector } from './screens/doctor/dashboard/director/DoctorDashboardDirector';
+import { DoctorQueueScreen } from './screens/doctor/DoctorQueueScreen';
+import DoctorAppointmentScreen from './screens/doctor/appointment/DoctorAppointmentScreen';
+import { DoctorLayout } from './screens/doctor/DoctorLayout';
+import { StaffLayout } from './screens/staff/StaffLayout';
+import { StaffDashboardScreen } from './screens/staff/dashboard/StaffDashboardScreen';
+import { StaffAppointmentScreen } from './screens/staff/appointment/StaffAppointmentScreen';
+import { StaffQueueScreen } from './screens/staff/queue/StaffQueueScreen';
+import { StaffVitalsScreen } from './screens/staff/vitals/StaffVitalsScreen';
+import { StaffProfileScreen } from './screens/staff/profile/StaffProfileScreen';
+import { QueueDisplayPage } from './modules/queueing/pages/QueueDisplayPage';
+import './index.css';
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<AuthScreen initialMode="login" />} />
+        <Route path="/register" element={<AuthScreen initialMode="register" />} />
+        <Route path="/queue-display" element={<QueueDisplayPage />} />
+        
+        {/* Patient Routes wrapped in Sidebar Layout */}
+        <Route path="/patient" element={<PatientLayout />}>
+           <Route index element={<Navigate to="dashboard" replace />} />
+           <Route path="dashboard" element={<PatientDashboardDirector />} />
+           <Route path="queue" element={<PatientQueueScreen />} />
+           {/* Add dummy routes for now to avoid 404s if clicked */}
+           <Route path="appointments" element={<PatientAppointmentScreen />} />
+           <Route path="vitals" element={<Box p={4}><Typography variant="h4" color="white">Vitals Coming Soon</Typography></Box>} />
+           <Route path="profile" element={<Box p={4}><Typography variant="h4" color="white">Profile Coming Soon</Typography></Box>} />
+        </Route>
+
+        {/* Doctor Routes wrapped in Sidebar Layout */}
+        <Route path="/doctor" element={<DoctorLayout />}>
+           <Route index element={<Navigate to="dashboard" replace />} />
+           <Route path="dashboard" element={<DoctorDashboardDirector />} />
+           <Route path="appointments" element={<DoctorAppointmentScreen />} />
+           <Route path="queue" element={<DoctorQueueScreen />} />
+           <Route path="profile" element={<Box p={4}><Typography variant="h4" color="white">Profile Coming Soon</Typography></Box>} />
+        </Route>
+
+        {/* Staff Routes wrapped in Sidebar Layout */}
+        <Route path="/staff" element={<StaffLayout />}>
+           <Route index element={<Navigate to="dashboard" replace />} />
+           <Route path="dashboard" element={<StaffDashboardScreen />} />
+           <Route path="appointment" element={<StaffAppointmentScreen />} />
+           <Route path="queue" element={<StaffQueueScreen />} />
+           <Route path="vitals" element={<StaffVitalsScreen />} />
+           <Route path="profile" element={<StaffProfileScreen />} />
+        </Route>
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;

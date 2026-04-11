@@ -1591,6 +1591,31 @@ export const addPatientToQueue = async (req: Request, res: Response) => {
       }
     }
 
+    let finalPatientId = patientId;
+
+    if (!finalPatientId) {
+      if (!req.body.firstName || !req.body.lastName) {
+        return res.status(400).json({ message: 'Patient ID or First and Last name must be provided for walk-ins.' });
+      }
+      // Create a partial patient record for the walk-in
+      const insNewPatient = await pool.query(
+        `INSERT INTO patients (
+          first_name, last_name, phone_number, relationship_to_user, 
+          profile_completed, created_at, updated_at
+        ) VALUES ($1, $2, $3, 'SELF', false, NOW(), NOW()) RETURNING id`,
+        [req.body.firstName, req.body.lastName, req.body.phoneNumber || null]
+      );
+      finalPatientId = insNewPatient.rows[0].id;
+
+      // Broadcast new patient profile globally so it's instantly available everywhere
+      try {
+        const { socketService } = await import('../../../services/socket.service.js');
+        socketService.broadcastPatientCreated(insNewPatient.rows[0]);
+      } catch (socketErr) {
+        console.warn('[Socket] Failed to broadcast new walk-in patient created:', socketErr);
+      }
+    }
+
     // Get next queue number for this doctor
     const queueNumberResult = await pool.query(
       'SELECT COALESCE(MAX(queue_number), 0) + 1 as next_number FROM queue WHERE doctor_id = $1',
@@ -1602,7 +1627,7 @@ export const addPatientToQueue = async (req: Request, res: Response) => {
     const result = await pool.query(
       `INSERT INTO queue (queue_type, patient_id, doctor_id, queue_number, status, reason_for_visit, check_in_time, created_by_staff_id, created_at, updated_at)
        VALUES ($1, $2, $3, $4, 'WAITING', $5, NOW(), $6, NOW(), NOW()) RETURNING *`,
-      [queueType, patientId, doctorId, nextQueueNumber, reasonForVisit, user.id]
+      [queueType, finalPatientId, doctorId, nextQueueNumber, reasonForVisit, user.id]
     );
 
     res.status(201).json(result.rows[0]);
