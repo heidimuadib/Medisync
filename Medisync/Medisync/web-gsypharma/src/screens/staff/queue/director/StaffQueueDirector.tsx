@@ -36,6 +36,8 @@ export const StaffQueueDirector: React.FC = () => {
 
       <StaffQueueStats 
         stats={brain.stats} 
+        onFilter={brain.setStatusFilter}
+        activeFilter={brain.statusFilter}
         glassCard={glassCard} 
         glassCardHover={glassCardHover} 
         subtle={subtle} 
@@ -53,6 +55,7 @@ export const StaffQueueDirector: React.FC = () => {
             selectedEntryId={brain.selectedEntryId}
             setSelectedEntryId={brain.setSelectedEntryId}
             handleAction={brain.handleAction}
+            actionLoadingId={brain.actionLoadingId}
             glassCard={glassCard}
             subtle={subtle}
             isDark={isDark}
@@ -62,7 +65,7 @@ export const StaffQueueDirector: React.FC = () => {
         <Grid size={{ xs: 12, lg: 4 }}>
           <StaffQueueControlPanel 
             servingEntry={brain.servingEntry}
-            nextEntry={brain.nextEntry}
+            nextEntries={brain.nextEntries}
             glassCard={glassCard}
             subtle={subtle}
             isDark={isDark}
@@ -75,6 +78,7 @@ export const StaffQueueDirector: React.FC = () => {
         onClose={() => brain.setSelectedEntryId(null)}
         entry={brain.selectedEntry || null}
         onAction={brain.handleAction}
+        actionLoadingId={brain.actionLoadingId}
         subtle={subtle}
         isDark={isDark}
       />

@@ -1,9 +1,9 @@
 import React from 'react';
 import { 
   Dialog, DialogContent, Box, Typography, Avatar, Grid, 
-  Chip, Divider, Stack, Button, IconButton 
+  Chip, Divider, Stack, Button, IconButton, CircularProgress 
 } from '@mui/material';
-import { X, UserCheck, Mic, SkipForward, Trash2, Phone, Mail, MapPin, Calendar, Heart } from 'lucide-react';
+import { X, UserCheck, Mic, SkipForward, Trash2, Phone, Mail, MapPin, Calendar, Heart, RotateCcw } from 'lucide-react';
 import type { QueueEntry } from '../brain/queueTypes';
 import { getStatusStyle } from '../brain/queueTypes';
 
@@ -28,12 +28,13 @@ interface PatientDetailModalProps {
   onClose: () => void;
   entry: QueueEntry | null;
   onAction: (id: string, action: string) => void;
+  actionLoadingId: string | null;
   subtle: (opacity: number) => string;
   isDark: boolean;
 }
 
 export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
-  open, onClose, entry, onAction, subtle, isDark
+  open, onClose, entry, onAction, actionLoadingId, subtle, isDark
 }) => {
   if (!entry) return null;
 
@@ -166,20 +167,22 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
           {entry.status === 'WAITING' && (
             <Button
               fullWidth variant="contained" color="info"
-              onClick={() => { onAction(entry.id, 'mark-arrived'); onClose(); }}
-              startIcon={<UserCheck size={20} />}
+              onClick={() => { onAction(entry.id, 'mark-arrived'); }}
+              disabled={actionLoadingId === entry.id}
+              startIcon={actionLoadingId === entry.id ? <CircularProgress size={20} /> : <UserCheck size={20} />}
               sx={{ py: 1.75, borderRadius: 3, fontWeight: 800, fontSize: '0.9rem', boxShadow: '0 4px 12px rgba(2,132,199,0.2)' }}>
-              Mark as Arrived
+              {actionLoadingId === entry.id ? 'Processing...' : 'Mark as Arrived'}
             </Button>
           )}
 
           {entry.status === 'ARRIVED' && (
             <Button
               fullWidth variant="contained" color="secondary"
-              onClick={() => { onAction(entry.id, 'call'); onClose(); }}
-              startIcon={<Mic size={20} />}
+              onClick={() => { onAction(entry.id, 'call'); }}
+              disabled={actionLoadingId === entry.id}
+              startIcon={actionLoadingId === entry.id ? <CircularProgress size={20} /> : <Mic size={20} />}
               sx={{ py: 1.75, borderRadius: 3, fontWeight: 800, fontSize: '0.9rem', boxShadow: '0 4px 12px rgba(147,51,234,0.2)' }}>
-              Call Patient
+              {actionLoadingId === entry.id ? 'Calling...' : 'Call Patient'}
             </Button>
           )}
 
@@ -187,8 +190,9 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
             <Stack direction="row" spacing={2}>
               <Button
                 fullWidth variant="outlined"
-                onClick={() => { onAction(entry.id, 'skip'); onClose(); }}
-                startIcon={<SkipForward size={18} />}
+                onClick={() => { onAction(entry.id, 'skip'); }}
+                disabled={actionLoadingId === entry.id}
+                startIcon={actionLoadingId === entry.id ? <CircularProgress size={18} /> : <SkipForward size={18} />}
                 sx={{ 
                   color: '#f59e0b', 
                   borderColor: 'rgba(245,158,11,0.3)',
@@ -197,12 +201,13 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
                   fontWeight: 700,
                   '&:hover': { bgcolor: 'rgba(245,158,11,0.05)', borderColor: '#f59e0b' } 
                 }}>
-                Skip
+                {actionLoadingId === entry.id ? 'Skipping...' : 'Skip'}
               </Button>
               <Button
                 fullWidth variant="outlined"
-                onClick={() => { onAction(entry.id, 'mark-no-show'); onClose(); }}
-                startIcon={<Trash2 size={18} />}
+                onClick={() => { onAction(entry.id, 'mark-no-show'); }}
+                disabled={actionLoadingId === entry.id}
+                startIcon={actionLoadingId === entry.id ? <CircularProgress size={18} /> : <Trash2 size={18} />}
                 sx={{ 
                   color: '#ef4444', 
                   borderColor: 'rgba(239,68,68,0.3)',
@@ -211,7 +216,35 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
                   fontWeight: 700,
                   '&:hover': { bgcolor: 'rgba(239,68,68,0.05)', borderColor: '#ef4444' } 
                 }}>
-                Remove
+                {actionLoadingId === entry.id ? 'Removing...' : 'Remove'}
+              </Button>
+            </Stack>
+          )}
+          
+          {entry.status === 'SKIPPED' && (
+            <Stack direction="row" spacing={2}>
+              <Button
+                fullWidth variant="contained" color="secondary"
+                onClick={() => { onAction(entry.id, 'rejoin'); }}
+                disabled={actionLoadingId === entry.id}
+                startIcon={actionLoadingId === entry.id ? <CircularProgress size={18} color="inherit" /> : <RotateCcw size={18} />}
+                sx={{ py: 1.5, borderRadius: 3, fontWeight: 700 }}>
+                {actionLoadingId === entry.id ? 'Rejoining...' : 'Rejoin Queue'}
+              </Button>
+              <Button
+                fullWidth variant="outlined"
+                onClick={() => { onAction(entry.id, 'mark-no-show'); }}
+                disabled={actionLoadingId === entry.id}
+                startIcon={actionLoadingId === entry.id ? <CircularProgress size={18} /> : <Trash2 size={18} />}
+                sx={{ 
+                  color: '#ef4444', 
+                  borderColor: 'rgba(239,68,68,0.3)',
+                  py: 1.5, 
+                  borderRadius: 3, 
+                  fontWeight: 700,
+                  '&:hover': { bgcolor: 'rgba(239,68,68,0.05)', borderColor: '#ef4444' } 
+                }}>
+                {actionLoadingId === entry.id ? 'Removing...' : 'Remove'}
               </Button>
             </Stack>
           )}

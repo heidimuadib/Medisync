@@ -1344,9 +1344,13 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       }
     }
 
-    // Get doctor ID from user ID (only active doctors)
+    // Get doctor ID from either user ID or doctor profile ID (only active doctors)
     const doctorRes = await pool.query(
-      `SELECT d.id, d.first_name, d.last_name FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.user_id = $1 AND u.is_active = true`,
+      `SELECT d.id, d.first_name, d.last_name 
+       FROM doctors d 
+       JOIN users u ON d.user_id = u.id 
+       WHERE (d.user_id = $1 OR d.id = $1) 
+       AND u.is_active = true`,
       [doctorId]
     );
     if (doctorRes.rowCount === 0) {

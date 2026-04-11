@@ -7,17 +7,18 @@ export const useStaffQueue = () => {
   const [queue, setQueue] = useState<QueueEntry[]>([]);
   const [stats, setStats] = useState({
     total: 0,
-    waiting: 0,
+    onQueue: 0,
     arrived: 0,
-    serving: 0,
+    nawc: 0,
     done: 0,
-    skipped: 0
+    cancelled: 0
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   const fetchQueue = async () => {
     try {
@@ -30,9 +31,11 @@ export const useStaffQueue = () => {
       // Use local date (YYYY-MM-DD) to avoid UTC timezone shifts
       const today = new Date().toLocaleDateString('en-CA'); 
       
-      const queueData = rawQueue.map((q: any) => {
+      // De-duplicate rawQueue by ID to ensure unique records
+      const uniqueRawQueue = Array.from(new Map(rawQueue.map((item: any) => [item.id, item])).values());
+      
+      const queueData = uniqueRawQueue.map((q: any) => {
         const rawDate = q.queue_date || q.queueDate || q.created_at || q.createdAt;
-        // Format the date from the backend to YYYY-MM-DD
         let formattedQDate = today;
         if (rawDate) {
           try {
@@ -48,45 +51,30 @@ export const useStaffQueue = () => {
           queueNumber: q.queueNumber || q.queue_number,
           status: q.status,
           patient: q.patient || { 
-          firstName: q.patient_first_name || q.first_name || '', 
-          lastName: q.patient_last_name || q.last_name || '',
-          phone: q.patient_phone || q.phone_number || q.phone || '',
-          email: q.patient_email || q.patient_email_direct || q.email || q.patientEmail || '',
-          dateOfBirth: q.patient_dob || q.date_of_birth || q.dateOfBirth || q.dob || '',
-          gender: q.patient_gender || q.gender || q.sex || '',
-          address: q.patient_address || q.address || ''
-        },
+            firstName: q.patient_first_name || q.first_name || '', 
+            lastName: q.patient_last_name || q.last_name || '',
+            phone: q.patient_phone || q.phone_number || q.phone || '',
+            email: q.patient_email || q.patient_email_direct || q.email || q.patientEmail || '',
+            dateOfBirth: q.patient_dob || q.date_of_birth || q.dateOfBirth || q.dob || '',
+            gender: q.patient_gender || q.gender || q.sex || '',
+            address: q.patient_address || q.address || ''
+          },
           doctor: q.doctor || { firstName: q.doctor_first_name || '', lastName: q.doctor_last_name || 'General' },
           createdAt: q.createdAt || q.created_at,
           queueDate: formattedQDate
         };
-      }).filter((q: any) => {
-        // If the backend didn't filter by date (returning ~2000 records), we do it here
-        // If the backend DID filter (returning ~48 records), this should still match
-        return q.queueDate === today;
-      });
+      }).filter((q: any) => q.queueDate === today);
 
       setQueue(queueData);
       
-      if (statsData) {
-        setStats({
-          total: Number(statsData.total) || 0,
-          waiting: Number(statsData.waiting) || 0,
-          arrived: Number(statsData.arrived) || 0,
-          serving: Number(statsData.serving) || 0,
-          done: Number(statsData.done) || 0,
-          skipped: Number(statsData.skipped) || 0
-        });
-      } else {
-        setStats({
-          total: queueData.length,
-          waiting: queueData.filter((q: any) => q.status === 'WAITING').length,
-          arrived: queueData.filter((q: any) => q.status === 'ARRIVED').length,
-          serving: queueData.filter((q: any) => q.status === 'SERVING').length,
-          done: queueData.filter((q: any) => q.status === 'DONE').length,
-          skipped: queueData.filter((q: any) => ['SKIPPED', 'NO_SHOW', 'CANCELLED', 'EXPIRED'].includes(q.status)).length
-        });
-      }
+      setStats({
+        total: queueData.length,
+        onQueue: queueData.filter((q: any) => q.status === 'WAITING').length,
+        arrived: queueData.filter((q: any) => q.status === 'ARRIVED').length,
+        nawc: queueData.filter((q: any) => q.status === 'SKIPPED').length,
+        done: queueData.filter((q: any) => q.status === 'DONE').length,
+        cancelled: queueData.filter((q: any) => ['CANCELLED', 'NO_SHOW'].includes(q.status)).length
+      });
     } catch (err) {
       console.error('Failed to fetch queue', err);
     } finally {
@@ -117,27 +105,50 @@ export const useStaffQueue = () => {
 
   const handleAction = async (id: string, action: string) => {
     try {
+      setActionLoadingId(id);
       // Optimistic update
       setQueue(prev => prev.map(q => q.id === id ? { ...q, status: action === 'mark-arrived' ? 'ARRIVED' : action === 'call' ? 'CALLING' : action === 'skip' ? 'SKIPPED' : action === 'start-consultation' ? 'SERVING' : q.status } : q));
       await api.post(`/staff/queue/${id}/${action}`);
-      fetchQueue();
+      await fetchQueue();
     } catch (err) {
       console.error(`Action ${action} failed`, err);
-      fetchQueue();
+      await fetchQueue();
+    } finally {
+      setActionLoadingId(null);
     }
   };
 
   const filteredQueue = queue.filter(q => {
-    const fullName = `${q.patient?.firstName} ${q.patient?.lastName}`.toLowerCase();
+    const fullName = `${q.patient?.firstName || ''} ${q.patient?.lastName || ''}`.toLowerCase();
     const matchesSearch = fullName.includes(search.toLowerCase()) || 
                          String(q.queueNumber).includes(search);
-    const matchesStatus = statusFilter === 'ALL' || q.status === statusFilter;
+    
+    // Support Category Filters
+    if (statusFilter === 'ACTIVE') {
+      return matchesSearch && ['WAITING', 'ARRIVED', 'CALLING'].includes(q.status);
+    }
+    if (statusFilter === 'CONSULTATION') {
+      return matchesSearch && q.status === 'SERVING';
+    }
+    if (statusFilter === 'HISTORY') {
+      return matchesSearch && ['DONE', 'SKIPPED', 'CANCELLED', 'NO_SHOW'].includes(q.status);
+    }
+    
+    // Support Specific Status Drills (from cards)
+    const matchesStatus = statusFilter === 'ALL' || q.status === statusFilter || 
+                         (statusFilter === 'ONQUEUE' && q.status === 'WAITING') ||
+                         (statusFilter === 'NAWC' && q.status === 'SKIPPED') ||
+                         (statusFilter === 'CANCELLED_STAT' && ['CANCELLED', 'NO_SHOW'].includes(q.status));
+                         
     return matchesSearch && matchesStatus;
   });
 
   const selectedEntry = queue.find(q => q.id === selectedEntryId);
   const servingEntry = queue.find(q => q.status === 'SERVING');
-  const nextEntry = queue.find(q => ['WAITING', 'ARRIVED'].includes(q.status));
+  const nextEntries = queue
+    .filter(q => ['WAITING', 'ARRIVED'].includes(q.status))
+    .sort((a,b) => a.queueNumber - b.queueNumber)
+    .slice(0, 8); // Showing top 8 next
 
   return {
     queue,
@@ -153,10 +164,11 @@ export const useStaffQueue = () => {
     handleWalkInOpen,
     handleWalkInClose,
     handleAction,
+    actionLoadingId,
     fetchQueue,
     filteredQueue,
     selectedEntry,
     servingEntry,
-    nextEntry
+    nextEntries
   };
 };

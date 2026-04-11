@@ -1,23 +1,39 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box, Typography, Stack, CircularProgress,
-  Button, TextField, InputAdornment, Avatar, Chip,
+  Button, TextField, InputAdornment, Avatar, Chip, Grid,
   MenuItem, Dialog, DialogTitle, DialogContent, DialogActions,
   useTheme, Divider
 } from '@mui/material';
-import { Search, UserCheck } from 'lucide-react';
+import { Search, UserCheck, User, Phone, Mail, MapPin, Calendar, Heart } from 'lucide-react';
 import api from '../../api';
 
 interface Patient {
   id: string;
-  first_name: string;
-  last_name: string;
+  firstName?: string;
+  lastName?: string;
+  first_name?: string;
+  last_name?: string;
   email?: string;
   patient_email?: string;
   patient_email_direct?: string;
+  patient_email_raw?: string;
+  primary_email?: string;
+  phoneNumber?: string;
   phone_number?: string;
-  gender?: string;
+  phone?: string;
+  patient_phone?: string;
+  primary_phone?: string;
+  dateOfBirth?: string;
   date_of_birth?: string;
+  gender?: string;
+  address?: string;
+  primaryPatient?: {
+    phoneNumber?: string;
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+  };
 }
 
 interface Doctor {
@@ -37,7 +53,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
   const isDark = theme.palette.mode === 'dark';
   const subtle = (opacity: number) => isDark ? `rgba(255,255,255,${opacity})` : `rgba(0,0,0,${opacity})`;
 
-  const [step, setStep] = useState<'search' | 'form' | 'final'>('search');
+  const [step, setStep] = useState<'search' | 'confirm' | 'form' | 'final'>('search');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -86,10 +102,16 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
     try {
       const response = await api.get('/users/doctors');
       const docList = response.data.doctors || (Array.isArray(response.data) ? response.data : []);
-      setDoctors(docList.map((d: any) => ({
-        id: d.id,
+      const mappedDoctors = docList.map((d: any) => ({
+        id: d.user_id || d.id, // Backend createStaffQueue expects doctor's USER ID
         name: `Dr. ${d.first_name || ''} ${d.last_name || ''}`
-      })));
+      }));
+      setDoctors(mappedDoctors);
+
+      // AUTO-SELECT for dedicated staff: Use the only doctor if only 1 exists
+      if (mappedDoctors.length === 1 && !form.doctorId) {
+        setForm(prev => ({ ...prev, doctorId: mappedDoctors[0].id }));
+      }
     } catch (err) {
       console.error('Failed to fetch doctors', err);
     }
@@ -107,8 +129,8 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
         const parts = searchQuery.trim().split(/\s+/);
         setForm(prev => ({
           ...prev,
-          firstName: parts[0] || '',
-          lastName: parts.length > 1 ? parts[parts.length - 1] : '',
+          firstName: (parts?.[0] || ''),
+          lastName: (parts && parts.length > 1) ? (parts?.[parts.length - 1] || '') : '',
         }));
         setStep('form');
       }
@@ -123,14 +145,15 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
     setSelectedPatient(patient);
     setForm(prev => ({
       ...prev,
-      firstName: patient.first_name || '',
-      lastName: patient.last_name || '',
-      email: patient.patient_email || patient.patient_email_direct || patient.email || '',
-      phone: patient.phone_number || '',
+      firstName: patient.firstName || patient.first_name || '',
+      lastName: patient.lastName || patient.last_name || '',
+      email: patient.email || patient.patient_email || patient.patient_email_direct || '',
+      phone: patient.phoneNumber || patient.phone_number || '',
       gender: (patient.gender?.toUpperCase() as any) || 'MALE',
-      dateOfBirth: patient.date_of_birth ? new Date(patient.date_of_birth).toISOString().split('T')[0] : '',
+      dateOfBirth: (patient.dateOfBirth || patient.date_of_birth) ? new Date(patient.dateOfBirth || patient.date_of_birth || '').toISOString().split('T')[0] : '',
+      address: patient.address || '',
     }));
-    setStep('final');
+    setStep('confirm');
   };
 
   const handleSubmit = async () => {
@@ -201,10 +224,10 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       {/* Step indicator */}
       <Box sx={{ px: 3, pt: 3, pb: 0 }}>
         <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-          {['search', 'form', 'final'].map((s, i) => (
+          {['search', 'confirm', 'form', 'final'].map((s, i) => (
             <Box key={s} sx={{
               flex: 1, height: 3, borderRadius: 2,
-              bgcolor: (['search', 'form', 'final'].indexOf(step) >= i)
+              bgcolor: (['search', 'confirm', 'form', 'final'].indexOf(step) >= i)
                 ? 'primary.main' : subtle(0.08),
               transition: 'all 0.3s',
             }} />
@@ -233,29 +256,75 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
             />
 
             {searchResults.length > 0 && (
-              <Box sx={{ maxHeight: 260, overflow: 'auto', borderRadius: 2, border: `1px solid ${subtle(0.08)}` }}>
-                {searchResults.map((p, idx) => (
-                  <Box
-                    key={p.id}
-                    onClick={() => handleSelectPatient(p)}
-                    sx={{
-                      p: 2, display: 'flex', alignItems: 'center', gap: 2,
-                      cursor: 'pointer', transition: 'all 0.2s',
-                      borderBottom: idx < searchResults.length - 1 ? `1px solid ${subtle(0.05)}` : 'none',
-                      '&:hover': { bgcolor: 'rgba(59,130,246,0.06)' },
-                    }}>
-                    <Avatar sx={{ width: 38, height: 38, bgcolor: 'rgba(59,130,246,0.1)', color: 'primary.main', fontWeight: 800 }}>
-                      {p.first_name[0]}{p.last_name[0]}
-                    </Avatar>
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{p.first_name} {p.last_name}</Typography>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                        {p.patient_email || p.email || 'No email'}{p.phone_number ? ` • ${p.phone_number}` : ''}
-                      </Typography>
+              <Box sx={{ 
+                maxHeight: 300, overflow: 'auto', mt: 1, pr: 1,
+                display: 'flex', flexDirection: 'column', gap: 1.5,
+                '&::-webkit-scrollbar': { width: 4 },
+                '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: 2 }
+              }}>
+                {searchResults.map((p) => {
+                  if (!p) return null;
+                  const fName = p.firstName || p.first_name || '';
+                  const lName = p.lastName || p.last_name || '';
+                  const initials = `${(p.firstName?.[0] || p.first_name?.[0] || '').toUpperCase()}${(p.lastName?.[0] || p.last_name?.[0] || '').toUpperCase()}`;
+                  
+                  return (
+                    <Box
+                      key={p.id}
+                      onClick={() => handleSelectPatient(p)}
+                      sx={{
+                        p: 2, display: 'flex', alignItems: 'center', gap: 2,
+                        cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        borderRadius: 3,
+                        border: `1px solid ${subtle(0.06)}`,
+                        bgcolor: subtle(0.02),
+                        '&:hover': { 
+                          bgcolor: 'rgba(59,130,246,0.06)', 
+                          borderColor: 'primary.main',
+                          transform: 'translateX(4px)'
+                        },
+                      }}>
+                      <Avatar sx={{ 
+                        width: 44, height: 44, 
+                        bgcolor: 'rgba(59,130,246,0.1)', 
+                        color: 'primary.main', 
+                        fontWeight: 800,
+                        fontSize: initials ? '1rem' : '1.2rem',
+                        border: '2px solid white'
+                      }}>
+                        {initials || <User size={20} />}
+                      </Avatar>
+                      <Box sx={{ flex: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.9rem' }}>
+                          {fName} {lName}
+                        </Typography>
+                      <Stack direction="row" spacing={1.5} sx={{ mt: 0.5 }}>
+                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                           <Mail size={12} /> {p.patient_email || p.email || p.patient_email_direct || p.primary_email || p.patient_email_raw || 'No email'}
+                         </Typography>
+                         {(p.phone_number || p.phone || p.primary_phone || p.patient_phone || p.primary_contact) && (
+                           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                             <Phone size={12} /> {p.phone_number || p.phone || p.primary_phone || p.patient_phone || p.primary_contact}
+                           </Typography>
+                         )}
+                      </Stack>
                     </Box>
-                    <Chip label="Select" size="small" sx={{ fontWeight: 600, color: 'primary.main', bgcolor: 'rgba(59,130,246,0.08)' }} />
-                  </Box>
-                ))}
+                    <Button 
+                      size="small" 
+                      variant="text" 
+                      sx={{ 
+                        fontWeight: 700, 
+                        minWidth: 0,
+                        px: 1,
+                        fontSize: '0.7rem',
+                        textTransform: 'none' 
+                      }}
+                    >
+                      Select
+                    </Button>
+                    </Box>
+                  );
+                })}
               </Box>
             )}
           </DialogContent>
@@ -269,6 +338,116 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                 {isSearching ? 'Searching...' : 'Search'}
               </Button>
             </Stack>
+          </DialogActions>
+        </>
+      )}
+
+      {/* ─── STEP 1.5: CONFIRM ─── */}
+      {step === 'confirm' && selectedPatient && (
+        <>
+          <DialogTitle sx={{ fontWeight: 800, color: 'text.primary', pb: 0.5, pt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+            Confirm Patient
+          </DialogTitle>
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: '16px !important' }}>
+            <Box sx={{ 
+              p: 3, bgcolor: 'rgba(59,130,246,0.04)', 
+              borderRadius: 4, border: '1px solid rgba(59,130,246,0.1)',
+              display: 'flex', flexWrap: 'wrap', gap: 3
+            }}>
+               <Avatar sx={{ 
+                 width: 80, height: 80, 
+                 bgcolor: 'primary.main', fontSize: '1.8rem', fontWeight: 900,
+                 boxShadow: '0 8px 16px rgba(59,130,246,0.2)'
+               }}>
+                 {(selectedPatient.first_name?.[0] || '').toUpperCase()}{(selectedPatient.last_name?.[0] || '').toUpperCase()}
+               </Avatar>
+               <Box sx={{ flex: 1, minWidth: 200 }}>
+                 <Typography variant="h5" sx={{ fontWeight: 900, color: 'text.primary' }}>
+                   {selectedPatient.firstName || selectedPatient.first_name} {selectedPatient.lastName || selectedPatient.last_name}
+                 </Typography>
+                 <Chip 
+                   label="Existing Patient" 
+                   size="small" 
+                   color="primary" 
+                   sx={{ mt: 0.5, fontWeight: 700, fontSize: '0.65rem' }} 
+                 />
+                 
+                 <Grid container spacing={2} sx={{ mt: 1.5 }}>
+                    <Grid xs={6}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Calendar size={12} /> Birth Date
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {(selectedPatient.dateOfBirth || selectedPatient.date_of_birth) ? new Date(selectedPatient.dateOfBirth || selectedPatient.date_of_birth || '').toLocaleDateString() : 'Not set'}
+                      </Typography>
+                    </Grid>
+                    <Grid xs={6}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Heart size={12} /> Gender
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {selectedPatient.gender && selectedPatient.gender !== '' ? selectedPatient.gender : 'Not set'}
+                      </Typography>
+                    </Grid>
+                 </Grid>
+               </Box>
+            </Box>
+
+            <Stack spacing={2}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2, bgcolor: subtle(0.02) }}>
+                <Box sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)', p: 1, borderRadius: 1.5 }}>
+                  <Mail size={18} />
+                </Box>
+                <Box>
+                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>Email Address</Typography>
+                   <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPatient.email || selectedPatient.patient_email || selectedPatient.patient_email_direct || selectedPatient.primary_email || selectedPatient.patient_email_raw || selectedPatient.primaryPatient?.email || 'None provided'}</Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2, bgcolor: subtle(0.02) }}>
+                <Box sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)', p: 1, borderRadius: 1.5 }}>
+                  <Phone size={18} />
+                </Box>
+                <Box>
+                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>Phone Number</Typography>
+                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                     {selectedPatient.phoneNumber || selectedPatient.phone_number || selectedPatient.phone || selectedPatient.primary_phone || selectedPatient.patient_phone || selectedPatient.primaryPatient?.phoneNumber || 'None provided'}
+                   </Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2, bgcolor: subtle(0.02) }}>
+                <Box sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)', p: 1, borderRadius: 1.5 }}>
+                  <MapPin size={18} />
+                </Box>
+                <Box>
+                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>Home Address</Typography>
+                   <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPatient.address && selectedPatient.address !== '' ? selectedPatient.address : 'No address on file'}</Typography>
+                </Box>
+              </Box>
+            </Stack>
+
+            <Typography variant="caption" sx={{ color: 'primary.main', textAlign: 'center', fontWeight: 600, bgcolor: 'rgba(59,130,246,0.05)', py: 1, borderRadius: 2 }}>
+              Please confirm if this is the correct patient before proceeding.
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ p: 3, pt: 1, gap: 1.5 }}>
+            <Button 
+               fullWidth 
+               variant="outlined" 
+               onClick={() => { setSelectedPatient(null); setStep('search'); }}
+               sx={{ borderRadius: 3, py: 1.5, fontWeight: 700, textTransform: 'none' }}
+            >
+              Wrong Patient
+            </Button>
+            <Button 
+               fullWidth 
+               variant="contained" 
+               onClick={() => setStep('final')}
+               sx={{ borderRadius: 3, py: 1.5, fontWeight: 800, textTransform: 'none', boxShadow: '0 8px 20px rgba(59,130,246,0.15)' }}
+            >
+              Yes, Correct Patient
+            </Button>
           </DialogActions>
         </>
       )}
@@ -292,7 +471,14 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                 <MenuItem value="FEMALE">Female</MenuItem>
               </TextField>
             </Stack>
-            <TextField label="Date of Birth" type="date" fullWidth value={form.dateOfBirth} onChange={e => setForm(f => ({...f, dateOfBirth: e.target.value}))} InputLabelProps={{ shrink: true }} />
+            <TextField 
+              label="Date of Birth" 
+              type="date" 
+              fullWidth 
+              value={form.dateOfBirth} 
+              onChange={e => setForm(f => ({...f, dateOfBirth: e.target.value}))} 
+              slotProps={{ inputLabel: { shrink: true } }} 
+            />
           </DialogContent>
           <DialogActions sx={{ p: 3, pt: 1 }}>
             <Button onClick={() => setStep('search')} sx={{ color: 'text.secondary', fontWeight: 600 }}>Back</Button>
@@ -311,7 +497,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '16px !important' }}>
              <Box sx={{ p: 2, bgcolor: subtle(0.04), borderRadius: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
-               <Avatar sx={{ bgcolor: 'primary.main' }}>{form.firstName[0]}{form.lastName[0]}</Avatar>
+               <Avatar sx={{ bgcolor: 'primary.main' }}>{(form.firstName?.[0] || '').toUpperCase()}{(form.lastName?.[0] || '').toUpperCase()}</Avatar>
                <Box>
                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{form.firstName} {form.lastName}</Typography>
                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>{selectedPatient ? 'Existing Patient' : 'New Patient'}</Typography>
@@ -323,7 +509,14 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
             </TextField>
 
             {mode === 'appointment' && (
-              <TextField label="Appointment Date" type="date" fullWidth value={form.appointmentDate} onChange={e => setForm(f => ({...f, appointmentDate: e.target.value}))} InputLabelProps={{ shrink: true }} />
+              <TextField 
+                label="Appointment Date" 
+                type="date" 
+                fullWidth 
+                value={form.appointmentDate} 
+                onChange={e => setForm(f => ({...f, appointmentDate: e.target.value}))} 
+                slotProps={{ inputLabel: { shrink: true } }} 
+              />
             )}
 
             <TextField label="Reason for Visit" multiline rows={3} fullWidth value={form.reason} onChange={e => setForm(f => ({...f, reason: e.target.value}))} />

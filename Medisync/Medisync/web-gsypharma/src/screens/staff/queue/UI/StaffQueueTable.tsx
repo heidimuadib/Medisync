@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Box, TextField, InputAdornment, MenuItem, TableContainer, Table,
-  TableHead, TableRow, TableCell, TableBody, Chip, Stack, Button, IconButton
+  TableHead, TableRow, TableCell, TableBody, Chip, Stack, Button, IconButton, CircularProgress
 } from '@mui/material';
 import { Search, SkipForward, Trash2, Mic, RotateCcw } from 'lucide-react';
 import type { QueueEntry } from '../brain/queueTypes';
@@ -17,6 +17,7 @@ interface StaffQueueTableProps {
   selectedEntryId: string | null;
   setSelectedEntryId: (id: string | null) => void;
   handleAction: (id: string, action: string) => void;
+  actionLoadingId: string | null;
   glassCard: any;
   subtle: (opacity: number) => string;
   isDark: boolean;
@@ -24,7 +25,7 @@ interface StaffQueueTableProps {
 
 export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
   queue, filteredQueue, search, setSearch, statusFilter, setStatusFilter,
-  selectedEntryId, setSelectedEntryId, handleAction, glassCard, subtle, isDark
+  selectedEntryId, setSelectedEntryId, handleAction, actionLoadingId, glassCard, subtle, isDark
 }) => {
   return (
     <Box>
@@ -46,25 +47,38 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
             }
           }}
         />
-        <TextField
-          select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          size="small"
-          sx={{
-            minWidth: 150,
-            '& .MuiOutlinedInput-root': {
-              bgcolor: subtle(0.02),
-              borderRadius: 2.5,
-              '& fieldset': { borderColor: subtle(0.06) },
-            }
-          }}>
-          <MenuItem value="ALL">All Statuses</MenuItem>
-          <MenuItem value="WAITING">Waiting</MenuItem>
-          <MenuItem value="ARRIVED">Arrived</MenuItem>
-          <MenuItem value="SERVING">Serving</MenuItem>
-          <MenuItem value="DONE">Done</MenuItem>
-        </TextField>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          {[
+            { label: 'Active Patients', value: 'ACTIVE' },
+            { label: 'Consultation', value: 'CONSULTATION' },
+            { label: 'History', value: 'HISTORY' }
+          ].map((tab) => (
+            <Button
+              key={tab.value}
+              onClick={() => setStatusFilter(statusFilter === tab.value ? 'ALL' : tab.value)}
+              variant={statusFilter === tab.value ? 'contained' : 'outlined'}
+              size="small"
+              sx={{
+                borderRadius: 2.5,
+                textTransform: 'none',
+                fontWeight: 700,
+                fontSize: '0.75rem',
+                minWidth: 110,
+                px: 2,
+                py: 1,
+                border: statusFilter === tab.value ? 'none' : `1px solid ${subtle(0.1)}`,
+                bgcolor: statusFilter === tab.value ? 'primary.main' : subtle(0.02),
+                color: statusFilter === tab.value ? 'white' : 'text.secondary',
+                '&:hover': {
+                  bgcolor: statusFilter === tab.value ? 'primary.dark' : subtle(0.05),
+                  borderColor: 'primary.main',
+                }
+              }}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </Stack>
       </Box>
 
       {/* Queue Table */}
@@ -136,89 +150,95 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                       />
                     </TableCell>
                     <TableCell align="right">
-                      <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
-                        {entry.status === 'WAITING' && (
+                      <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end', minHeight: 40, alignItems: 'center' }}>
+                        {actionLoadingId === entry.id ? (
+                          <CircularProgress size={16} sx={{ color: 'primary.main', mx: 2 }} />
+                        ) : (
                           <>
-                            <Button
-                              size="small" variant="outlined" color="info"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-arrived'); }}
-                              sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
-                              Arrive
-                            </Button>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'skip'); }}
-                              sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.08)' } }}
-                              title="Skip Patient">
-                              <SkipForward size={14} />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                              sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                              title="Remove from Queue">
-                              <Trash2 size={14} />
-                            </IconButton>
+                            {entry.status === 'WAITING' && (
+                              <>
+                                <Button
+                                  size="small" variant="outlined" color="primary"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-arrived'); }}
+                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                                  Arrive
+                                </Button>
+                                <IconButton
+                                  size="small"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'skip'); }}
+                                  sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.08)' } }}
+                                  title="Skip Patient">
+                                  <SkipForward size={14} />
+                                </IconButton>
+                                <IconButton
+                                  size="small"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
+                                  sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
+                                  title="Remove from Queue">
+                                  <Trash2 size={14} />
+                                </IconButton>
+                              </>
+                            )}
+                            {entry.status === 'ARRIVED' && (
+                              <>
+                                <Button
+                                  size="small" variant="contained" color="secondary"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'call'); }}
+                                  startIcon={<Mic size={12} />}
+                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                                  Call
+                                </Button>
+                                <IconButton
+                                  size="small"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'skip'); }}
+                                  sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.08)' } }}
+                                  title="Skip Patient">
+                                  <SkipForward size={14} />
+                                </IconButton>
+                                <IconButton
+                                  size="small"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
+                                  sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
+                                  title="Remove from Queue">
+                                  <Trash2 size={14} />
+                                </IconButton>
+                              </>
+                            )}
+                            {entry.status === 'CALLING' && (
+                              <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
+                            )}
+                            {entry.status === 'SKIPPED' && (
+                              <>
+                                 <Button
+                                  size="small" variant="outlined" color="secondary"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'rejoin'); }}
+                                  startIcon={<RotateCcw size={12} />}
+                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                                  Rejoin
+                                </Button>
+                                <IconButton
+                                  size="small"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
+                                  sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
+                                  title="Remove from Queue">
+                                  <Trash2 size={14} />
+                                </IconButton>
+                              </>
+                            )}
+                            {(entry.status === 'DONE' || entry.status === 'SERVING') && (
+                              <Chip 
+                                label={entry.status === 'DONE' ? 'Completed' : 'In Consultation'} 
+                                size="small" 
+                                sx={{ 
+                                  fontWeight: 700, 
+                                  fontSize: '0.65rem',
+                                  bgcolor: entry.status === 'DONE' ? 'rgba(16,185,129,0.1)' : 'rgba(59,130,246,0.1)',
+                                  color: entry.status === 'DONE' ? '#10b981' : '#3b82f6',
+                                  border: '1px solid rgba(16,185,129,0.2)'
+                                }} 
+                              />
+                            )}
                           </>
-                        )}
-                        {entry.status === 'ARRIVED' && (
-                          <>
-                            <Button
-                              size="small" variant="contained" color="secondary"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'call'); }}
-                              startIcon={<Mic size={12} />}
-                              sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
-                              Call
-                            </Button>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'skip'); }}
-                              sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.08)' } }}
-                              title="Skip Patient">
-                              <SkipForward size={14} />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                              sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                              title="Remove from Queue">
-                              <Trash2 size={14} />
-                            </IconButton>
-                          </>
-                        )}
-                        {entry.status === 'CALLING' && (
-                          <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
-                        )}
-                        {entry.status === 'SKIPPED' && (
-                          <>
-                             <Button
-                              size="small" variant="outlined" color="secondary"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'rejoin'); }}
-                              startIcon={<RotateCcw size={12} />}
-                              sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
-                              Rejoin
-                            </Button>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                              sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                              title="Remove from Queue">
-                              <Trash2 size={14} />
-                            </IconButton>
-                          </>
-                        )}
-                        {(entry.status === 'DONE' || entry.status === 'SERVING') && (
-                          <Chip 
-                            label={entry.status === 'DONE' ? 'Completed' : 'In Consultation'} 
-                            size="small" 
-                            sx={{ 
-                              fontWeight: 700, 
-                              fontSize: '0.65rem',
-                              bgcolor: entry.status === 'DONE' ? 'rgba(16,185,129,0.1)' : 'rgba(59,130,246,0.1)',
-                              color: entry.status === 'DONE' ? '#10b981' : '#3b82f6',
-                              border: '1px solid rgba(16,185,129,0.2)'
-                            }} 
-                          />
                         )}
                       </Stack>
                     </TableCell>
