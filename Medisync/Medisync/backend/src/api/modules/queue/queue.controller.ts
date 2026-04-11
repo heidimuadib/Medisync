@@ -1106,7 +1106,36 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       if (existingByIdRes.rowCount && existingByIdRes.rowCount > 0) {
         patientId = existingByIdRes.rows[0].id;
         patientUserId = existingByIdRes.rows[0].user_id;
-        console.log('[createStaffQueue] Using existing patient by ID:', patientId);
+
+        // "Self-Healing" Demographic Update:
+        // If this is an existing patient, use the provided walk-in data to fill in any MISSING profile fields.
+        try {
+          await pool.query(
+            `UPDATE patients 
+             SET 
+               phone_number = COALESCE(phone_number, $2),
+               date_of_birth = COALESCE(date_of_birth, $3),
+               gender = COALESCE(gender, $4),
+               address = COALESCE(address, $5),
+               email = COALESCE(email, $6),
+               middle_name = COALESCE(middle_name, $7),
+               updated_at = NOW()
+             WHERE id = $1`,
+            [
+              patientId, 
+              primary_phone || null, 
+              (primary_dob && primary_dob !== '1900-01-01') ? primary_dob : null, 
+              primary_gender || null, 
+              primary_address || null, 
+              finalEmail,
+              primary_middle_name || null
+            ]
+          );
+        } catch (updateErr) {
+          console.error('[createStaffQueue] Silent update of existing patient failed:', updateErr);
+        }
+        
+        console.log('[createStaffQueue] Using and self-healing existing patient by ID:', patientId);
       }
     }
 
@@ -1524,9 +1553,9 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         p.middle_name as patient_middle_name,
         p.last_name as patient_last_name,
         p.relationship_to_user,
-        p.date_of_birth,
-        p.gender,
-        p.address,
+        p.date_of_birth as patient_dob,
+        p.gender as patient_gender,
+        p.address as patient_address,
         p.user_id as patient_user_id,
         p.email as patient_email_direct,
         pu.email as patient_email,
@@ -1786,9 +1815,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         COUNT(CASE WHEN queue_type = 'appointment' THEN 1 END) as scheduled_count
       FROM queue qe
       LEFT JOIN patients p ON qe.patient_id = p.id
-      LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
-      LEFT JOIN users du ON d.user_id = du.id
       WHERE qe.queue_date = CURRENT_DATE
     `;
 

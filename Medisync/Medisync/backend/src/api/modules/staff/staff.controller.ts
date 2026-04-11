@@ -746,6 +746,9 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         p.last_name as patient_last_name,
         p.phone_number as patient_phone,
         p.email as patient_email,
+        p.date_of_birth as patient_dob,
+        p.gender as patient_gender,
+        p.address as patient_address,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -786,6 +789,9 @@ export const getAllQueueData = async (req: Request, res: Response) => {
     query += ` ORDER BY q.created_at DESC`;
 
     const result = await pool.query(query, queryParams);
+    if(result.rows.length > 0) {
+      console.log('DEBUG [getAllQueueData] - First Record Sent to Frontend:', JSON.stringify(result.rows[0], null, 2));
+    }
     res.json(result.rows);
   } catch (error: any) {
     console.error('Error fetching queue data:', error);

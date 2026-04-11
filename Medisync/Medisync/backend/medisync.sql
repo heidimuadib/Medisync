@@ -2541,19 +2541,39 @@ BEGIN
                     v_queue_num := v_queue_num + 1;
                 END LOOP;
 
-                -- B. Walk-ins (3 per doctor per day)
-                FOR v_k IN 1..3 LOOP
-                    v_patient_id := v_patients[1 + floor(random() * 50)];
-                    
-                    INSERT INTO queue (patient_id, doctor_id, queue_type, status, queue_date, queue_number, reason_for_visit, check_in_time, created_at)
-                    VALUES (v_patient_id, v_doctor_id, 'walk-in', 
-                    CASE 
-                        WHEN v_current_date < CURRENT_DATE THEN 'DONE'::queue_status 
-                        ELSE (CASE WHEN v_k = 1 THEN 'DONE'::queue_status ELSE 'WAITING'::queue_status END)
-                    END, v_current_date, v_queue_num, 'Walk-in Consultation', v_current_date + INTERVAL '10 hours', v_current_date + INTERVAL '10 hours');
-                    
-                    v_queue_num := v_queue_num + 1;
-                END LOOP;
+                -- B. Walk-ins
+                IF v_current_date = CURRENT_DATE THEN
+                    -- For today, generate one of each kind of status for testing. There are 8 statuses.
+                    FOR v_k IN 1..8 LOOP
+                        v_patient_id := v_patients[1 + floor(random() * 50)];
+                        
+                        v_q_status := CASE v_k
+                            WHEN 1 THEN 'WAITING'::queue_status
+                            WHEN 2 THEN 'ARRIVED'::queue_status
+                            WHEN 3 THEN 'CALLING'::queue_status
+                            WHEN 4 THEN 'SERVING'::queue_status
+                            WHEN 5 THEN 'DONE'::queue_status
+                            WHEN 6 THEN 'CANCELLED'::queue_status
+                            WHEN 7 THEN 'SKIPPED'::queue_status
+                            WHEN 8 THEN 'EXPIRED'::queue_status
+                        END;
+                        
+                        INSERT INTO queue (patient_id, doctor_id, queue_type, status, queue_date, queue_number, reason_for_visit, check_in_time, created_at)
+                        VALUES (v_patient_id, v_doctor_id, 'walk-in', v_q_status, v_current_date, v_queue_num, 'Walk-in ' || v_q_status, v_current_date + INTERVAL '10 hours', v_current_date + INTERVAL '10 hours');
+                        
+                        v_queue_num := v_queue_num + 1;
+                    END LOOP;
+                ELSE
+                    -- 3 per doctor per day for past days
+                    FOR v_k IN 1..3 LOOP
+                        v_patient_id := v_patients[1 + floor(random() * 50)];
+                        
+                        INSERT INTO queue (patient_id, doctor_id, queue_type, status, queue_date, queue_number, reason_for_visit, check_in_time, created_at)
+                        VALUES (v_patient_id, v_doctor_id, 'walk-in', 'DONE'::queue_status, v_current_date, v_queue_num, 'Walk-in Consultation', v_current_date + INTERVAL '10 hours', v_current_date + INTERVAL '10 hours');
+                        
+                        v_queue_num := v_queue_num + 1;
+                    END LOOP;
+                END IF;
             END LOOP;
         v_current_date := v_current_date + 1;
     END LOOP;

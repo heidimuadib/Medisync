@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box, Typography, Stack, CircularProgress,
   Button, TextField, InputAdornment, Avatar, Chip,
@@ -84,10 +84,11 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
 
   const fetchDoctors = async () => {
     try {
-      const response = await api.get('/doctors');
-      setDoctors(response.data.map((d: any) => ({
+      const response = await api.get('/users/doctors');
+      const docList = response.data.doctors || (Array.isArray(response.data) ? response.data : []);
+      setDoctors(docList.map((d: any) => ({
         id: d.id,
-        name: `Dr. ${d.first_name} ${d.last_name}`
+        name: `Dr. ${d.first_name || ''} ${d.last_name || ''}`
       })));
     } catch (err) {
       console.error('Failed to fetch doctors', err);
@@ -188,8 +189,8 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       onClose={onClose}
       maxWidth="sm"
       fullWidth
-      PaperProps={{
-        sx: {
+      sx={{
+        '& .MuiDialog-paper': {
           bgcolor: isDark ? '#1e293b' : '#ffffff',
           borderRadius: 4,
           backgroundImage: 'none',
@@ -228,13 +229,6 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setSearchResults([]); }}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    {isSearching ? <CircularProgress size={16} /> : <Search size={16} color="#64748b" />}
-                  </InputAdornment>
-                ),
-              }}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: subtle(0.02) } }}
             />
 
