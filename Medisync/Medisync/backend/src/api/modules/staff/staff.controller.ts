@@ -2373,3 +2373,59 @@ export const startConsultation = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to start consultation', error: error.message });
   }
 };
+
+// Rejoin queue (SKIPPED → NEW ENTRY)
+export const rejoinQueue = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    const { queueEntryId } = req.params;
+    
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+
+    // 1. Get old entry details
+    const oldEntryRes = await pool.query('SELECT * FROM queue WHERE id = $1', [queueEntryId]);
+    if (oldEntryRes.rowCount === 0) return res.status(404).json({ message: 'Queue entry not found' });
+    const oldEntry = oldEntryRes.rows[0];
+
+    // 2. Mark old entry as CANCELLED (cleanup)
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
+    await updateQueueStatus(queueEntryId, 'CANCELLED', oldEntry.queue_type);
+
+    // 3. Generate NEW queue number
+    const numRes = await pool.query(
+      'SELECT COALESCE(MAX(queue_number), 0) + 1 as next_number FROM queue WHERE doctor_id = $1',
+      [oldEntry.doctor_id]
+    );
+    const nextNumber = numRes.rows[0].next_number;
+
+    // 4. Create NEW entry
+    const result = await pool.query(
+      `INSERT INTO queue (queue_type, patient_id, doctor_id, queue_number, status, reason_for_visit, check_in_time, created_by_staff_id, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 'WAITING', $5, NOW(), $6, NOW(), NOW()) RETURNING *`,
+      [oldEntry.queue_type, oldEntry.patient_id, oldEntry.doctor_id, nextNumber, oldEntry.reason_for_visit || 'Rejoined after skip', user.id]
+    );
+
+    // 5. Broadcast updates
+    try {
+      const io = (global as any).io;
+      if (io) {
+        io.to('staff:all').emit('queue:global_update', { message: 'Patient rejoined with new number' });
+        const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [oldEntry.doctor_id]);
+        if (docRes.rows[0]?.user_id) {
+           const doctorUserId = docRes.rows[0].user_id;
+           const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+           io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+        }
+      }
+    } catch (socketErr) {
+       console.error('Rejoin socket fail:', socketErr);
+    }
+
+    res.status(201).json(result.rows[0]);
+  } catch (error: any) {
+    console.error('Error rejoining patient:', error);
+    res.status(500).json({ message: 'Failed to rejoin patient', error: error.message });
+  }
+};

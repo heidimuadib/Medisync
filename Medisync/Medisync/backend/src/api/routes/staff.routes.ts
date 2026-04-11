@@ -12,6 +12,7 @@ import {
   markPatientAsNoShow,
   skipPatient,
   startConsultation,
+  rejoinQueue,
   createPatientVitalsByStaff,
   getLatestPatientVitalsForStaff,
   getPatientVitalsHistoryForStaff
@@ -34,7 +35,7 @@ router.post('/queue/:queueEntryId/recall', protect, recallPatient);
 router.post('/queue/:queueEntryId/mark-no-show', protect, markPatientAsNoShow);
 router.post('/queue/:queueEntryId/skip', protect, skipPatient);
 router.post('/queue/:queueEntryId/start-consultation', protect, startConsultation);
-
+router.post('/queue/:queueEntryId/rejoin', protect, rejoinQueue);
 router.patch('/appointments/:id', protect, updateAppointmentStatus);
 
 // Patient vitals (staff)

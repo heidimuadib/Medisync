@@ -3,7 +3,7 @@ import {
   Box, TextField, InputAdornment, MenuItem, TableContainer, Table,
   TableHead, TableRow, TableCell, TableBody, Chip, Stack, Button, IconButton
 } from '@mui/material';
-import { Search, SkipForward, Trash2, Mic } from 'lucide-react';
+import { Search, SkipForward, Trash2, Mic, RotateCcw } from 'lucide-react';
 import type { QueueEntry } from '../brain/queueTypes';
 import { getStatusStyle } from '../brain/queueTypes';
 
@@ -188,6 +188,24 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                         )}
                         {entry.status === 'CALLING' && (
                           <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
+                        )}
+                        {entry.status === 'SKIPPED' && (
+                          <>
+                             <Button
+                              size="small" variant="outlined" color="secondary"
+                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'rejoin'); }}
+                              startIcon={<RotateCcw size={12} />}
+                              sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                              Rejoin
+                            </Button>
+                            <IconButton
+                              size="small"
+                              onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
+                              sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
+                              title="Remove from Queue">
+                              <Trash2 size={14} />
+                            </IconButton>
+                          </>
                         )}
                         {(entry.status === 'DONE' || entry.status === 'SERVING') && (
                           <Chip 
