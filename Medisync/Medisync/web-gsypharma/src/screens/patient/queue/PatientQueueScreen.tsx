@@ -30,7 +30,8 @@ import {
   Sparkles,
   Building,
   ArrowLeft,
-  X
+  X,
+  Search
 } from 'lucide-react';
 import api from '../../../api';
 import socket from '../../../socket';
@@ -86,6 +87,9 @@ export const PatientQueueScreen: React.FC = () => {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All Categories');
+  
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [isQueueJoined, setIsQueueJoined] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -104,6 +108,16 @@ export const PatientQueueScreen: React.FC = () => {
   });
 
   const selectedDoctor = selectedDoctorId ? doctors.find(d => d.id === selectedDoctorId) || null : null;
+
+  // --- Derived State for Filters ---
+  const categories = ['All Categories', ...Array.from(new Set(doctors.map(d => d.specialization)))];
+
+  const filteredDoctors = doctors.filter(doc => {
+    const matchesSearch = doc.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          doc.specialization.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = selectedCategory === 'All Categories' || doc.specialization === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
 
   // --- Data Fetching ---
   const loadDoctors = async () => {
@@ -129,7 +143,7 @@ export const PatientQueueScreen: React.FC = () => {
 
   const loadQueueStatus = async () => {
     try {
-      const resp = await api.get('/patient/status');
+      const resp = await api.get('/queue/patient/status');
       if (resp.data && resp.data.joined) {
         setQueueData({
           active: true,
@@ -156,7 +170,7 @@ export const PatientQueueScreen: React.FC = () => {
 
   const loadDoctorPreview = async (userId: string) => {
     try {
-      const resp = await api.get(`/doctor/${userId}/queue-for-patients`);
+      const resp = await api.get(`/queue/doctor/${userId}/queue-for-patients`);
       if (resp.data) {
         setDoctors(prevs => prevs.map(doc => {
           if (doc.id === userId) {
@@ -244,7 +258,7 @@ export const PatientQueueScreen: React.FC = () => {
     setIsJoining(true);
     
     try {
-      await api.post('/patient/walk-in', {
+      await api.post('/queue/patient/walk-in', {
         doctorUserId: selectedDoctor.id, // route maps user_id to internal doctor_id
         reasonForVisit: reason
       });
@@ -260,7 +274,7 @@ export const PatientQueueScreen: React.FC = () => {
 
   const handleLeaveQueue = async () => {
     try {
-      await api.post('/patient/leave');
+      await api.post('/queue/patient/leave');
       setQueueData(prev => ({ ...prev, active: false }));
       setIsQueueJoined(false);
       setSelectedDoctorId(null);
@@ -332,9 +346,73 @@ export const PatientQueueScreen: React.FC = () => {
           ))}
         </Grid>
 
+        {/* --- Search and Filters --- */}
+        <Box sx={{ mb: 4, display: 'flex', gap: 2, flexDirection: { xs: 'column', md: 'row' } }}>
+          <TextField
+            placeholder="Search doctors by name or specialization..."
+            variant="outlined"
+            size="medium"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            InputProps={{
+              startAdornment: <Search size={20} style={{ color: '#94a3b8', marginRight: 8 }} />,
+              sx: {
+                bgcolor: isDarkMode ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.7)',
+                backdropFilter: 'blur(12px)',
+                borderRadius: 4,
+                fontWeight: 600,
+                '& fieldset': { borderColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' },
+                '&:hover fieldset': { borderColor: '#3b82f6' },
+                '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: 2 },
+              }
+            }}
+            sx={{ flex: 1 }}
+          />
+          <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: { xs: 1, md: 0 }, '&::-webkit-scrollbar': { display: 'none' }, pt: {xs: 1, md: 0}, alignItems: 'center' }}>
+            {categories.map(cat => (
+              <Chip
+                key={cat}
+                label={cat}
+                onClick={() => setSelectedCategory(cat)}
+                sx={{
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                  px: 1,
+                  py: 2.5,
+                  borderRadius: 3,
+                  bgcolor: selectedCategory === cat ? '#3b82f6' : (isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.7)'),
+                  color: selectedCategory === cat ? '#fff' : 'text.primary',
+                  cursor: 'pointer',
+                  backdropFilter: 'blur(12px)',
+                  border: `1px solid ${selectedCategory === cat ? 'transparent' : (isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)')}`,
+                  boxShadow: selectedCategory === cat ? '0 8px 16px rgba(59,130,246,0.3)' : 'none',
+                  transition: 'all 0.2s',
+                  '&:hover': {
+                    bgcolor: selectedCategory === cat ? '#2563eb' : (isDarkMode ? 'rgba(255,255,255,0.15)' : '#ffffff'),
+                    transform: 'translateY(-2px)'
+                  }
+                }}
+              />
+            ))}
+          </Stack>
+        </Box>
+
         {/* Doctor Grid */}
         <Grid container spacing={4} sx={{ mb: 4 }}>
-          {doctors.map((doc) => {
+          {filteredDoctors.length === 0 ? (
+            <Grid xs={12}>
+              <Box sx={{ 
+                p: 6, 
+                textAlign: 'center', 
+                bgcolor: isDarkMode ? 'rgba(15,23,42,0.4)' : 'rgba(255,255,255,0.5)',
+                borderRadius: 4,
+                border: '1px dashed rgba(148,163,184,0.3)'
+              }}>
+                <Search size={48} style={{ color: '#94a3b8', opacity: 0.5, marginBottom: 16 }} />
+                <Typography variant="h6" sx={{ color: 'text.secondary', fontWeight: 600 }}>No doctors found matching your search.</Typography>
+              </Box>
+            </Grid>
+          ) : filteredDoctors.map((doc) => {
             const isSelected = selectedDoctorId === doc.id;
             
             return (

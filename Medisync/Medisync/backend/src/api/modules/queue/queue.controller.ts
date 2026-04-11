@@ -29,6 +29,15 @@ const resolveDoctorId = async (doctorId: string): Promise<string | null> => {
       return byUser.rows[0].id;
     }
 
+    // Fallback: Try direct lookup without active check (last resort)
+    const fallback = await pool.query(
+      'SELECT id FROM doctors WHERE id = $1 OR user_id = $1 LIMIT 1',
+      [doctorId]
+    );
+    if (fallback.rowCount && fallback.rowCount > 0) {
+      return fallback.rows[0].id;
+    }
+
     return null;
   } catch (error) {
     console.error('Error resolving doctor ID:', error);
