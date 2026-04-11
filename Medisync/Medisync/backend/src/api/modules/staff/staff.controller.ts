@@ -2267,8 +2267,11 @@ export const skipPatient = async (req: Request, res: Response) => {
     }
 
     const entryResult = await pool.query(`
-      SELECT q.*, d.user_id as doctor_user_id 
+      SELECT q.*, 
+             p.first_name as patient_first_name, p.last_name as patient_last_name, p.user_id as patient_user_id,
+             d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.user_id as doctor_user_id
       FROM queue q 
+      LEFT JOIN patients p ON q.patient_id = p.id
       JOIN doctors d ON q.doctor_id = d.id 
       WHERE q.id = $1
     `, [queueEntryId]);
@@ -2285,9 +2288,13 @@ export const skipPatient = async (req: Request, res: Response) => {
     try {
       await socketService.broadcastQueueStatusUpdate({
         queueId: queueEntryId,
+        patientId: currentEntry.patient_user_id || '',
         doctorId: currentEntry.doctor_user_id,
         status: 'SKIPPED',
         queueNumber: currentEntry.queue_number,
+        patientName: `${currentEntry.patient_first_name || 'Patient'} ${currentEntry.patient_last_name || ''}`,
+        doctorName: `${currentEntry.doctor_first_name || 'Doctor'} ${currentEntry.doctor_last_name || ''}`,
+        queueType: currentEntry.queue_type,
         timestamp: new Date().toISOString()
       });
 
@@ -2319,8 +2326,11 @@ export const startConsultation = async (req: Request, res: Response) => {
     }
 
     const entryResult = await pool.query(`
-      SELECT q.*, d.user_id as doctor_user_id 
+      SELECT q.*, 
+             p.first_name as patient_first_name, p.last_name as patient_last_name, p.user_id as patient_user_id,
+             d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.user_id as doctor_user_id
       FROM queue q 
+      LEFT JOIN patients p ON q.patient_id = p.id
       JOIN doctors d ON q.doctor_id = d.id 
       WHERE q.id = $1
     `, [queueEntryId]);
@@ -2337,9 +2347,13 @@ export const startConsultation = async (req: Request, res: Response) => {
     try {
       await socketService.broadcastQueueStatusUpdate({
         queueId: queueEntryId,
+        patientId: currentEntry.patient_user_id || '',
         doctorId: currentEntry.doctor_user_id,
         status: 'SERVING',
         queueNumber: currentEntry.queue_number,
+        patientName: `${currentEntry.patient_first_name || 'Patient'} ${currentEntry.patient_last_name || ''}`,
+        doctorName: `${currentEntry.doctor_first_name || 'Doctor'} ${currentEntry.doctor_last_name || ''}`,
+        queueType: currentEntry.queue_type,
         timestamp: new Date().toISOString()
       });
 
