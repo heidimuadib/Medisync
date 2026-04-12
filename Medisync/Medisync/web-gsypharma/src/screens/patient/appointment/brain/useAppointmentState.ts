@@ -243,6 +243,7 @@ export const useAppointmentState = () => {
     selectedDayDetail, setSelectedDayDetail,
     stats,
     filteredAppointments,
+    appointments,
     bookingOpen, handleBookingOpen, handleBookingClose,
     bookingStep, setBookingStep, handleNextStep, handleBackStep,
     bookingForm, setBookingForm,

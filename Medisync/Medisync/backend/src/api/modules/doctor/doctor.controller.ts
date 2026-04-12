@@ -306,7 +306,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       queryParams.push(status); 
       if (status === 'CANCELLED') query += ` AND a.was_approved = TRUE`;
     } else {
-      query += ` AND (a.status IN ('APPROVED', 'SCHEDULED', 'RESCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      query += ` AND (a.status IN ('PENDING', 'APPROVED', 'SCHEDULED', 'RESCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
@@ -539,7 +539,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       countParams.push(status); 
       if (status === 'CANCELLED') countQuery += ` AND a.was_approved = TRUE`;
     } else {
-      countQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      countQuery += ` AND (a.status IN ('PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
     if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
@@ -594,7 +594,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     let statsQuery = `
       SELECT 
         COUNT(*) as total,
-        0 as pending,
+        COUNT(CASE WHEN a.status = 'PENDING' THEN 1 END) as pending,
         COUNT(CASE WHEN a.status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN a.status = 'COMPLETED' THEN 1 END) as completed,
         COUNT(CASE WHEN a.status = 'CANCELLED' AND a.was_approved = TRUE THEN 1 END) as cancelled,
@@ -615,8 +615,8 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       statsParams.push(status); 
       if (status === 'CANCELLED') statsQuery += ` AND a.was_approved = TRUE`;
     } else {
-      // Include cancelled and rejected so stats always match real appointment statuses
-      statsQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      // Include pending so doctors can see requests
+      statsQuery += ` AND (a.status IN ('PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
     if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }
@@ -665,7 +665,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
     const statsQuery = `
       SELECT 
         COUNT(*) as total,
-        0 as pending,
+        COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending,
         COUNT(CASE WHEN status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
         COUNT(CASE WHEN status = 'CANCELLED' AND was_approved = TRUE THEN 1 END) as cancelled,
@@ -674,7 +674,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
         COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
       FROM appointments 
       WHERE doctor_id = $1
-      AND (status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (status = 'CANCELLED' AND was_approved = TRUE))
+      AND (status IN ('PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (status = 'CANCELLED' AND was_approved = TRUE))
     `;
     const result = await pool.query(statsQuery, [doctorId]);
     const stats = result.rows[0];

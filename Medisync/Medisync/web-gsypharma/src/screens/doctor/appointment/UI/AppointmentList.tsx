@@ -16,11 +16,16 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
 
   return (
     <Stack spacing={2} sx={{ flex: 1, overflowY: 'auto', pr: 1, '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: 2 } }}>
-      {appointments.map((apt) => {
-        const isSelected = selectedId === apt.id;
-        const ui = STATUS_UI_CONFIG[apt.status];
-        
-        return (
+      {appointments.length === 0 ? (
+        <Box sx={{ p: 4, textAlign: 'center', borderRadius: 4, bgcolor: subtle(0.02), border: `1px dashed ${subtle(0.1)}` }}>
+          <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>No appointments for this date.</Typography>
+        </Box>
+      ) : (
+        appointments.map((apt) => {
+          const isSelected = selectedId === apt.id;
+          const ui = STATUS_UI_CONFIG[apt.status] || { label: apt.status, color: '#94a3b8', bg: 'rgba(148,163,184,0.12)', icon: <Clock size={14} /> };
+          
+          return (
           <Box
             key={apt.id}
             onClick={() => onSelect(apt.id)}
@@ -57,7 +62,7 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
             </Stack>
           </Box>
         );
-      })}
+      }))}
     </Stack>
   );
 };

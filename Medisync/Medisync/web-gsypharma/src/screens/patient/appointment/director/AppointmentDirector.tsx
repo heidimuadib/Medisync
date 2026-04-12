@@ -30,6 +30,7 @@ export const AppointmentDirector: React.FC = () => {
     selectedDayDetail, setSelectedDayDetail,
     stats,
     filteredAppointments,
+    appointments,
     bookingOpen, handleBookingOpen, handleBookingClose,
     bookingStep, handleNextStep, handleBackStep,
     bookingForm, setBookingForm,
@@ -188,6 +189,7 @@ export const AppointmentDirector: React.FC = () => {
         onBook={handleBookAppointment}
         isDark={isDark}
         doctors={doctors}
+        appointments={appointments}
         rescheduleId={rescheduleId}
       />
 

@@ -28,7 +28,8 @@ export const DoctorAppointmentDirector: React.FC = () => {
     selectedAppointment,
     stats,
     handleStartConsultation,
-    handleEndConsultation
+    handleEndConsultation,
+    refresh
   } = useDoctorAppointmentState();
 
   const handlePrevMonth = () => {
@@ -60,7 +61,7 @@ export const DoctorAppointmentDirector: React.FC = () => {
             </Stack>
           )}
           <Tooltip title="Refresh Schedule">
-            <IconButton sx={{ bgcolor: subtle(0.04), '&:hover': { bgcolor: subtle(0.08) } }}>
+            <IconButton onClick={refresh} sx={{ bgcolor: subtle(0.04), '&:hover': { bgcolor: subtle(0.08) } }}>
               <RefreshCw size={20} />
             </IconButton>
           </Tooltip>

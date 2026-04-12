@@ -93,6 +93,7 @@ export const AppointmentCardList: React.FC<Props> = ({ appointments, isDark, onS
 
             <Divider sx={{ mb: 2, borderStyle: 'dotted', borderColor: subtle(0.1) }} />
             
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Box sx={{ display: 'flex', gap: 0.5 }}>
                 <Tooltip title="View Details">
                   <IconButton size="small" sx={{ p: 0.5, bgcolor: subtle(0.04) }}><Info size={16} /></IconButton>

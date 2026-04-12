@@ -21,7 +21,7 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
     </Box>
   );
 
-  const ui = STATUS_UI_CONFIG[appointment.status];
+  const ui = STATUS_UI_CONFIG[appointment.status] || { label: appointment.status, color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' };
   const patient = appointment.patientInfo;
 
   return (

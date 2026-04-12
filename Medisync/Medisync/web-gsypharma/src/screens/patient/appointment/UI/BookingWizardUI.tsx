@@ -22,6 +22,7 @@ interface Props {
   setPreviewDoctor: (doc: Doctor | null) => void;
   onBook: (formData: any) => void;
   doctors: Doctor[];
+  appointments: any[];
   rescheduleId?: string | null;
 }
 
@@ -29,6 +30,7 @@ export const BookingWizardUI: React.FC<Props> = ({
   open, onClose, bookingStep, handleNextStep, handleBackStep, 
   bookingForm, setBookingForm, isDark,
   previewDoctor, setPreviewDoctor, onBook, doctors = [],
+  appointments = [],
   rescheduleId = null
 }) => {
   const glassStyle = getGlassStyle(isDark);
@@ -280,31 +282,57 @@ export const BookingWizardUI: React.FC<Props> = ({
                     const isPast = new Date(calViewYear, calViewMonth, day) < new Date(today.getFullYear(), today.getMonth(), today.getDate());
                     const isSelected = day === selectedDay && calViewMonth === selectedDateMonth && calViewYear === selectedDateYear;
 
+                    const formattedD = String(day).padStart(2, '0');
+                    const formattedM = String(calViewMonth + 1).padStart(2, '0');
+                    const dateStr = `${calViewYear}-${formattedM}-${formattedD}`;
+                    
+                    const hasConflict = appointments.some(a => 
+                      a.date === dateStr && 
+                      a.id !== rescheduleId &&
+                      !['CANCELLED', 'REJECTED'].includes(a.status)
+                    );
+
                     return (
-                      <Box
-                        key={day}
-                        onClick={() => !isPast && selectDay(day)}
-                        sx={{
-                          py: 1.5,
-                          borderRadius: 3,
-                          textAlign: 'center',
-                          cursor: isPast ? 'not-allowed' : 'pointer',
-                          opacity: isPast ? 0.3 : 1,
-                          fontWeight: 800,
-                          fontSize: '0.95rem',
-                          bgcolor: isSelected ? 'primary.main' : isToday ? 'rgba(59,130,246,0.08)' : 'transparent',
-                          color: isSelected ? '#fff' : isToday ? 'primary.main' : 'text.primary',
-                          border: isToday && !isSelected ? '2px solid' : '2px solid transparent',
-                          borderColor: isToday && !isSelected ? 'primary.main' : 'transparent',
-                          transition: 'all 0.2s ease',
-                          '&:hover': !isPast ? {
-                            bgcolor: isSelected ? 'primary.dark' : subtle(0.06),
-                            transform: 'scale(1.1)',
-                          } : {},
-                        }}
-                      >
-                        {day}
-                      </Box>
+                      <Tooltip key={day} title={hasConflict ? "ALREADY SCHEDULED" : ""} arrow>
+                        <Box
+                          onClick={() => !isPast && selectDay(day)}
+                          sx={{
+                            py: 1.5,
+                            borderRadius: 3,
+                            textAlign: 'center',
+                            cursor: isPast ? 'not-allowed' : 'pointer',
+                            opacity: isPast ? 0.3 : 1,
+                            position: 'relative',
+                            fontWeight: 800,
+                            fontSize: '0.95rem',
+                            bgcolor: isSelected ? 'primary.main' : isToday ? 'rgba(59,130,246,0.08)' : (hasConflict ? 'rgba(139, 92, 246, 0.05)' : 'transparent'),
+                            color: isSelected ? '#fff' : isToday ? 'primary.main' : (hasConflict ? '#8b5cf6' : 'text.primary'),
+                            border: isToday && !isSelected ? '2px solid' : (hasConflict && !isSelected ? '1px dashed rgba(139, 92, 246, 0.4)' : '2px solid transparent'),
+                            borderColor: isToday && !isSelected ? 'primary.main' : (hasConflict && !isSelected ? 'rgba(139, 92, 246, 0.4)' : 'transparent'),
+                            transition: 'all 0.2s ease',
+                            '&:hover': !isPast ? {
+                              bgcolor: isSelected ? 'primary.dark' : (hasConflict ? 'rgba(139, 92, 246, 0.1)' : subtle(0.06)),
+                              transform: 'scale(1.1)',
+                            } : {},
+                          }}
+                        >
+                          {day}
+                          {hasConflict && !isSelected && (
+                            <Box 
+                              sx={{ 
+                                position: 'absolute', 
+                                bottom: 4, 
+                                left: '50%', 
+                                transform: 'translateX(-50%)',
+                                width: 4, height: 4, 
+                                borderRadius: '50%', 
+                                bgcolor: '#8b5cf6',
+                                boxShadow: '0 0 8px #8b5cf6'
+                              }} 
+                            />
+                          )}
+                        </Box>
+                      </Tooltip>
                     );
                   })}
                 </Box>
