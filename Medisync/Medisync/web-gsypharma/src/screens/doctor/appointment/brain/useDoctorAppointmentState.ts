@@ -19,29 +19,33 @@ export const useDoctorAppointmentState = () => {
       });
       const rawAppointments = response.data.appointments || [];
       
-      const mappedAppointments: DoctorAppointment[] = rawAppointments.map((a: any) => ({
-        id: a.id,
-        patientId: a.patient?.id || '',
-        patientName: `${a.patient?.firstName || ''} ${a.patient?.lastName || ''}`.trim() || 'Unknown',
-        date: a.appointmentDate,
-        time: a.appointmentTime || 'TBA',
-        status: ['SCHEDULED', 'RESCHEDULED'].includes(a.status) ? 'APPROVED' : (a.status as AppointmentStatus),
-        reason: a.reasonForVisit || 'No reason provided.',
-        type: 'IN_PERSON',
-        patientInfo: {
-          id: a.patient?.id || '',
-          name: `${a.patient?.firstName || ''} ${a.patient?.lastName || ''}`.trim() || 'Unknown',
-          age: a.patient?.dateOfBirth ? new Date().getFullYear() - new Date(a.patient.dateOfBirth).getFullYear() : 0,
-          gender: a.patient?.gender || 'Unspecified',
-          bloodType: 'N/A', // Expandable later via medical records API
-          lastVisit: 'Unknown',
-          allergies: []
-        }
-      }));
+      const mappedAppointments: DoctorAppointment[] = rawAppointments.map((a: any) => {
+        const aptDate = a.appointmentDate || a.date || '';
+        return {
+          id: a.id,
+          patientId: a.patient?.id || '',
+          patientName: `${a.patient?.firstName || ''} ${a.patient?.lastName || ''}`.trim() || 'Unknown',
+          date: aptDate,
+          time: a.appointmentTime || 'Scheduled',
+          status: a.status.toUpperCase(),
+          reason: a.reasonForVisit || 'No reason provided.',
+          type: a.type || 'IN_PERSON',
+          patientInfo: {
+            id: a.patient?.id || '',
+            name: `${a.patient?.firstName || ''} ${a.patient?.lastName || ''}`.trim() || 'Unknown',
+            age: a.patient?.dateOfBirth ? new Date().getFullYear() - new Date(a.patient.dateOfBirth).getFullYear() : 0,
+            gender: a.patient?.gender || 'Unspecified',
+            bloodType: 'N/A',
+            lastVisit: 'Recent',
+            allergies: []
+          }
+        };
+      });
 
+      console.log('🩺 [DOCTOR] Mapped Appointments Total:', mappedAppointments.length);
       setAppointments(mappedAppointments);
     } catch (error) {
-      console.error('Failed to fetch doctor appointments:', error);
+      console.error('❌ Failed to fetch doctor appointments:', error);
     } finally {
       setLoading(false);
     }
@@ -76,13 +80,13 @@ export const useDoctorAppointmentState = () => {
 
   // Compute stats based ONLY on the filtered day's appointments for accuracy in Queue view
   const stats = useMemo(() => {
-    const listToCount = viewMode === 'queue' ? filteredAppointments : appointments;
+    // Show GLOBAL total in 'Total Schedule' for confirmation, but filtered counts for the rest
     return {
-      total: listToCount.length,
-      upcoming: listToCount.filter(a => a.status === 'APPROVED' || a.status === 'PENDING').length,
-      completed: listToCount.filter(a => a.status === 'COMPLETED').length,
+      total: appointments.length, 
+      upcoming: filteredAppointments.filter(a => ['APPROVED', 'PENDING', 'SCHEDULED', 'RESCHEDULED'].includes(a.status)).length,
+      completed: filteredAppointments.filter(a => a.status === 'COMPLETED').length,
     };
-  }, [filteredAppointments, appointments, viewMode]);
+  }, [filteredAppointments, appointments]);
 
   // Initialize selectedId once filtered appointments are loaded
   useEffect(() => {

@@ -252,9 +252,11 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     const { status, dateFrom, dateTo, patientName, search, page = 1, limit = 20 } = req.query;
     const doctorRes = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
     if (doctorRes.rowCount === 0) {
+      console.error('❌ [DOCTOR DEBUG] User found but NOT in doctors table:', doctorUserId);
       return res.status(404).json({ message: 'Doctor not found' });
     }
     const doctorId = doctorRes.rows[0].id;
+    console.log('👨‍⚕️ [DOCTOR DEBUG] Fetching for:', { doctorUserId, doctorId });
     let query = `
       SELECT 
         a.id,
@@ -330,6 +332,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     query += ` LIMIT $${++paramCount} OFFSET $${++paramCount}`;
     queryParams.push(Number(limit), offset);
     const result = await pool.query(query, queryParams);
+    console.log(`👨‍⚕️ [DOCTOR DEBUG] Found ${result.rowCount} raw appointments in DB`);
     
     // Post-process rows to ensure primary patient data for dependents (same logic as staff)
     const processedRows = await Promise.all(result.rows.map(async (row: any) => {
