@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import api from '../../../../api';
 import socket from '../../../../socket';
 import type { QueueEntry } from './queueTypes';
@@ -14,24 +14,29 @@ export const useStaffQueue = () => {
     cancelled: 0
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
+  // Use a ref to prevent polling if we hit a fatal error (403, 401, 404)
+  const isFatalErrorRef = useRef(false);
+
   const fetchQueue = async () => {
+    if (isFatalErrorRef.current) return;
+
     try {
       const response = await api.get('/staff/queue');
       const rawData = response.data;
       const rawQueue = rawData?.queue || (Array.isArray(rawData) ? rawData : []);
-      const statsData = rawData?.stats;
       
-      // Standardize data from either old or new backend versions
-      // Use local date (YYYY-MM-DD) to avoid UTC timezone shifts
+      // Reset error if fetch succeeds
+      setError(null);
+
+      // Standardize data
       const today = new Date().toLocaleDateString('en-CA'); 
-      
-      // De-duplicate rawQueue by ID to ensure unique records
       const uniqueRawQueue = Array.from(new Map(rawQueue.map((item: any) => [item.id, item])).values());
       
       const queueData = uniqueRawQueue.map((q: any) => {
@@ -75,8 +80,17 @@ export const useStaffQueue = () => {
         done: queueData.filter((q: any) => q.status === 'DONE').length,
         cancelled: queueData.filter((q: any) => ['CANCELLED', 'NO_SHOW'].includes(q.status)).length
       });
-    } catch (err) {
-      console.error('Failed to fetch queue', err);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 403) {
+        setError('Staff access denied. Please log in with a staff account.');
+        isFatalErrorRef.current = true;
+      } else if (status === 401) {
+        setError('Session expired. Please log in again.');
+        isFatalErrorRef.current = true;
+      } else {
+        console.error('Failed to fetch queue', err);
+      }
     } finally {
       setLoading(false);
     }
@@ -87,15 +101,18 @@ export const useStaffQueue = () => {
     socket.connect();
 
     const handleUpdate = () => {
-      console.log('Real-time update received...');
-      fetchQueue();
+      if (!isFatalErrorRef.current) fetchQueue();
     };
 
     const events = ['queue:updated', 'queue:global_update', 'queue:status_update', 'queue:patient_joined', 'queue:patient:joined', 'queue:update'];
     events.forEach(event => socket.on(event, handleUpdate));
 
+    // Periodic Refresh every 20s
+    const interval = setInterval(fetchQueue, 20000);
+
     return () => {
       events.forEach(event => socket.off(event, handleUpdate));
+      clearInterval(interval);
       socket.disconnect();
     };
   }, []);
@@ -106,7 +123,6 @@ export const useStaffQueue = () => {
   const handleAction = async (id: string, action: string) => {
     try {
       setActionLoadingId(id);
-      // Optimistic update
       setQueue(prev => prev.map(q => q.id === id ? { ...q, status: action === 'mark-arrived' ? 'ARRIVED' : action === 'call' ? 'CALLING' : action === 'skip' ? 'SKIPPED' : action === 'start-consultation' ? 'SERVING' : q.status } : q));
       await api.post(`/staff/queue/${id}/${action}`);
       await fetchQueue();
@@ -123,7 +139,6 @@ export const useStaffQueue = () => {
     const matchesSearch = fullName.includes(search.toLowerCase()) || 
                          String(q.queueNumber).includes(search);
     
-    // Support Category Filters
     if (statusFilter === 'ACTIVE') {
       return matchesSearch && ['WAITING', 'ARRIVED', 'CALLING'].includes(q.status);
     }
@@ -134,7 +149,6 @@ export const useStaffQueue = () => {
       return matchesSearch && ['DONE', 'SKIPPED', 'CANCELLED', 'NO_SHOW'].includes(q.status);
     }
     
-    // Support Specific Status Drills (from cards)
     const matchesStatus = statusFilter === 'ALL' || q.status === statusFilter || 
                          (statusFilter === 'ONQUEUE' && q.status === 'WAITING') ||
                          (statusFilter === 'NAWC' && q.status === 'SKIPPED') ||
@@ -148,12 +162,13 @@ export const useStaffQueue = () => {
   const nextEntries = queue
     .filter(q => ['WAITING', 'ARRIVED'].includes(q.status))
     .sort((a,b) => a.queueNumber - b.queueNumber)
-    .slice(0, 8); // Showing top 8 next
+    .slice(0, 8);
 
   return {
     queue,
     stats,
     loading,
+    error,
     search,
     setSearch,
     statusFilter,

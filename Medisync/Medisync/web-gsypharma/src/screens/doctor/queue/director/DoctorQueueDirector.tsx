@@ -6,6 +6,7 @@ import { DoctorQueueMetrics } from '../UI/DoctorQueueMetrics';
 import { DoctorQueueList } from '../UI/DoctorQueueList';
 import { DoctorQueueNowServing } from '../UI/DoctorQueueNowServing';
 import { DoctorQueueModal } from '../UI/DoctorQueueModal';
+import { DoctorVitalsModal } from '../UI/DoctorVitalsModal';
 import type { DoctorQueueEntry } from '../brain/doctorQueueTypes';
 
 const GlassCard = styled(Box)(({ theme }) => ({
@@ -32,6 +33,8 @@ export const DoctorQueueDirector: React.FC = () => {
   } = useDoctorQueue();
 
   const [selectedEntry, setSelectedEntry] = useState<DoctorQueueEntry | null>(null);
+  const [vitalsPatientId, setVitalsPatientId] = useState<string | null>(null);
+  const [vitalsPatientName, setVitalsPatientName] = useState<string>('');
   const [snackbar, setSnackbar] = useState<{ open: boolean, message: string, severity: 'success' | 'error' | 'info' }>({ open: false, message: '', severity: 'success' });
 
   const onStartServing = async (id: string) => {
@@ -46,6 +49,12 @@ export const DoctorQueueDirector: React.FC = () => {
     } else {
       setSnackbar({ open: true, message: 'Could not finish consultation.', severity: 'error' });
     }
+  };
+
+  const handleViewVitals = (patientId: string) => {
+    const patientName = currentPatientEntry?.patient_name || selectedEntry?.patient_name || 'Patient';
+    setVitalsPatientId(patientId);
+    setVitalsPatientName(patientName);
   };
 
   if (loading) {
@@ -81,35 +90,36 @@ export const DoctorQueueDirector: React.FC = () => {
 
   return (
     <Box sx={{ width: '100%', position: 'relative' }}>
-      <Grid container spacing={2} sx={{ alignItems: 'flex-start' }}>
-        <Grid size={{ xs: 12, lg: 3.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {/* TOP CONTAINER: Control Center (Stats + Search + Filter) */}
-            <DoctorQueueMetrics 
-              stats={stats} 
-              currentFilter={filterStatus}
-              onFilterStatus={setFilterStatus}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              filterType={filterType}
-              setFilterType={setFilterType}
-            />
-            
-            {/* BOTTOM CONTAINER: Patient List */}
-            <DoctorQueueList 
-              patients={nextInLine}
-              onSelectPatient={setSelectedEntry}
-            />
-          </Box>
+      <Grid container spacing={3} sx={{ alignItems: 'flex-start' }}>
+        {/* TOP ROW: Control Center and Now Serving */}
+        <Grid size={{ xs: 12, lg: 4.5 }}>
+          <DoctorQueueMetrics 
+            stats={stats} 
+            currentFilter={filterStatus}
+            onFilterStatus={setFilterStatus}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            filterType={filterType}
+            setFilterType={setFilterType}
+          />
         </Grid>
 
-        <Grid size={{ xs: 12, lg: 8.5 }}>
+        <Grid size={{ xs: 12, lg: 7.5 }}>
           <DoctorQueueNowServing 
             currentPatientEntry={currentPatientEntry}
             nextPatientEntry={nextInLine[0]}
             isActionLoading={isActionLoading}
             onStartServing={onStartServing}
             onMarkDone={onMarkDone}
+            onViewVitals={handleViewVitals}
+          />
+        </Grid>
+
+        {/* BOTTOM ROW: Extended Patient Queue (Horizontal Belt) */}
+        <Grid size={{ xs: 12 }}>
+          <DoctorQueueList 
+            patients={nextInLine}
+            onSelectPatient={setSelectedEntry}
           />
         </Grid>
       </Grid>
@@ -119,6 +129,13 @@ export const DoctorQueueDirector: React.FC = () => {
         onClose={() => setSelectedEntry(null)}
         onStartServing={onStartServing}
         isActionLoading={isActionLoading}
+      />
+
+      <DoctorVitalsModal 
+        open={Boolean(vitalsPatientId)}
+        onClose={() => setVitalsPatientId(null)}
+        patientId={vitalsPatientId}
+        patientName={vitalsPatientName}
       />
 
       <Snackbar 

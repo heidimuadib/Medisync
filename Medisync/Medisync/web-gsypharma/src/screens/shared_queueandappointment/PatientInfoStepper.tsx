@@ -76,6 +76,11 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
   });
 
   const [dobParts, setDobParts] = useState({ day: '', month: '', year: '' });
+  const [apptParts, setApptParts] = useState({ 
+    day: new Date().getDate().toString().padStart(2, '0'), 
+    month: (new Date().getMonth() + 1).toString().padStart(2, '0'), 
+    year: new Date().getFullYear().toString() 
+  });
   
   const [toast, setToast] = useState({
     open: false,
@@ -112,6 +117,11 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       appointmentDate: new Date().toISOString().split('T')[0]
     });
     setDobParts({ day: '', month: '', year: '' });
+    setApptParts({ 
+      day: new Date().getDate().toString().padStart(2, '0'), 
+      month: (new Date().getMonth() + 1).toString().padStart(2, '0'), 
+      year: new Date().getFullYear().toString() 
+    });
   };
 
   const fetchDoctors = async () => {
@@ -159,7 +169,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
 
   const handleSelectPatient = (patient: Patient) => {
     setSelectedPatient(patient);
-    const dob = (patient.dateOfBirth || patient.date_of_birth || '');
+    const dob = (patient.dateOfBirth || patient.date_of_birth || '').split('T')[0];
     let d = '', m = '', y = '';
     if (dob && dob.includes('-')) {
       const parts = dob.split('-');
@@ -187,6 +197,10 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       ? `${dobParts.year}-${dobParts.month.padStart(2, '0')}-${dobParts.day.padStart(2, '0')}`
       : form.dateOfBirth || '1900-01-01';
 
+    const finalApptDate = (apptParts.year && apptParts.month && apptParts.day)
+      ? `${apptParts.year}-${apptParts.month.padStart(2, '0')}-${apptParts.day.padStart(2, '0')}`
+      : form.appointmentDate;
+
     if (!form.firstName || !form.lastName || !form.doctorId) {
       showToast('First name, last name, and doctor are required.', 'warning');
       return;
@@ -207,7 +221,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           primary_gender: form.gender || 'MALE',
           primary_dob: finalDob,
           primary_address: form.address || undefined,
-          doctorId: form.doctorId,
+          doctorUserId: form.doctorId,
           target: 'SELF',
           reasonForVisit: form.reason || 'General Consultation',
           existing_patient_id: selectedPatient?.id || undefined
@@ -221,15 +235,20 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           primary_gender: form.gender || 'MALE',
           primary_dob: finalDob,
           primary_address: form.address || undefined,
-          doctorId: form.doctorId,
-          appointmentDate: form.appointmentDate,
+          doctorUserId: form.doctorId,
+          appointmentDate: finalApptDate,
           target: 'SELF',
           reasonForVisit: form.reason || 'General Consultation',
           existingPatientId: selectedPatient?.id || undefined
         });
       }
       onSuccess();
-      onClose();
+      showToast(mode === 'queue' ? 'Successfully added to queue!' : 'Appointment successfully created!', 'success');
+      setTimeout(() => {
+        onClose();
+        setIsSubmitting(false);
+      }, 1500);
+      return; // Skip the finally block to keep button disabled while toasting
     } catch (err: any) {
       console.error(`${mode} creation failed:`, err);
       if (err.response?.data?.code === 'ALREADY_IN_QUEUE') {
@@ -237,7 +256,6 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       } else {
         showToast(err.response?.data?.message || `Failed to create ${mode}.`, 'error');
       }
-    } finally {
       setIsSubmitting(false);
     }
   };
@@ -408,24 +426,24 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                    sx={{ mt: 0.5, fontWeight: 700, fontSize: '0.65rem' }} 
                  />
                  
-                 <Grid container spacing={2} sx={{ mt: 1.5 }}>
-                    <Grid xs={6}>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Calendar size={12} /> Birth Date
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {(selectedPatient.dateOfBirth || selectedPatient.date_of_birth) ? new Date(selectedPatient.dateOfBirth || selectedPatient.date_of_birth || '').toLocaleDateString() : 'Not set'}
-                      </Typography>
-                    </Grid>
-                    <Grid xs={6}>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Heart size={12} /> Gender
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {selectedPatient.gender && selectedPatient.gender !== '' ? selectedPatient.gender : 'Not set'}
-                      </Typography>
-                    </Grid>
-                 </Grid>
+                 <Stack direction="row" spacing={3} sx={{ mt: 1.5 }}>
+                     <Box sx={{ flex: 1 }}>
+                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                         <Calendar size={12} /> Birth Date
+                       </Typography>
+                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                         {(selectedPatient.dateOfBirth || selectedPatient.date_of_birth) ? new Date(selectedPatient.dateOfBirth || selectedPatient.date_of_birth || '').toLocaleDateString() : 'Not set'}
+                       </Typography>
+                     </Box>
+                     <Box sx={{ flex: 1 }}>
+                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                         <Heart size={12} /> Gender
+                       </Typography>
+                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                         {selectedPatient.gender && selectedPatient.gender !== '' ? selectedPatient.gender : 'Not set'}
+                       </Typography>
+                     </Box>
+                 </Stack>
                </Box>
             </Box>
 
@@ -631,14 +649,53 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
             </TextField>
 
             {mode === 'appointment' && (
-              <TextField 
-                label="Appointment Date" 
-                type="date" 
-                fullWidth 
-                value={form.appointmentDate} 
-                onChange={e => setForm(f => ({...f, appointmentDate: e.target.value}))} 
-                slotProps={{ inputLabel: { shrink: true } }} 
-              />
+              <Box>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1, display: 'block' }}>
+                  Appointment Date *
+                </Typography>
+                <Stack direction="row" spacing={1}>
+                  <FormControl fullWidth size="small">
+                    <Select
+                      value={apptParts.month}
+                      displayEmpty
+                      onChange={e => setApptParts(prev => ({ ...prev, month: e.target.value }))}
+                    >
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <MenuItem key={i + 1} value={(i + 1).toString().padStart(2, '0')}>
+                          {new Date(0, i).toLocaleString('en-US', { month: 'long' })}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  
+                  <FormControl sx={{ width: 100 }} size="small">
+                    <Select
+                      value={apptParts.day}
+                      displayEmpty
+                      onChange={e => setApptParts(prev => ({ ...prev, day: e.target.value }))}
+                    >
+                      {Array.from({ length: 31 }, (_, i) => (
+                        <MenuItem key={i + 1} value={(i + 1).toString().padStart(2, '0')}>
+                          {i + 1}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+
+                  <FormControl sx={{ width: 120 }} size="small">
+                    <Select
+                      value={apptParts.year}
+                      displayEmpty
+                      onChange={e => setApptParts(prev => ({ ...prev, year: e.target.value }))}
+                    >
+                      {Array.from({ length: 3 }, (_, i) => {
+                        const y = new Date().getFullYear() + i;
+                        return <MenuItem key={y} value={y.toString()}>{y}</MenuItem>;
+                      })}
+                    </Select>
+                  </FormControl>
+                </Stack>
+              </Box>
             )}
 
             <TextField label="Reason for Visit" multiline rows={3} fullWidth value={form.reason} onChange={e => setForm(f => ({...f, reason: e.target.value}))} />
@@ -657,18 +714,20 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
         open={toast.open}
         onClose={() => setToast(t => ({ ...t, open: false }))}
         hideBackdrop
-        PaperProps={{
-          sx: {
-            position: 'absolute',
-            top: 20,
-            m: 0,
-            bgcolor: toast.severity === 'warning' ? 'rgba(255, 152, 0, 0.95)' : 'rgba(211, 47, 47, 0.95)',
-            color: 'white',
-            borderRadius: 3,
-            backdropFilter: 'blur(8px)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-            minWidth: 300,
-            pointerEvents: 'auto'
+        slotProps={{
+          paper: {
+            sx: {
+              position: 'absolute',
+              top: 20,
+              m: 0,
+              bgcolor: toast.severity === 'success' ? 'rgba(16, 185, 129, 0.95)' : toast.severity === 'warning' ? 'rgba(255, 152, 0, 0.95)' : 'rgba(211, 47, 47, 0.95)',
+              color: 'white',
+              borderRadius: 3,
+              backdropFilter: 'blur(8px)',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+              minWidth: 300,
+              pointerEvents: 'auto'
+            }
           }
         }}
       >

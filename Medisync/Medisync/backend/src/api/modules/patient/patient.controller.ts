@@ -362,6 +362,35 @@ export const cancelAppointment = async (req: Request, res: Response) => {
   }
 };
 
+export const rescheduleAppointment = async (req: Request, res: Response) => {
+  try {
+    const patientUserId = (req as any).user.id;
+    const { id } = req.params;
+    const { newDate } = req.body;
+    
+    if (!newDate) return res.status(400).json({ message: 'New date is required' });
+
+    const result = await patientService.reschedulePatientAppointment(patientUserId, id, newDate);
+    
+    // Notify staff via socket
+    try {
+      const io = (global as any).io;
+      if (io) {
+        io.to('staff:all').emit('appointment:updated', { 
+          appointmentId: id, 
+          status: 'PENDING',
+          appointmentDate: result.appointment_date 
+        });
+      }
+    } catch (e) {}
+
+    res.status(200).json({ message: 'Appointment rescheduled successfully', appointment: result });
+  } catch (error: any) {
+    console.error('Error rescheduling appointment:', error);
+    res.status(500).json({ message: error.message || 'Failed to reschedule appointment' });
+  }
+};
+
 export const getDoctorTimeSlotsForDate = async (req: Request, res: Response) => {
   try {
     const { doctorId, date } = req.query as { doctorId: string; date: string };

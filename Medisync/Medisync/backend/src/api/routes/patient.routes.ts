@@ -19,7 +19,8 @@ import {
   checkPatientProfileCompletion,
   getPrimaryPatient,
   getLatestPatientVitalsForPatient,
-  getMyMedicalRecords
+  getMyMedicalRecords,
+  rescheduleAppointment
 } from '../modules/patient/patient.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 
@@ -29,6 +30,8 @@ router.get('/activity', protect, getPatientActivity);
 router.get('/health-tips', protect, getPatientHealthTips);
 router.get('/appointments', protect, getPatientAppointments);
 router.post('/appointments', protect, bookAppointment);
+router.patch('/appointments/:id', protect, rescheduleAppointment);
+router.patch('/appointments/:id/reschedule', protect, rescheduleAppointment);
 router.delete('/appointments/:id', protect, cancelAppointment);
 router.get('/check-email', checkPatientEmail);
 router.get('/patients/:patientId/vitals/latest', protect, getLatestPatientVitalsForPatient);

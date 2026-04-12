@@ -23,13 +23,15 @@ export const DoctorPreviewModal: React.FC<Props> = ({ doctor, onClose, onSelect,
       onClose={onClose}
       maxWidth="xs"
       fullWidth
-      PaperProps={{
-        sx: { 
-          ...glassStyle, 
-          borderRadius: 6, 
-          backgroundImage: 'none',
-          p: 0,
-          position: 'relative'
+      slotProps={{
+        paper: {
+          sx: { 
+            ...glassStyle, 
+            borderRadius: 6, 
+            backgroundImage: 'none',
+            p: 0,
+            position: 'relative'
+          }
         }
       }}>
       <Box 

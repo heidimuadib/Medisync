@@ -1,7 +1,15 @@
 import { useState, useMemo, useEffect } from 'react';
-import { MOCK_APPOINTMENTS, MOCK_DOCTORS, type Appointment, type Doctor } from './appointment-core';
+import { api } from '../../../../api';
+import { type Appointment, type Doctor } from './appointment-core';
 
 export const useAppointmentState = () => {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    total: 0, pending: 0, approved: 0, completed: 0, cancelled: 0
+  });
+  const [toast, setToast] = useState({ open: false, message: '', severity: 'info' as 'info' | 'success' | 'error' | 'warning' });
   const [viewMode, setViewMode] = useState<'cards' | 'calendar'>('cards');
   const [activeTab, setActiveTab] = useState(0); // 0: Upcoming, 1: Past
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
@@ -19,6 +27,7 @@ export const useAppointmentState = () => {
     time: '',
     reason: '',
   });
+  const [rescheduleId, setRescheduleId] = useState<string | null>(null);
 
   // Preview State
   const [previewDoctor, setPreviewDoctor] = useState<Doctor | null>(null);
@@ -26,21 +35,90 @@ export const useAppointmentState = () => {
   // Calendar State
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDayDetail, setSelectedDayDetail] = useState<Appointment[] | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   // Sync currentDate with filters if not 'all'
   useEffect(() => {
     if (filterMonth !== 'all') {
-      setCurrentDate(new Date(filterYear, filterMonth, 1));
+      setCurrentDate(new Date(filterYear, Number(filterMonth), 1));
     }
   }, [filterMonth, filterYear]);
 
+  const fetchAppointments = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/patient/appointments', {
+        params: {
+          showUpcoming: true,
+          showPast: true
+        }
+      });
+      
+      const mapped = res.data.appointments.map((a: any) => ({
+        id: a.id,
+        doctorName: `Dr. ${a.doctor_first_name} ${a.doctor_last_name}`,
+        specialization: a.doctor?.specialization || 'General Physician',
+        doctorAvatar: a.doctor?.profile_picture_url,
+        date: a.appointmentDate,
+        time: 'Scheduled',
+        status: a.status.toUpperCase(),
+        reason: a.reasonForVisit,
+        type: 'IN_PERSON'
+      }));
+
+      setAppointments(mapped);
+      
+      // Map stats from backend if available
+      if (res.data.stats) {
+        setStats({
+          total: res.data.stats.total || 0,
+          pending: res.data.stats.pending || 0,
+          approved: res.data.stats.approved || 0,
+          completed: res.data.stats.completed || 0,
+          cancelled: (res.data.stats.cancelled || 0) + (res.data.stats.rejected || 0)
+        });
+      }
+    } catch (error) {
+      console.error('Failed to fetch patient appointments:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchDoctors = async () => {
+    try {
+      const res = await api.get('/patient/doctors');
+      const mappedDocs = (res.data.doctors || []).map((d: any) => ({
+        id: d.id,
+        userId: d.userId,
+        name: `Dr. ${d.firstName} ${d.lastName}`,
+        specialization: d.specialization || 'General Physician',
+        available: d.isAvailable !== false,
+        avatar: d.profilePictureUrl || '',
+        rating: 4.9,
+        reviews: 120,
+        location: d.clinic || 'Medisync Clinical Suite',
+        nextSlot: d.status === 'Accepting' ? 'Available Now' : d.status || 'Check Schedule',
+        bio: d.bio || `Specialist in ${d.specialization || 'General Medicine'} with a focus on comprehensive patient care.`
+      }));
+      setDoctors(mappedDocs);
+    } catch (error) {
+      console.error('Failed to fetch doctors:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchAppointments();
+    fetchDoctors();
+  }, []);
+
   // --- Filtering ---
   const filteredAppointments = useMemo(() => {
-    return MOCK_APPOINTMENTS.filter(a => {
+    return appointments.filter(a => {
       const d = new Date(a.date);
       const isPast = d < new Date();
       const isRecentOrActive = ['PENDING', 'APPROVED'].includes(a.status);
-      const matchesActiveTab = activeTab === 0 ? isRecentOrActive : !isRecentOrActive;
+      const matchesActiveTab = activeTab === 0 ? (isRecentOrActive || !isPast) : (isPast && !isRecentOrActive);
       const matchesStatus = !selectedStatus || a.status === selectedStatus;
       
       const matchesMonth = filterMonth === 'all' || d.getMonth() === filterMonth;
@@ -48,39 +126,84 @@ export const useAppointmentState = () => {
 
       return matchesActiveTab && matchesStatus && matchesMonth && matchesYear;
     });
-  }, [activeTab, selectedStatus, filterMonth, filterYear]);
-
-  const stats = useMemo(() => {
-    const periodAppts = MOCK_APPOINTMENTS.filter(a => {
-      const d = new Date(a.date);
-      const matchesMonth = filterMonth === 'all' || d.getMonth() === filterMonth;
-      const matchesYear = d.getFullYear() === filterYear;
-      return matchesMonth && matchesYear;
-    });
-
-    return {
-      total: periodAppts.length,
-      pending: periodAppts.filter(a => a.status === 'PENDING').length,
-      approved: periodAppts.filter(a => a.status === 'APPROVED').length,
-      completed: periodAppts.filter(a => a.status === 'COMPLETED').length,
-      cancelled: periodAppts.filter(a => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length,
-    };
-  }, [filterMonth, filterYear]);
+  }, [appointments, activeTab, selectedStatus, filterMonth, filterYear]);
 
   const handleBookingOpen = () => setBookingOpen(true);
   const handleBookingClose = () => {
     setBookingOpen(false);
     setBookingStep(0);
     setBookingForm({ doctorId: '', date: '', time: '', reason: '' });
+    setRescheduleId(null);
   };
 
   const handleNextStep = () => setBookingStep(prev => prev + 1);
   const handleBackStep = () => setBookingStep(prev => prev - 1);
 
-  const handleBookAppointment = (formData: any) => {
-    console.log("Booking Appointment...", formData);
-    // Real implementation would call API here
-    handleBookingClose();
+  const handleBookAppointment = async (formData: any) => {
+    try {
+      const doc = doctors.find(d => d.id === formData.doctorId);
+      if (!doc) throw new Error('Selected doctor information is missing.');
+
+      const payload = {
+        doctorUserId: (doc as any).userId,
+        appointmentDate: formData.date,
+        reasonForVisit: formData.reason || 'General consultation',
+        newDate: formData.date // For reschedule patch
+      };
+      
+      console.log('Booking/Reschedule payload:', payload);
+      
+      if (rescheduleId) {
+        await api.patch(`/patient/appointments/${rescheduleId}`, payload);
+        setToast({ open: true, message: 'Appointment rescheduled successfully!', severity: 'success' });
+      } else {
+        await api.post('/patient/appointments', payload);
+        setToast({ open: true, message: 'Appointment successfully requested!', severity: 'success' });
+      }
+
+      handleBookingClose();
+      fetchAppointments();
+    } catch (error: any) {
+      console.error('Action failed:', error);
+      const errMsg = error?.response?.data?.message || error.message || 'Action failed. Please try again.';
+      setToast({ open: true, message: errMsg, severity: 'error' });
+    }
+  };
+
+  const handleCancelAppointment = async (id: string) => {
+    if (!window.confirm('Are you sure you want to withdraw this appointment request?')) return;
+    
+    try {
+      await api.delete(`/patient/appointments/${id}`);
+      setToast({ open: true, message: 'Appointment withdrawn successfully.', severity: 'success' });
+      setSelectedAppointment(null);
+      fetchAppointments();
+    } catch (error: any) {
+      console.error('Cancellation failed:', error);
+      setToast({ open: true, message: 'Failed to withdraw appointment.', severity: 'error' });
+    }
+  };
+
+  const handleRescheduleInit = (id: string) => {
+    const apt = appointments.find(a => a.id === id);
+    if (!apt) return;
+
+    // Find doctor id from doctor name/spec or stored ID
+    // Note: Our Appointment interface needs to store the doctorId (UUID)
+    // For now we'll match by name if possible, but better to have id.
+    // Let's assume the appointment object has doctorId or we can find it.
+    const doc = doctors.find(d => d.name === apt.doctorName);
+    
+    setBookingForm({
+      doctorId: doc?.id || '',
+      date: apt.date,
+      reason: apt.reason || '',
+      time: ''
+    });
+    setRescheduleId(id);
+    setSelectedAppointment(null);
+    setBookingStep(1); // Jump to date selection
+    setBookingOpen(true);
   };
 
   return {
@@ -89,14 +212,21 @@ export const useAppointmentState = () => {
     selectedStatus, setSelectedStatus,
     filterMonth, setFilterMonth,
     filterYear, setFilterYear,
-    bookingOpen, handleBookingOpen, handleBookingClose,
-    bookingStep, handleNextStep, handleBackStep,
-    bookingForm, setBookingForm,
-    previewDoctor, setPreviewDoctor,
     currentDate, setCurrentDate,
     selectedDayDetail, setSelectedDayDetail,
-    filteredAppointments,
     stats,
-    handleBookAppointment
+    filteredAppointments,
+    bookingOpen, handleBookingOpen, handleBookingClose,
+    bookingStep, setBookingStep, handleNextStep, handleBackStep,
+    bookingForm, setBookingForm,
+    previewDoctor, setPreviewDoctor,
+    handleBookAppointment,
+    handleCancelAppointment,
+    handleRescheduleInit,
+    loading,
+    doctors,
+    toast, setToast,
+    selectedAppointment, setSelectedAppointment,
+    rescheduleId
   };
 };

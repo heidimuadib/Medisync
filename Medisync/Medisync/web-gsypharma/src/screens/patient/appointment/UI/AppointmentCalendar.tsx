@@ -6,10 +6,11 @@ import { STATUS_CONFIG, type Appointment, MOCK_APPOINTMENTS } from '../brain/app
 interface Props {
   currentDate: Date;
   isDark: boolean;
+  appointments: Appointment[];
   setSelectedDayDetail: (appts: Appointment[] | null) => void;
 }
 
-export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, setSelectedDayDetail }) => {
+export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appointments, setSelectedDayDetail }) => {
   if (!currentDate || !(currentDate instanceof Date) || isNaN(currentDate.getTime())) {
     return null;
   }
@@ -32,7 +33,7 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, setS
     
     for (let d = 1; d <= days; d++) {
       const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const dayAppts = MOCK_APPOINTMENTS.filter(a => a.date === dateStr);
+      const dayAppts = appointments.filter(a => a.date === dateStr);
       const isToday = d === new Date().getDate() && currentDate.getMonth() === new Date().getMonth();
 
       cells.push(
@@ -89,7 +90,8 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, setS
         gap: 1.5,
       }}>
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => (
-          <Typography key={w} align="center" variant="caption" sx={{
+          <Typography key={w} variant="caption" sx={{
+            textAlign: 'center',
             fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase',
             letterSpacing: 1.2, pb: 2, fontSize: '0.65rem'
           }}>

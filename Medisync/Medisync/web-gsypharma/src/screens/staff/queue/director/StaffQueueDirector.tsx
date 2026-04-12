@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Grid, CircularProgress, useTheme } from '@mui/material';
+import { Box, Grid, CircularProgress, useTheme, Typography, alpha, styled } from '@mui/material';
+import { AlertCircle, Lock } from 'lucide-react';
 import { useStaffQueue } from '../brain/useStaffQueue';
 import { StaffQueueHeader } from '../UI/StaffQueueHeader';
 import { StaffQueueStats } from '../UI/StaffQueueStats';
@@ -8,6 +9,17 @@ import { StaffQueueControlPanel } from '../UI/StaffQueueControlPanel';
 import { getGlassCard, getGlassCardHover } from '../UI/StaffQueueStyles';
 import { PatientInfoStepper } from '../../../shared_queueandappointment/PatientInfoStepper';
 import { PatientDetailModal } from '../UI/PatientDetailModal';
+
+const ErrorCard = styled(Box)(({ theme }) => ({
+  background: alpha(theme.palette.background.paper, 0.05),
+  backdropFilter: 'blur(20px)',
+  border: `1px solid ${alpha(theme.palette.divider, 0.1)}`,
+  borderRadius: 24,
+  padding: theme.spacing(6),
+  textAlign: 'center',
+  maxWidth: 480,
+  margin: '20vh auto',
+}));
 
 export const StaffQueueDirector: React.FC = () => {
   const theme = useTheme();
@@ -18,6 +30,29 @@ export const StaffQueueDirector: React.FC = () => {
 
   const brain = useStaffQueue();
 
+  if (brain.error) {
+    return (
+      <Box sx={{ p: 4 }}>
+        <ErrorCard>
+          <Box sx={{ 
+            width: 80, height: 80, borderRadius: '50%', mx: 'auto', mb: 3,
+            bgcolor: alpha('#ef4444', 0.1), color: '#ef4444',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            border: `1px solid ${alpha('#ef4444', 0.2)}`
+          }}>
+            <Lock size={40} />
+          </Box>
+          <Typography variant="h5" sx={{ fontWeight: 900, color: '#fff', mb: 2 }}>
+            Access Restricted
+          </Typography>
+          <Typography variant="body1" sx={{ color: 'text.secondary', lineHeight: 1.6 }}>
+            {brain.error}
+          </Typography>
+        </ErrorCard>
+      </Box>
+    );
+  }
+
   if (brain.loading && brain.queue.length === 0) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
@@ -27,7 +62,7 @@ export const StaffQueueDirector: React.FC = () => {
   }
 
   return (
-    <Box className="animate-fade-in">
+    <Box className="animate-fade-in" sx={{ p: { xs: 2, md: 3 } }}>
       <StaffQueueHeader 
         onRefresh={brain.fetchQueue} 
         onAddWalkIn={brain.handleWalkInOpen} 

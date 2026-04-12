@@ -1,6 +1,6 @@
 import React from 'react';
-import { Box, Typography, Grid, styled, alpha, useTheme, Chip, Stack, Button, LinearProgress, CircularProgress } from '@mui/material';
-import { User, Clock, Heart, Activity, Thermometer, Droplets, Square, ClipboardList, Stethoscope, Play } from 'lucide-react';
+import { Box, Typography, Grid, styled, alpha, useTheme, Chip, Stack, Button, CircularProgress } from '@mui/material';
+import { User, Clock, Activity, Square, ClipboardList, Stethoscope, Play } from 'lucide-react';
 import type { DoctorQueueEntry } from '../brain/doctorQueueTypes';
 
 const GlassCard = styled(Box)(({ theme }) => ({
@@ -28,10 +28,11 @@ interface Props {
   isActionLoading: boolean;
   onStartServing: (id: string) => void;
   onMarkDone: (id: string) => void;
+  onViewVitals: (patientId: string) => void;
 }
 
 export const DoctorQueueNowServing: React.FC<Props> = ({ 
-  currentPatientEntry, nextPatientEntry, isActionLoading, onStartServing, onMarkDone 
+  currentPatientEntry, nextPatientEntry, isActionLoading, onStartServing, onMarkDone, onViewVitals 
 }) => {
   const theme = useTheme();
 
@@ -98,15 +99,15 @@ export const DoctorQueueNowServing: React.FC<Props> = ({
       <GlowBox color="#ef4444" sx={{ top: -150, right: -150, width: 250, height: 250 }} />
       <GlowBox color="#3b82f6" sx={{ bottom: -150, left: -150, width: 250, height: 250 }} />
       
-      <Box sx={{ p: 3, position: 'relative', zIndex: 1 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
+      <Box sx={{ p: 4, position: 'relative', zIndex: 1 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
           <Box>
             <Chip 
               label="NOW SERVING" 
               size="small"
               sx={{ bgcolor: alpha('#ef4444', 0.1), color: '#ef4444', fontWeight: 900, letterSpacing: 1.5, px: 1, mb: 1, fontSize: '0.65rem' }} 
             />
-            <Typography variant="h3" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: '#fff', fontSize: { xs: '2.5rem', md: '3.5rem' }, lineHeight: 1 }}>
+            <Typography variant="h3" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: '#fff', fontSize: { xs: '2.5rem', md: '3.25rem' }, lineHeight: 1 }}>
               {currentPatientEntry.queue_number}
             </Typography>
           </Box>
@@ -116,8 +117,8 @@ export const DoctorQueueNowServing: React.FC<Props> = ({
           </Box>
         </Box>
 
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid size={{ xs: 12, md: 7 }}>
+        <Grid container component="div" spacing={3} sx={{ mb: 3 }}>
+          <Grid size={{ xs: 12 }}>
             <Box>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 0.5 }}>
                 PATIENT DETAILS
@@ -133,56 +134,30 @@ export const DoctorQueueNowServing: React.FC<Props> = ({
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 0.5 }}>
                 REASON FOR VISIT
               </Typography>
-              <Typography variant="body2" sx={{ color: 'text.primary', lineHeight: 1.4, bgcolor: alpha(theme.palette.divider, 0.03), p: 2, borderRadius: 3, borderLeft: '3px solid #ef4444' }}>
+              <Typography variant="body2" sx={{ color: 'text.primary', lineHeight: 1.6, bgcolor: alpha(theme.palette.divider, 0.03), p: 2, borderRadius: 3, borderLeft: '3px solid #ef4444', fontSize: '0.95rem' }}>
                 {currentPatientEntry.reason_for_visit}
               </Typography>
             </Box>
           </Grid>
-          
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Box sx={{ bgcolor: alpha(theme.palette.divider, 0.02), p: 2, borderRadius: 3, border: `1px solid ${alpha(theme.palette.divider, 0.05)}`, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 1 }}>
-                LATEST VITALS
-              </Typography>
-              {currentPatientEntry.vitals ? (
-                <Stack spacing={1.5}>
-                  <Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>BP</Typography>
-                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#ef4444' }}>{currentPatientEntry.vitals.bp}</Typography>
-                    </Box>
-                    <LinearProgress variant="determinate" value={75} sx={{ height: 3, borderRadius: 1.5, bgcolor: alpha('#ef4444', 0.1), '& .MuiLinearProgress-bar': { bgcolor: '#ef4444' } }} />
-                  </Box>
-                  <Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>HR</Typography>
-                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#3b82f6' }}>{currentPatientEntry.vitals.hr}</Typography>
-                    </Box>
-                    <LinearProgress variant="determinate" value={60} sx={{ height: 3, borderRadius: 1.5, bgcolor: alpha('#3b82f6', 0.1), '& .MuiLinearProgress-bar': { bgcolor: '#3b82f6' } }} />
-                  </Box>
-                </Stack>
-              ) : (
-                <Box sx={{ py: 2, textAlign: 'center' }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                    Waiting for vitals entry...
-                  </Typography>
-                </Box>
-              )}
-            </Box>
-          </Grid>
         </Grid>
 
-        <Box sx={{ display: 'flex', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', gap: 2, mt: 1 }}>
           <Button 
             fullWidth variant="contained" size="medium" disabled={isActionLoading} onClick={() => onMarkDone(currentPatientEntry.id)}
             startIcon={isActionLoading ? <CircularProgress size={16} color="inherit" /> : <Square size={16} />}
-            sx={{ py: 1.5, borderRadius: 3, bgcolor: '#ef4444', fontSize: '0.875rem', fontWeight: 800, '&:hover': { bgcolor: '#dc2626' } }}>
+            sx={{ flex: 1.5, py: 1.5, borderRadius: 3, bgcolor: '#ef4444', fontSize: '0.85rem', fontWeight: 900, '&:hover': { bgcolor: '#dc2626' } }}>
             End Consultation
           </Button>
           <Button 
+            fullWidth variant="contained" size="medium" onClick={() => onViewVitals(currentPatientEntry.patient?.id || '')}
+            startIcon={<Activity size={16} />}
+            sx={{ flex: 1, py: 1.5, borderRadius: 3, bgcolor: '#3b82f6', color: '#fff', fontSize: '0.85rem', fontWeight: 900, '&:hover': { bgcolor: '#2563eb' } }}>
+            Vitals
+          </Button>
+          <Button 
             fullWidth variant="outlined" size="medium" startIcon={<ClipboardList size={16} />}
-            sx={{ py: 1.5, borderRadius: 3, color: '#fff', borderColor: alpha('#fff', 0.2), fontSize: '0.875rem', fontWeight: 800 }}>
-            Medical Record
+            sx={{ flex: 1, py: 1.5, borderRadius: 3, color: '#fff', borderColor: alpha('#fff', 0.2), fontSize: '0.85rem', fontWeight: 900, '&:hover': { bgcolor: alpha('#fff', 0.05), borderColor: '#fff' } }}>
+            Records
           </Button>
         </Box>
       </Box>

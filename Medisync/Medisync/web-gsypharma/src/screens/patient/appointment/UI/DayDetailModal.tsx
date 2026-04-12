@@ -31,8 +31,10 @@ export const DayDetailModal: React.FC<Props> = ({ selectedDayDetail, onClose, is
       onClose={onClose}
       fullWidth
       maxWidth="xs"
-      PaperProps={{
-        sx: { ...glassStyle, borderRadius: 5, backgroundImage: 'none' }
+      slotProps={{
+        paper: {
+          sx: { ...glassStyle, borderRadius: 5, backgroundImage: 'none' }
+        }
       }}>
       <DialogTitle sx={{ fontWeight: 900, pb: 1 }}>Appointments for the Day</DialogTitle>
       <DialogContent>

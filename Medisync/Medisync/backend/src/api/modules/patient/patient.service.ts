@@ -309,6 +309,50 @@ export const cancelPatientAppointment = async (
   return { id: appointmentId, status: 'CANCELLED' };
 };
 
+export const reschedulePatientAppointment = async (
+  patientUserId: string,
+  appointmentId: string,
+  newDate: string
+) => {
+  // Verify ownership and status
+  const verify = await pool.query(
+    `SELECT a.id, a.doctor_id, a.patient_id
+     FROM appointments a
+     JOIN patients p ON a.patient_id = p.id
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status IN ('PENDING', 'APPROVED', 'SCHEDULED')`,
+    [appointmentId, patientUserId]
+  );
+  if (verify.rowCount === 0) { 
+    throw new Error('Appointment not found, not owned by you, or not in a reschedulable state'); 
+  }
+  
+  const { doctor_id, patient_id } = verify.rows[0];
+
+  // Conflict check for the same patient on the new date
+  const conflict = await pool.query(
+    `SELECT 1 FROM appointments 
+     WHERE patient_id = $1 AND appointment_date = $2 AND id != $3
+       AND status NOT IN ('CANCELLED', 'REJECTED')
+     LIMIT 1`,
+    [patient_id, newDate, appointmentId]
+  );
+  if ((conflict?.rowCount || 0) > 0) {
+    throw new Error(`You already have an appointment on ${newDate}.`);
+  }
+
+  const result = await pool.query(
+    `UPDATE appointments 
+     SET appointment_date = $1, 
+         status = 'PENDING',
+         updated_at = NOW() 
+     WHERE id = $2
+     RETURNING id, appointment_date, status`,
+    [newDate, appointmentId]
+  );
+  
+  return result.rows[0];
+};
+
 export const getDoctorAvailabilityForDateRange = async (
   doctorIdOrUserId: string,
   startDate: string,
