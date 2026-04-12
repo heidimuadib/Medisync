@@ -323,10 +323,10 @@ export const reschedulePatientAppointment = async (
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) { 
-    throw new Error('SAYOP: Encounter ID not found or account mismatch. Please refresh your list.'); 
+    throw new Error('NOT_FOUND: Appointment record not found or access denied for this user.'); 
   }
   
-  const { doctor_id, patient_id } = verify.rows[0];
+  const { doctor_id: doctorId, patient_id: patientId } = verify.rows[0];
 
   // Conflict check for the same patient on the new date
   const conflict = await pool.query(
@@ -334,10 +334,10 @@ export const reschedulePatientAppointment = async (
      WHERE patient_id = $1 AND appointment_date = $2::date AND id != $3
        AND status NOT IN ('CANCELLED', 'REJECTED')
      LIMIT 1`,
-    [patient_id, newDate, appointmentId]
+    [patientId, newDate, appointmentId]
   );
   if ((conflict?.rowCount || 0) > 0) {
-    throw new Error(`CONFLICT: Naa na kay appointment scheduled sa ${newDate}.`);
+    throw new Error(`DATE_CONFLICT: Aduna na kay existing appointment sa ${newDate}. Palihug pagpili og laing petsa.`);
   }
 
   const result = await pool.query(
