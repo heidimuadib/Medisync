@@ -387,8 +387,8 @@ export const rescheduleAppointment = async (req: Request, res: Response) => {
     res.status(200).json({ message: 'Appointment rescheduled successfully', appointment: result });
   } catch (error: any) {
     console.error('Error rescheduling appointment:', error);
-    // Use 400 for business logic errors (like duplicate date)
-    res.status(400).json({ message: error.message || 'Failed to reschedule appointment' });
+    // Return the actual error message so the patient knows what's wrong (e.g. "Duplicate Date")
+    res.status(400).json({ status: 'error', message: error.message || 'Failed to reschedule appointment' });
   }
 };
 

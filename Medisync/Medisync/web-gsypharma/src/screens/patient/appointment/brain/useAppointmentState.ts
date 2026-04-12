@@ -162,9 +162,14 @@ export const useAppointmentState = () => {
         newDate: formData.date // For reschedule patch
       };
       
-      console.log('Booking/Reschedule payload:', payload);
-      
       if (rescheduleId) {
+        // Quick check if date is actually changing
+        const originalApt = appointments.find(a => a.id === rescheduleId);
+        if (originalApt && originalApt.date === formData.date) {
+            setToast({ open: true, message: 'This is already your current appointment date.', severity: 'warning' });
+            return;
+        }
+        
         await api.patch(`/patient/appointments/${rescheduleId}`, payload);
         setToast({ open: true, message: 'Appointment rescheduled successfully!', severity: 'success' });
       } else {

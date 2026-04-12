@@ -222,16 +222,19 @@ export const AppointmentDirector: React.FC = () => {
         open={toast.open} 
         autoHideDuration={4000} 
         onClose={() => setToast({ ...toast, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{ zIndex: 10000 }}
       >
         <Alert 
           onClose={() => setToast({ ...toast, open: false })} 
           severity={toast.severity} 
           sx={{ 
             width: '100%', 
+            minWidth: { sm: 400 },
             borderRadius: 4, 
             fontWeight: 800, 
-            boxShadow: '0 12px 40px rgba(0,0,0,0.15)',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
+            zIndex: 10000,
             bgcolor: toast.severity === 'success' ? 'rgba(16, 185, 129, 0.95)' : undefined,
             color: toast.severity === 'success' ? '#fff' : undefined,
             '& .MuiAlert-icon': { color: toast.severity === 'success' ? '#fff' : undefined }

@@ -319,11 +319,11 @@ export const reschedulePatientAppointment = async (
     `SELECT a.id, a.doctor_id, a.patient_id
      FROM appointments a
      JOIN patients p ON a.patient_id = p.id
-     WHERE a.id = $1 AND p.user_id = $2 AND a.status IN ('PENDING', 'APPROVED', 'SCHEDULED')`,
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status NOT IN ('CANCELLED', 'REJECTED', 'COMPLETED')`,
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) { 
-    throw new Error('Appointment not found, not owned by you, or not in a reschedulable state'); 
+    throw new Error('Appointment not found, not owned by you, or it might have already been completed/cancelled.'); 
   }
   
   const { doctor_id, patient_id } = verify.rows[0];
