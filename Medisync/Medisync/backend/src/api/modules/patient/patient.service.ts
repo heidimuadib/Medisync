@@ -331,7 +331,7 @@ export const reschedulePatientAppointment = async (
   // Conflict check for the same patient on the new date
   const conflict = await pool.query(
     `SELECT 1 FROM appointments 
-     WHERE patient_id = $1 AND appointment_date = $2 AND id != $3
+     WHERE patient_id = $1 AND appointment_date = $2::date AND id != $3
        AND status NOT IN ('CANCELLED', 'REJECTED')
      LIMIT 1`,
     [patient_id, newDate, appointmentId]
