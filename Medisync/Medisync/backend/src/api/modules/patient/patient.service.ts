@@ -342,7 +342,7 @@ export const reschedulePatientAppointment = async (
 
   const result = await pool.query(
     `UPDATE appointments 
-     SET appointment_date = $1, 
+     SET appointment_date = $1::date, 
          status = 'PENDING',
          updated_at = NOW() 
      WHERE id = $2

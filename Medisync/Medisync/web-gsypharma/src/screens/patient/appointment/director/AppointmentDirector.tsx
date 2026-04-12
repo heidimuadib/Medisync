@@ -12,6 +12,7 @@ import { AppointmentCalendar } from '../UI/AppointmentCalendar';
 import { BookingWizardUI } from '../UI/BookingWizardUI';
 import { DayDetailModal } from '../UI/DayDetailModal';
 import { AppointmentDetailModal } from '../UI/AppointmentDetailModal';
+import { ModernConfirmModal } from '../UI/ModernConfirmModal';
 import { getGlassStyle, getSubtle } from '../UI/glassStyles.tsx';
 
 export const AppointmentDirector: React.FC = () => {
@@ -41,6 +42,7 @@ export const AppointmentDirector: React.FC = () => {
     toast, setToast,
     selectedAppointment, setSelectedAppointment,
     rescheduleId,
+    confirmDialog, setConfirmDialog,
     setBookingStep
   } = useAppointmentState();
 
@@ -201,6 +203,18 @@ export const AppointmentDirector: React.FC = () => {
         isDark={isDark}
         onReschedule={handleRescheduleInit}
         onCancel={handleCancelAppointment}
+      />
+
+      {/* --- CONFIRMATION DIALOG --- */}
+      <ModernConfirmModal 
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog(prev => ({ ...prev, open: false }))}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmLabel="Yes, Withdraw"
+        confirmColor="error"
+        isDark={isDark}
       />
 
       {/* --- NOTIFICATIONS --- */}

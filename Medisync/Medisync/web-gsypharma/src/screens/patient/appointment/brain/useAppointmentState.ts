@@ -28,6 +28,17 @@ export const useAppointmentState = () => {
     reason: '',
   });
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({
+    open: false,
+    title: '',
+    message: '',
+    onConfirm: () => {},
+  });
 
   // Preview State
   const [previewDoctor, setPreviewDoctor] = useState<Doctor | null>(null);
@@ -171,17 +182,22 @@ export const useAppointmentState = () => {
   };
 
   const handleCancelAppointment = async (id: string) => {
-    if (!window.confirm('Are you sure you want to withdraw this appointment request?')) return;
-    
-    try {
-      await api.delete(`/patient/appointments/${id}`);
-      setToast({ open: true, message: 'Appointment withdrawn successfully.', severity: 'success' });
-      setSelectedAppointment(null);
-      fetchAppointments();
-    } catch (error: any) {
-      console.error('Cancellation failed:', error);
-      setToast({ open: true, message: 'Failed to withdraw appointment.', severity: 'error' });
-    }
+    setConfirmDialog({
+      open: true,
+      title: 'Withdraw Request?',
+      message: 'Are you sure you want to withdraw this clinical encounter? This action cannot be undone once confirmed.',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/patient/appointments/${id}`);
+          setToast({ open: true, message: 'Appointment withdrawn successfully.', severity: 'success' });
+          setSelectedAppointment(null);
+          fetchAppointments();
+        } catch (error: any) {
+          console.error('Cancellation failed:', error);
+          setToast({ open: true, message: 'Failed to withdraw appointment.', severity: 'error' });
+        }
+      }
+    });
   };
 
   const handleRescheduleInit = (id: string) => {
@@ -227,6 +243,7 @@ export const useAppointmentState = () => {
     doctors,
     toast, setToast,
     selectedAppointment, setSelectedAppointment,
-    rescheduleId
+    rescheduleId,
+    confirmDialog, setConfirmDialog
   };
 };
