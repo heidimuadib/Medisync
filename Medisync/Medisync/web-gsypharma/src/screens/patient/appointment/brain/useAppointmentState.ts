@@ -181,13 +181,12 @@ export const useAppointmentState = () => {
       fetchAppointments();
     } catch (error: any) {
       console.error('Action failed details:', error.response?.data);
-      // PRIORITY: Backend error message > Axios error > Generic fallback
       const serverMsg = error?.response?.data?.message || error?.response?.data;
       const errMsg = typeof serverMsg === 'string' ? serverMsg : (error.message || 'Action failed. Please try again.');
       
       setToast({ 
         open: true, 
-        message: errMsg.toUpperCase(), 
+        message: errMsg, 
         severity: 'error' 
       });
     }

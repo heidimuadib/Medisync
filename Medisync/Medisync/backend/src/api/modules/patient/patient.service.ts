@@ -323,7 +323,7 @@ export const reschedulePatientAppointment = async (
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) { 
-    throw new Error('NOT_FOUND: Appointment record not found or access denied for this user.'); 
+    throw new Error('Appointment not found or access denied. Please refresh your list.'); 
   }
   
   const { doctor_id: doctorId, patient_id: patientId } = verify.rows[0];
@@ -337,7 +337,7 @@ export const reschedulePatientAppointment = async (
     [patientId, newDate, appointmentId]
   );
   if ((conflict?.rowCount || 0) > 0) {
-    throw new Error(`DATE_CONFLICT: Aduna na kay existing appointment sa ${newDate}. Palihug pagpili og laing petsa.`);
+    throw new Error(`You already have an appointment on ${newDate}. Please choose a different date.`);
   }
 
   const result = await pool.query(

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Stack, Tabs, Tab, TextField, MenuItem, IconButton, alpha, useTheme, Snackbar, Alert } from '@mui/material';
+import { Box, Typography, Stack, Tabs, Tab, TextField, MenuItem, IconButton, alpha, useTheme, Snackbar, Alert, Portal } from '@mui/material';
 import { LayoutGrid, CalendarDays, Plus, Filter, Search } from 'lucide-react';
 
 // Brain
@@ -63,6 +63,7 @@ export const AppointmentDirector: React.FC = () => {
   }
 
   return (
+    <>
     <Box sx={{ p: { xs: 2, md: 4 }, width: '100%', minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 4 }}>
       {/* --- HEADER --- */}
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -217,33 +218,35 @@ export const AppointmentDirector: React.FC = () => {
         isDark={isDark}
       />
 
-      {/* --- NOTIFICATIONS --- */}
+    </Box>
+
+    {/* --- NOTIFICATIONS (Portal = always on top of everything) --- */}
+    <Portal>
       <Snackbar 
         open={toast.open} 
         autoHideDuration={4000} 
         onClose={() => setToast({ ...toast, open: false })}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        sx={{ zIndex: 10000 }}
+        sx={{ zIndex: 99999 }}
       >
         <Alert 
           onClose={() => setToast({ ...toast, open: false })} 
           severity={toast.severity} 
+          variant="filled"
           sx={{ 
             width: '100%', 
-            minWidth: { sm: 400 },
+            minWidth: { sm: 420 },
             borderRadius: 4, 
             fontWeight: 800, 
-            boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
-            zIndex: 10000,
-            bgcolor: toast.severity === 'success' ? 'rgba(16, 185, 129, 0.95)' : undefined,
-            color: toast.severity === 'success' ? '#fff' : undefined,
-            '& .MuiAlert-icon': { color: toast.severity === 'success' ? '#fff' : undefined }
+            fontSize: '0.95rem',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
           }}
         >
           {toast.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </Portal>
+    </>
   );
 };
 
