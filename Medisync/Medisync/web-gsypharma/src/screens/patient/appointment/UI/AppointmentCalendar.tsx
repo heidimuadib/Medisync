@@ -8,9 +8,10 @@ interface Props {
   isDark: boolean;
   appointments: Appointment[];
   setSelectedDayDetail: (appts: Appointment[] | null) => void;
+  onOpenDetail: (apt: Appointment) => void;
 }
 
-export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appointments, setSelectedDayDetail }) => {
+export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appointments, setSelectedDayDetail, onOpenDetail }) => {
   if (!currentDate || !(currentDate instanceof Date) || isNaN(currentDate.getTime())) {
     return null;
   }
@@ -40,7 +41,9 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
         <Box
           key={d}
           onClick={() => {
-            if (dayAppts.length > 0) {
+            if (dayAppts.length === 1) {
+              onOpenDetail(dayAppts[0]);
+            } else if (dayAppts.length > 1) {
               setSelectedDayDetail(dayAppts);
             }
           }}

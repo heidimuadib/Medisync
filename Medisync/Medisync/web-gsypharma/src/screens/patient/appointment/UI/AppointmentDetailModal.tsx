@@ -130,12 +130,24 @@ export const AppointmentDetailModal: React.FC<Props> = ({
             )}
 
             {appointment.status === 'APPROVED' && (
-              <Button 
-                fullWidth variant="contained" 
-                endIcon={<ArrowRight size={18} />}
-                sx={{ py: 2, borderRadius: 3, fontWeight: 900, boxShadow: `0 8px 24px ${sc.color}30` }}>
-                Access Clinical Room
-              </Button>
+              <Stack spacing={2}>
+                <Stack direction="row" spacing={2}>
+                  <Button 
+                    fullWidth variant="outlined" 
+                    startIcon={<Edit3 size={18} />}
+                    onClick={() => onReschedule?.(appointment.id)}
+                    sx={{ py: 1.5, borderRadius: 3, fontWeight: 800, borderColor: subtle(0.1) }}>
+                    Manage Schedule
+                  </Button>
+                  <Button 
+                    fullWidth variant="outlined" color="error"
+                    startIcon={<Trash2 size={18} />}
+                    onClick={() => onCancel?.(appointment.id)}
+                    sx={{ py: 1.5, borderRadius: 3, fontWeight: 800, borderColor: 'error.main', opacity: 0.8 }}>
+                    Withdraw Request
+                  </Button>
+                </Stack>
+              </Stack>
             )}
 
             {appointment.status === 'COMPLETED' && (

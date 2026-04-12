@@ -169,6 +169,7 @@ export const AppointmentDirector: React.FC = () => {
           isDark={isDark} 
           appointments={filteredAppointments}
           setSelectedDayDetail={setSelectedDayDetail} 
+          onOpenDetail={setSelectedAppointment}
         />
       )}
 
@@ -195,6 +196,7 @@ export const AppointmentDirector: React.FC = () => {
         selectedDayDetail={selectedDayDetail}
         onClose={() => setSelectedDayDetail(null)}
         isDark={isDark}
+        onSelect={setSelectedAppointment}
       />
 
       {/* --- APPOINTMENT DETAIL MODAL --- */}

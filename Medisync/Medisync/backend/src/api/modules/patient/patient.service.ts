@@ -284,13 +284,35 @@ export const cancelPatientAppointment = async (
   reason?: string
 ) => {
   const verify = await pool.query(
-    `SELECT a.id
+    `SELECT a.id, a.appointment_date, a.status 
      FROM appointments a
      JOIN patients p ON a.patient_id = p.id
-     WHERE a.id = $1 AND p.user_id = $2 AND a.status IN ('PENDING', 'APPROVED')`,
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status NOT IN ('CANCELLED', 'REJECTED', 'COMPLETED', 'IN_PROGRESS', 'EXPIRED')`,
     [appointmentId, patientUserId]
   );
-  if (verify.rowCount === 0) { throw new Error('Appointment not cancellable or not owned by patient'); }
+  if (verify.rowCount === 0) { 
+    throw new Error('Appointment cannot be cancelled. It might be finished, already started, or already cancelled.'); 
+  }
+
+  const { appointment_date: aptDate } = verify.rows[0];
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const appointmentDate = new Date(aptDate);
+  appointmentDate.setHours(0,0,0,0);
+
+  // 1. Same-day / Past-date restriction
+  if (appointmentDate <= today) {
+    throw new Error('You cannot cancel an appointment on the same day or a past date. Please contact the clinic directly.');
+  }
+
+  // 2. Queue check
+  const queueCheck = await pool.query(
+    `SELECT 1 FROM queue WHERE appointment_id = $1 AND status NOT IN ('WAITING', 'CANCELLED', 'EXPIRED') LIMIT 1`,
+    [appointmentId]
+  );
+  if ((queueCheck?.rowCount || 0) > 0) {
+    throw new Error('You have already checked in to the clinic. Cancellation is no longer allowed.');
+  }
   
   // Update appointment with cancellation reason
   await pool.query(
@@ -316,17 +338,36 @@ export const reschedulePatientAppointment = async (
 ) => {
   // Verify ownership and status
   const verify = await pool.query(
-    `SELECT a.id, a.doctor_id, a.patient_id
+    `SELECT a.id, a.doctor_id, a.patient_id, a.appointment_date, a.status
      FROM appointments a
      JOIN patients p ON a.patient_id = p.id
-     WHERE a.id = $1 AND p.user_id = $2 AND a.status NOT IN ('CANCELLED', 'REJECTED', 'COMPLETED')`,
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status NOT IN ('CANCELLED', 'REJECTED', 'COMPLETED', 'IN_PROGRESS', 'EXPIRED')`,
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) { 
-    throw new Error('Appointment not found or access denied. Please refresh your list.'); 
+    throw new Error('Appointment record not found or status does not allow rescheduling.'); 
   }
   
-  const { doctor_id: doctorId, patient_id: patientId } = verify.rows[0];
+  const { doctor_id: doctorId, patient_id: patientId, appointment_date: aptDate } = verify.rows[0];
+
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const appointmentDate = new Date(aptDate);
+  appointmentDate.setHours(0,0,0,0);
+
+  // 1. Same-day / Past-date restriction
+  if (appointmentDate <= today) {
+    throw new Error('Rescheduling is not allowed on the same day or past dates. Please contact the clinic helpdesk.');
+  }
+
+  // 2. Queue check
+  const queueCheck = await pool.query(
+    `SELECT 1 FROM queue WHERE appointment_id = $1 AND status NOT IN ('WAITING', 'CANCELLED', 'EXPIRED') LIMIT 1`,
+    [appointmentId]
+  );
+  if ((queueCheck?.rowCount || 0) > 0) {
+    throw new Error('You have already arrived at the clinic. Rescheduling is disabled once you are in the queue.');
+  }
 
   // Conflict check for the same patient on the new date
   const conflict = await pool.query(

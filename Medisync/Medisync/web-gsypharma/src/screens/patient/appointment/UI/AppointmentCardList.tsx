@@ -93,7 +93,6 @@ export const AppointmentCardList: React.FC<Props> = ({ appointments, isDark, onS
 
             <Divider sx={{ mb: 2, borderStyle: 'dotted', borderColor: subtle(0.1) }} />
             
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Box sx={{ display: 'flex', gap: 0.5 }}>
                 <Tooltip title="View Details">
                   <IconButton size="small" sx={{ p: 0.5, bgcolor: subtle(0.04) }}><Info size={16} /></IconButton>
@@ -107,16 +106,6 @@ export const AppointmentCardList: React.FC<Props> = ({ appointments, isDark, onS
                   <IconButton size="small" sx={{ p: 0.5, color: 'error.main', bgcolor: 'rgba(239, 68, 68, 0.05)' }}><Trash2 size={16} /></IconButton>
                 </Tooltip>
               </Box>
-              
-              {apt.status === 'APPROVED' && (
-                <Button 
-                  size="small"
-                  variant="text" 
-                  endIcon={<ArrowRight size={14} />} 
-                  sx={{ fontWeight: 800, fontSize: '0.75rem', py: 0, minHeight: 0, color: sc.color }}>
-                  Join
-                </Button>
-              )}
             </Stack>
           </Box>
         );
