@@ -323,7 +323,7 @@ export const reschedulePatientAppointment = async (
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) { 
-    throw new Error('Appointment not found, not owned by you, or it might have already been completed/cancelled.'); 
+    throw new Error('SAYOP: Encounter ID not found or account mismatch. Please refresh your list.'); 
   }
   
   const { doctor_id, patient_id } = verify.rows[0];
@@ -337,7 +337,7 @@ export const reschedulePatientAppointment = async (
     [patient_id, newDate, appointmentId]
   );
   if ((conflict?.rowCount || 0) > 0) {
-    throw new Error(`You already have an appointment on ${newDate}.`);
+    throw new Error(`CONFLICT: Naa na kay appointment scheduled sa ${newDate}.`);
   }
 
   const result = await pool.query(
