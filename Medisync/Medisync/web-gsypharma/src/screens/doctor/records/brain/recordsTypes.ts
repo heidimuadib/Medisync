@@ -77,7 +77,12 @@ export interface PastVisit {
     o?: string;
     a?: string;
     p?: string;
+    planDiagnostics?: string;
+    planMedications?: string;
+    planInstructions?: string;
   };
+  followUpDate?: string;
+  attachments?: string[];
   vitals?: any;
 }
 

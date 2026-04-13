@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import { Box, Typography, TextField, Stack, Divider, IconButton, Dialog, DialogContent, Button } from '@mui/material';
 import { 
   HistoryEduOutlined, 
@@ -18,41 +18,56 @@ import { ClinicCalendar } from './ClinicCalendar';
 
 interface Props {
   form: ConsultationState;
-  updateForm: (field: keyof ConsultationState, value: any) => void;
+  updateForm: (field: keyof ConsultationState, value: string | string[] | import('../brain/recordsTypes').ICDCode[] | null) => void;
   isDark: boolean;
   patient: PatientRecord;
   attachedFiles: File[];
   onAttachFiles: (files: FileList | null) => void;
 }
 
-export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, patient, attachedFiles, onAttachFiles }) => {
+// Extracted outside ConsultationSheet to avoid "component created during render" errors.
+// React would reset SectionHeader's internal state on every parent re-render if defined inline.
+const SectionHeader = ({ icon, title, isDark, onPrint }: { icon: React.ReactNode, title: string, isDark: boolean, onPrint?: () => void }) => (
+  <Box sx={{ 
+    display: 'flex', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    mb: 3, 
+    mt: 1,
+    transition: 'transform 0.2s ease',
+    '&:hover': { transform: 'translateX(4px)' }
+  }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      <Box sx={{ 
+        p: 1.25, 
+        borderRadius: 2.5, 
+        bgcolor: isDark ? `rgba(59, 130, 246, 0.1)` : `rgba(59, 130, 246, 0.05)`, 
+        color: 'primary.main',
+        display: 'flex',
+        boxShadow: isDark ? '0 4px 12px rgba(0,0,0,0.2)' : '0 4px 12px rgba(59,130,246,0.1)',
+      }}>
+        {icon}
+      </Box>
+      <Typography variant="subtitle1" sx={{ fontWeight: 800, fontFamily: 'Outfit, sans-serif', letterSpacing: -0.5, fontSize: '1.1rem' }}>
+        {title}
+      </Typography>
+    </Box>
+    {onPrint && (
+      <IconButton size="small" onClick={onPrint} sx={{ 
+        color: 'primary.main', 
+        bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
+        '&:hover': { bgcolor: 'primary.main', color: '#fff' }
+      }}>
+        <LocalPrintshopOutlined fontSize="small" />
+      </IconButton>
+    )}
+  </Box>
+);
+
+export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm, isDark, patient, attachedFiles, onAttachFiles }) => {
   const panelStyle = getPanelStyle(isDark);
   const inputStyle = getInputStyle(isDark);
   const [printMode, setPrintMode] = useState<'RX' | 'LAB' | null>(null);
-
-  const SectionHeader = ({ icon, title, color, onPrint }: { icon: React.ReactNode, title: string, color: string, onPrint?: () => void }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, mt: 1 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box sx={{ 
-          p: 1, 
-          borderRadius: 2, 
-          bgcolor: isDark ? `rgba(${color}, 0.15)` : `rgba(${color}, 0.1)`, 
-          color: `rgb(${color})`,
-          display: 'flex'
-        }}>
-          {icon}
-        </Box>
-        <Typography variant="subtitle1" sx={{ fontWeight: 800, fontFamily: 'Outfit, sans-serif' }}>
-          {title}
-        </Typography>
-      </Box>
-      {onPrint && (
-        <IconButton size="small" onClick={onPrint} sx={{ color: 'primary.main', bgcolor: isDark ? 'rgba(59, 130, 246, 0.05)' : 'rgba(59, 130, 246, 0.03)' }}>
-          <LocalPrintshopOutlined fontSize="small" />
-        </IconButton>
-      )}
-    </Box>
-  );
 
   const BMIInterpretation = useMemo(() => {
     const w = parseFloat(form.weight);
@@ -73,9 +88,18 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
     return (w > 0 && h > 0) ? (w / (h * h)).toFixed(1) : '--';
   }, [form.weight, form.height]);
 
-  const handlePrint = () => {
+  const handlePrint = useCallback(() => {
     window.print();
-  };
+  }, []);
+
+  // Memoize vitals config to avoid re-creating on every keystroke
+  const vitalsConfig = useMemo(() => [
+    { label: 'BP (Sys/Dia)', value: [form.sys, form.dia], color: '#ef4444' },
+    { label: 'HR (bpm)', value: form.hr, color: '#f97316' },
+    { label: 'RR (b/min)', value: form.rr, color: '#10b981' },
+    { label: 'Temp (°C)', value: form.temp, color: '#3b82f6' },
+    { label: 'SpO2 (%)', value: form.spo2, color: '#6366f1' }
+  ], [form.sys, form.dia, form.hr, form.rr, form.temp, form.spo2]);
 
   return (
     <Box sx={{ ...panelStyle, p: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -92,7 +116,7 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
 
       {/* 1. VISIT INFO */}
       <Box>
-        <SectionHeader icon={<HistoryEduOutlined />} title="Visit Information" color="79, 70, 229" />
+        <SectionHeader icon={<HistoryEduOutlined />} title="Visit Information" isDark={isDark} />
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 3 }}>
           <ClinicCalendar 
             label="Visit Date"
@@ -102,7 +126,7 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
           />
           <TextField 
             fullWidth label="Visit Time" 
-            placeholder="08:35 PM" 
+            type="time"
             value={form.visitTime} 
             onChange={(e) => updateForm('visitTime', e.target.value)} 
             sx={inputStyle} 
@@ -124,7 +148,7 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
 
       {/* 2. VITALS & MEASUREMENTS */}
       <Box>
-        <SectionHeader icon={<MonitorHeartOutlined />} title="Vitals & Measurements" color="239, 68, 68" />
+        <SectionHeader icon={<MonitorHeartOutlined />} title="Vitals & Measurements" isDark={isDark} />
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, mb: 3 }}>
           <Box>
             <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>Weight (kg)</Typography>
@@ -152,31 +176,28 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
           <Box /> {/* Spacer */}
         </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 2 }}>
-          <Box>
-            <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>BP (Sys/Dia)</Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <TextField fullWidth size="small" placeholder="Sys" value={form.sys} onChange={(e) => updateForm('sys', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
-              <Typography sx={{ fontWeight: 900, color: 'text.secondary' }}>/</Typography>
-              <TextField fullWidth size="small" placeholder="Dia" value={form.dia} onChange={(e) => updateForm('dia', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 2.5 }}>
+          {vitalsConfig.map((v, i) => (
+            <Box key={i} sx={{ 
+              p: 2, 
+              borderRadius: 3.5, 
+              bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)'}`,
+              transition: 'all 0.3s ease',
+              '&:hover': { transform: 'translateY(-2px)', borderColor: v.color }
+            }}>
+              <Typography variant="caption" sx={{ fontWeight: 800, mb: 1.5, display: 'block', color: 'text.secondary' }}>{v.label}</Typography>
+              {Array.isArray(v.value) ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                   <Typography variant="h6" sx={{ fontWeight: 900 }}>{v.value[0] || '--'}</Typography>
+                   <Typography sx={{ opacity: 0.3, fontWeight: 900 }}>/</Typography>
+                   <Typography variant="h6" sx={{ fontWeight: 900 }}>{v.value[1] || '--'}</Typography>
+                </Box>
+              ) : (
+                <Typography variant="h6" sx={{ fontWeight: 900 }}>{v.value || '--'}</Typography>
+              )}
             </Box>
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>HR (bpm)</Typography>
-            <TextField fullWidth size="small" value={form.hr} onChange={(e) => updateForm('hr', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>RR (b/min)</Typography>
-            <TextField fullWidth size="small" value={form.rr} onChange={(e) => updateForm('rr', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>Temp (°C)</Typography>
-            <TextField fullWidth size="small" value={form.temp} onChange={(e) => updateForm('temp', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>SpO2 (%)</Typography>
-            <TextField fullWidth size="small" value={form.spo2} onChange={(e) => updateForm('spo2', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
-          </Box>
+          ))}
         </Box>
       </Box>
 
@@ -184,7 +205,7 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
 
       {/* 3. CLINICAL (SOAP) */}
       <Box>
-        <SectionHeader icon={<EditNoteOutlined />} title="Clinical (SOAP)" color="16, 185, 129" />
+        <SectionHeader icon={<EditNoteOutlined />} title="Clinical (SOAP)" isDark={isDark} />
         <Stack spacing={3}>
            <Box>
               <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>S: SUBJECTIVE</Typography>
@@ -229,11 +250,11 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
         
         <Stack spacing={3}>
            <Box>
-              <SectionHeader icon={<ScienceOutlined />} title="DIAGNOSTICS" color="20, 184, 166" onPrint={() => setPrintMode('LAB')} />
+              <SectionHeader icon={<ScienceOutlined />} title="DIAGNOSTICS" isDark={isDark} onPrint={() => setPrintMode('LAB')} />
               <TextField fullWidth multiline rows={2} placeholder="Requested tests (CBC, X-Ray, etc.)" value={form.planDiagnostics} onChange={(e) => updateForm('planDiagnostics', e.target.value)} sx={inputStyle} />
            </Box>
            <Box>
-              <SectionHeader icon={<MedicationOutlined />} title="MEDICATION" color="79, 70, 229" onPrint={() => setPrintMode('RX')} />
+              <SectionHeader icon={<MedicationOutlined />} title="MEDICATION" isDark={isDark} onPrint={() => setPrintMode('RX')} />
               <TextField fullWidth multiline rows={3} placeholder="Prescribed drugs, dosage, frequency" value={form.planMedications} onChange={(e) => updateForm('planMedications', e.target.value)} sx={inputStyle} />
            </Box>
            <Box>
@@ -248,7 +269,7 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
       {/* 5. LABORATORY & FOLLOW-UP */}
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: 4 }}>
         <Box>
-          <SectionHeader icon={<ScienceOutlined />} title="Laboratory Results" color="20, 184, 166" />
+          <SectionHeader icon={<ScienceOutlined />} title="Laboratory Results" isDark={isDark} />
           <Box sx={{ 
             p: 4, 
             borderRadius: 4, 
@@ -342,7 +363,7 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
         </Box>
 
         <Box>
-          <SectionHeader icon={<CalendarMonthOutlined />} title="Scheduled Follow-up" color="249, 115, 22" />
+          <SectionHeader icon={<CalendarMonthOutlined />} title="Scheduled Follow-up" isDark={isDark} />
           <ClinicCalendar 
             variant="inline"
             value={form.followUpDate} 
@@ -452,4 +473,6 @@ export const ConsultationSheet: React.FC<Props> = ({ form, updateForm, isDark, p
       </Dialog>
     </Box>
   );
-};
+});
+
+ConsultationSheet.displayName = 'ConsultationSheet';

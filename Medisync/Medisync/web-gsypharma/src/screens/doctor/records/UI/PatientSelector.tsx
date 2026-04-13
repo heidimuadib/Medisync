@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Box, Typography, TextField, List, ListItem, ListItemButton, ListItemAvatar, Avatar, ListItemText, InputAdornment, Divider, Chip, CircularProgress } from '@mui/material';
+import React, { useState, useCallback } from 'react';
+import { Box, Typography, TextField, List, ListItem, ListItemButton, ListItemAvatar, Avatar, ListItemText, InputAdornment, Divider, CircularProgress } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { type PatientRecord } from '../brain/recordsTypes';
 import { getPanelStyle, getInputStyle } from './glassStyles';
@@ -14,16 +14,27 @@ interface Props {
   loading?: boolean;
 }
 
-export const PatientSelector: React.FC<Props> = ({ patients, selectedId, onSelect, search, onSearchChange, isDark, loading }) => {
+/**
+ * PatientSelector — Performance-Optimized
+ * 
+ * - Wrapped in React.memo to skip re-renders when form/history/activeSession change
+ * - Memoized event handlers 
+ * - Stable style references from cached glassStyles
+ */
+export const PatientSelector: React.FC<Props> = React.memo(({ patients, selectedId, onSelect, search, onSearchChange, isDark, loading }) => {
   const panelStyle = getPanelStyle(isDark);
   const inputStyle = getInputStyle(isDark);
   const [localSearch, setLocalSearch] = useState(search);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       onSearchChange(localSearch);
     }
-  };
+  }, [localSearch, onSearchChange]);
+
+  const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setLocalSearch(e.target.value);
+  }, []);
 
   return (
     <Box sx={{ ...panelStyle, height: '100%', p: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -36,7 +47,7 @@ export const PatientSelector: React.FC<Props> = ({ patients, selectedId, onSelec
           size="small"
           placeholder="Search... (Press Enter)"
           value={localSearch}
-          onChange={(e) => setLocalSearch(e.target.value)}
+          onChange={handleSearchChange}
           onKeyDown={handleKeyDown}
           sx={inputStyle}
           slotProps={{
@@ -56,35 +67,99 @@ export const PatientSelector: React.FC<Props> = ({ patients, selectedId, onSelec
         />
       </Box>
       <Divider sx={{ borderColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
-      <List sx={{ flex: 1, overflowY: 'auto', py: 0, '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' } }}>
+      <List sx={{ 
+        flex: 1, 
+        overflowY: 'auto', 
+        p: 1,
+        gap: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        '&::-webkit-scrollbar': { width: 4 }, 
+        '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 } 
+      }}>
         {patients.map((p) => (
-          <ListItem key={p.id} disablePadding>
-            <ListItemButton 
-              selected={selectedId === p.id}
-              onClick={() => onSelect(p.id)}
-              sx={{
-                py: 1.5,
-                borderLeft: selectedId === p.id ? '4px solid #3b82f6' : '4px solid transparent',
-                bgcolor: selectedId === p.id ? (isDark ? 'rgba(59,130,246,0.1)' : 'rgba(59,130,246,0.05)') : 'transparent',
-                '&.Mui-selected:hover': { bgcolor: isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.08)' }
-              }}
-            >
-              <ListItemAvatar>
-                <Avatar sx={{ bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', color: 'primary.main', fontWeight: 700, fontSize: '0.8rem' }}>
-                  {p.name.split(' ').map(n => n[0]).join('')}
-                </Avatar>
-              </ListItemAvatar>
-              <Box sx={{ ml: 2, flex: 1 }}>
-                <Typography variant="body2" sx={{ fontWeight: 800 }}>{p.name}</Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Chip label={p.id} size="small" sx={{ height: 16, fontSize: '0.65rem', fontWeight: 900, bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
-                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>{p.gender}</Typography>
-                </Box>
-              </Box>
-            </ListItemButton>
-          </ListItem>
+          <PatientListItem 
+            key={p.id} 
+            patient={p} 
+            isSelected={selectedId === p.id} 
+            onSelect={onSelect} 
+            isDark={isDark} 
+          />
         ))}
       </List>
     </Box>
   );
-};
+});
+
+PatientSelector.displayName = 'PatientSelector';
+
+/**
+ * Extracted individual list item into its own memoized component.
+ * Without this, changing `selectedId` would re-render ALL list items.
+ * Now only the previously-selected and newly-selected items re-render.
+ */
+interface PatientListItemProps {
+  patient: PatientRecord;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+  isDark: boolean;
+}
+
+const PatientListItem: React.FC<PatientListItemProps> = React.memo(({ patient, isSelected, onSelect, isDark }) => {
+  const handleClick = useCallback(() => onSelect(patient.id), [onSelect, patient.id]);
+  const initials = patient.name.split(' ').map(n => n[0]).join('').substring(0, 2);
+
+  return (
+    <ListItem disablePadding sx={{ mb: 0.5 }}>
+      <ListItemButton 
+        selected={isSelected}
+        onClick={handleClick}
+        sx={{
+          py: 1.5,
+          px: 2,
+          borderRadius: 3,
+          transition: 'background-color 0.15s ease, border-color 0.15s ease',
+          border: isSelected 
+            ? `1px solid ${isDark ? 'rgba(59,130,246,0.5)' : '#3b82f6'}` 
+            : `1px solid transparent`,
+          bgcolor: isSelected 
+            ? (isDark ? 'rgba(59,130,246,0.1)' : 'rgba(59,130,246,0.05)') 
+            : 'transparent',
+          '&.Mui-selected:hover': { 
+            bgcolor: isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.08)' 
+          },
+          '&:hover': {
+            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+          }
+        }}
+      >
+        <ListItemAvatar>
+          <Avatar sx={{ 
+            bgcolor: isSelected ? 'primary.main' : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'), 
+            color: isSelected ? '#fff' : 'primary.main',
+            fontWeight: 900, 
+            fontSize: '0.75rem',
+            boxShadow: isSelected ? '0 4px 12px rgba(59,130,246,0.3)' : 'none',
+          }}>
+            {initials}
+          </Avatar>
+        </ListItemAvatar>
+        <ListItemText
+          primary={
+            <Typography variant="body2" sx={{ fontWeight: 800 }}>
+              {patient.name}
+            </Typography>
+          }
+          secondary={
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, opacity: 0.6 }}>ID:</Typography>
+              <Typography variant="caption" sx={{ fontWeight: 900, color: 'primary.main', fontSize: '0.65rem' }}>{patient.id.substring(0, 8)}...</Typography>
+            </Box>
+          }
+        />
+      </ListItemButton>
+    </ListItem>
+  );
+});
+
+PatientListItem.displayName = 'PatientListItem';

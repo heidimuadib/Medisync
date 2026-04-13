@@ -1058,8 +1058,10 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     }
     
     let parsedIcdCodes = diagnosis_icd_codes;
-    if (typeof diagnosis_icd_codes === 'string') {
+    if (typeof diagnosis_icd_codes === 'string' && diagnosis_icd_codes.trim() !== '') {
       try { parsedIcdCodes = JSON.parse(diagnosis_icd_codes); } catch (e) { parsedIcdCodes = []; }
+    } else if (!diagnosis_icd_codes) {
+      parsedIcdCodes = [];
     }
 
     // Only create NEW if vitals_id NOT provided AND vitals object HAS actual data
@@ -1128,7 +1130,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
         currentCaseId, patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), visit_time || null, chief_complaint || '',
         subjective || '', objective || '', assessment || '',
         plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
-        finalDiagnosis, JSON.stringify(parsedIcdCodes || []), attachmentUrls || [], follow_up_date || null
+        finalDiagnosis, parsedIcdCodes || [], attachmentUrls || [], follow_up_date || null
       ]
     );
 
@@ -1191,8 +1193,18 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     res.status(201).json(record);
   } catch (error: any) {
     await client.query('ROLLBACK');
-    console.error('Error in addPatientMedicalRecord:', error);
-    res.status(500).json({ message: 'Failed to add medical record', error: error.message });
+    console.error('❌ Error in addPatientMedicalRecord:', {
+      error: error.message,
+      stack: error.stack,
+      patientId: req.params.patientId,
+      doctorUserId: (req as any).user?.id,
+      body: req.body
+    });
+    res.status(500).json({ 
+      message: 'Failed to add medical record', 
+      error: error.message,
+      detail: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
   } finally {
     client.release();
   }

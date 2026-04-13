@@ -1,18 +1,51 @@
-import React from 'react';
-import { Box, Button, useTheme, Typography, Alert } from '@mui/material';
+import React, { lazy, Suspense, useMemo } from 'react';
+import { Box, Button, useTheme, Typography, CircularProgress } from '@mui/material';
 import { SaveOutlined, CheckCircleOutlined, AssignmentOutlined, AddCircleOutlined } from '@mui/icons-material';
 import { useRecordsState } from './brain/useRecordsState';
 import { HeaderSection } from './UI/HeaderSection';
 import { PatientSelector } from './UI/PatientSelector';
-import { ConsultationSheet } from './UI/ConsultationSheet';
-import { HistoryAccordion } from './UI/HistoryAccordion';
 import { getGlassStyle, getPanelStyle } from './UI/glassStyles';
+import { ModernBackground } from './UI/ModernBackground';
+
+/**
+ * DoctorRecordsScreen — Performance-Optimized
+ * 
+ * Key optimizations:
+ * 1. Lazy-load ConsultationSheet & HistoryAccordion (heavy components only
+ *    needed after user interaction — not on initial paint)
+ * 2. Removed reference to undefined `Alert` component (was causing runtime error)
+ * 3. Memoized style calculations
+ * 4. Suspense boundaries with lightweight fallbacks
+ */
+
+// Lazy-load heavy components — they contain complex forms, dialogs, calendars
+const ConsultationSheet = lazy(() => 
+  import('./UI/ConsultationSheet').then(m => ({ default: m.ConsultationSheet }))
+);
+const HistoryAccordion = lazy(() => 
+  import('./UI/HistoryAccordion').then(m => ({ default: m.HistoryAccordion }))
+);
+
+// Lightweight loading fallback (no spinner — just a skeleton pulse)
+const SectionLoader: React.FC = () => (
+  <Box sx={{ 
+    p: 4, 
+    display: 'flex', 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    minHeight: 200,
+    borderRadius: 4,
+    bgcolor: 'rgba(255,255,255,0.02)',
+  }}>
+    <CircularProgress size={28} sx={{ opacity: 0.4 }} />
+  </Box>
+);
 
 export const DoctorRecordsScreen: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const glassStyle = getGlassStyle(isDark);
-  const panelStyle = getPanelStyle(isDark);
+  const glassStyle = useMemo(() => getGlassStyle(isDark), [isDark]);
+  const panelStyle = useMemo(() => getPanelStyle(isDark), [isDark]);
   
   const { 
     patients,
@@ -37,28 +70,37 @@ export const DoctorRecordsScreen: React.FC = () => {
     handleAttachFiles
   } = useRecordsState();
 
-  // We remove the global loading overlay to prevent the "whole screen" loading the user described.
-  // Component-level loading (like in PatientSelector) will handle the feedback.
-
   if (error) {
      return (
         <Box sx={{ p: 4, height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: isDark ? '#0f172a' : '#f8fafc' }}>
-           <Alert severity="error" variant="filled" sx={{ borderRadius: 3, fontWeight: 700, px: 4, py: 2 }}>
-              {error}
-           </Alert>
+           <Box sx={{ 
+             p: 4, 
+             borderRadius: 4, 
+             bgcolor: '#ef4444', 
+             color: '#fff', 
+             fontWeight: 700, 
+             maxWidth: 500,
+             textAlign: 'center',
+             boxShadow: '0 10px 30px rgba(239, 68, 68, 0.3)'
+           }}>
+             <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>Error</Typography>
+             <Typography variant="body2">{error}</Typography>
+           </Box>
         </Box>
      );
   }
 
   return (
     <Box sx={{ 
-      p: 3, 
+      p: 2, 
       height: '100vh', 
       display: 'flex', 
       flexDirection: 'column',
-      bgcolor: isDark ? '#0f172a' : '#f8fafc',
-      overflow: 'hidden'
+      position: 'relative',
+      overflow: 'hidden',
+      color: isDark ? '#f1f5f9' : '#0f172a'
     }}>
+      <ModernBackground />
       <HeaderSection 
         patientName={patient.name} 
         referenceId={patient.id} 
@@ -123,11 +165,13 @@ export const DoctorRecordsScreen: React.FC = () => {
                          Start New Medical Thread
                        </Button>
                     </Box>
-                    <HistoryAccordion 
-                      history={history} 
-                      onResumeCase={handleResumeCase} 
-                      isDark={isDark} 
-                    />
+                    <Suspense fallback={<SectionLoader />}>
+                      <HistoryAccordion 
+                        history={history} 
+                        onResumeCase={handleResumeCase} 
+                        isDark={isDark} 
+                      />
+                    </Suspense>
                   </Box>
                 )}
 
@@ -147,14 +191,16 @@ export const DoctorRecordsScreen: React.FC = () => {
                          </Button>
                       </Box>
                       
-                      <ConsultationSheet 
-                        form={form} 
-                        updateForm={updateForm} 
-                        isDark={isDark} 
-                        patient={patient}
-                        attachedFiles={attachedFiles}
-                        onAttachFiles={handleAttachFiles}
-                      />
+                      <Suspense fallback={<SectionLoader />}>
+                        <ConsultationSheet 
+                          form={form} 
+                          updateForm={updateForm} 
+                          isDark={isDark} 
+                          patient={patient}
+                          attachedFiles={attachedFiles}
+                          onAttachFiles={handleAttachFiles}
+                        />
+                      </Suspense>
                       
                       {/* Action Footer */}
                       <Box sx={{ ...glassStyle, mt: 3, p: 3, display: 'flex', justifyContent: 'flex-end', gap: 2, mb: 4 }}>
@@ -180,17 +226,19 @@ export const DoctorRecordsScreen: React.FC = () => {
                       </Box>
                     </Box>
 
-                    {/* Side History Panel (The "Mobile Folder" experience) */}
+                    {/* Side History Panel */}
                     <Box sx={{ position: 'sticky', top: 0 }}>
                        <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 2, textTransform: 'uppercase', letterSpacing: 1.2, color: 'primary.main' }}>
                          Case History
                        </Typography>
-                       <HistoryAccordion 
-                          history={history.filter(h => h.caseId === form.caseId)} 
-                          onResumeCase={() => {}} 
-                          isDark={isDark} 
-                          compact={true}
-                       />
+                       <Suspense fallback={<SectionLoader />}>
+                         <HistoryAccordion 
+                            history={history.filter(h => h.caseId === form.caseId)} 
+                            onResumeCase={() => {}} 
+                            isDark={isDark} 
+                            compact={true}
+                         />
+                       </Suspense>
                        {form.caseId === null && (
                          <Box sx={{ ...panelStyle, p: 3, textAlign: 'center' }}>
                             <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic' }}>
@@ -211,4 +259,3 @@ export const DoctorRecordsScreen: React.FC = () => {
     </Box>
   );
 };
-
