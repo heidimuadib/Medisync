@@ -13,9 +13,19 @@ export const useDoctorAppointmentState = () => {
   const fetchAppointments = async () => {
     setLoading(true);
     try {
-      // Fetch all appointments for calendar and list
+      // Get first and last day of the currently viewed month
+      const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+      const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+      
+      const dateFrom = startOfMonth.toISOString().split('T')[0];
+      const dateTo = endOfMonth.toISOString().split('T')[0];
+
       const response = await api.get('/doctor/appointments', {
-        params: { limit: 1000 }
+        params: { 
+          dateFrom, 
+          dateTo,
+          limit: 500 
+        }
       });
       const rawAppointments = response.data.appointments || [];
       
@@ -42,7 +52,7 @@ export const useDoctorAppointmentState = () => {
         };
       });
 
-      console.log('🩺 [DOCTOR] Mapped Appointments Total:', mappedAppointments.length);
+      console.log(`🩺 [DOCTOR DEBUG] Found ${mappedAppointments.length} appointments for ${startOfMonth.toLocaleString('default', { month: 'long' })}.`);
       setAppointments(mappedAppointments);
     } catch (error) {
       console.error('❌ Failed to fetch doctor appointments:', error);
@@ -51,9 +61,12 @@ export const useDoctorAppointmentState = () => {
     }
   };
 
+  // Re-fetch whenever the month changes in the calendar/view
   useEffect(() => {
     fetchAppointments();
-    
+  }, [currentDate.getMonth(), currentDate.getFullYear()]);
+
+  useEffect(() => {
     socket.connect();
     const handleUpdate = () => fetchAppointments();
     
@@ -80,13 +93,13 @@ export const useDoctorAppointmentState = () => {
 
   // Compute stats based ONLY on the filtered day's appointments for accuracy in Queue view
   const stats = useMemo(() => {
-    // Show GLOBAL total in 'Total Schedule' for confirmation, but filtered counts for the rest
+    // Only count for the CURRENTLY SELECTED date so the UI feels consistent
     return {
-      total: appointments.length, 
+      total: filteredAppointments.length, 
       upcoming: filteredAppointments.filter(a => ['APPROVED', 'PENDING', 'SCHEDULED', 'RESCHEDULED'].includes(a.status)).length,
       completed: filteredAppointments.filter(a => a.status === 'COMPLETED').length,
     };
-  }, [filteredAppointments, appointments]);
+  }, [filteredAppointments]);
 
   // Initialize selectedId once filtered appointments are loaded
   useEffect(() => {
@@ -130,6 +143,8 @@ export const useDoctorAppointmentState = () => {
     }
   };
 
+  // Smart Date Focus removed to prevent bounce loops
+  
   return {
     viewMode,
     setViewMode,

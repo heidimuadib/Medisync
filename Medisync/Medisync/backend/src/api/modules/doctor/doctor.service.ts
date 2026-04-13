@@ -80,6 +80,7 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
     LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
+    LEFT JOIN latest_patient_vitals lpv ON p.id = lpv.patient_id
     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE 
       AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
     ORDER BY q.queue_number ASC`,
@@ -116,6 +117,19 @@ export const getDoctorQueue = async (doctorUserId: string) => {
       address: row.address,
       primaryUserFirstName: row.primary_user_first_name,
       primaryUserLastName: row.primary_user_last_name,
+      // Pass triage vitals
+      vitals: {
+        weight: row.weight_kg,
+        height: row.height_cm,
+        sys: row.systolic_bp,
+        dia: row.diastolic_bp,
+        hr: row.heart_rate_bpm,
+        rr: row.respiratory_rate_bpm,
+        temp: row.temperature_c,
+        spo2: row.oxygen_saturation_pct,
+        bmi: row.bmi,
+        vitalId: row.vital_id
+      }
     },
     // Add other expected fields for UI compatibility
     queueNumber: row.queue_number,

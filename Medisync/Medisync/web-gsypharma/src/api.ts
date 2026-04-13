@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Creating an axios instance pointing to your Node.js/PostgreSQL backend
 export const api = axios.create({
-  baseURL: 'https://gsy-pharma.onrender.com/api', // Production backend on Render
+  baseURL: import.meta.env.VITE_API_URL || 'https://gsy-pharma.onrender.com/api', // Production backend on Render
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',

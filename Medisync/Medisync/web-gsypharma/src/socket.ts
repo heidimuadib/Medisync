@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = 'https://gsy-pharma.onrender.com';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://gsy-pharma.onrender.com';
 
 export const socket = io(SOCKET_URL, {
   autoConnect: false,

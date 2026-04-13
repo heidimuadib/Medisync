@@ -1,13 +1,14 @@
-﻿import React, { useContext, useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Box, Typography, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, useTheme, IconButton, Tooltip } from '@mui/material';
-import { LayoutDashboard, Users, User, LogOut, Sun, Moon, ChevronLeft, ChevronRight, Stethoscope, Calendar } from 'lucide-react';
+import { LayoutDashboard, Users, User, LogOut, Sun, Moon, ChevronLeft, ChevronRight, Stethoscope, Calendar, FileText } from 'lucide-react';
 import { ColorModeContext } from '../../ThemeContext';
 
 const navItems = [
   { path: '/doctor/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
   { path: '/doctor/appointments', label: 'Appointments', icon: <Calendar size={20} /> },
   { path: '/doctor/queue', label: 'Queue Status', icon: <Users size={20} /> },
+  { path: '/doctor/records', label: 'Medical Records', icon: <FileText size={20} /> },
   { path: '/doctor/profile', label: 'My Profile', icon: <User size={20} /> },
 ];
 
