@@ -493,7 +493,7 @@ router.get('/patients', protect, async (req: any, res: any) => {
   try {
     const { page = 1, limit = 50, search } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
-    const maxLimit = Math.min(Number(limit), 100);
+    const maxLimit = Math.min(Number(limit), 1000);
 
     let query = `
       SELECT 

@@ -84,8 +84,23 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
         ? `/conversations?selectedStaffId=${selectedStaff.id}` 
         : '/conversations';
 
-      const { data } = await api.get(endpoint);
-      const mapped: Conversation[] = (data || []).map((c: any) => ({
+      let patientsPromise = Promise.resolve({ data: { patients: [] } });
+      if (userRole === 'DOCTOR' && selectedStaff) {
+         // Pass a very high limit to ensure we get all patients for the doctor's directory
+         patientsPromise = api.get('/users/patients?limit=1000&page=1');
+      } else if (userRole === 'STAFF') {
+         patientsPromise = api.get('/users/patients?limit=1000&page=1');
+      }
+
+      const [convoRes, patRes] = await Promise.all([
+        api.get(endpoint).catch(err => { console.error('Convo fetch error:', err); return { data: [] }; }),
+        patientsPromise.catch(err => { console.error('Patient fetch error:', err); return { data: { patients: [] } }; })
+      ]);
+      
+      console.log('[DEBUG] convoRes:', convoRes.data);
+      console.log('[DEBUG] patRes:', patRes.data);
+
+      const activeConvos = (convoRes.data || []).map((c: any) => ({
         id: c.id,
         email: c.email,
         role: c.role || 'PATIENT',
@@ -103,7 +118,45 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
         sentViaStaffId: c.sentViaStaffId ?? c.sent_via_staff_id,
         unreadCount: c.unreadCount || 0,
       }));
-      setConversations(mapped);
+
+      // Merge base patients that don't have active conversations
+      const allPatients = (patRes.data?.patients || []).map((p: any) => ({
+        id: p.id,
+        email: p.email,
+        role: 'PATIENT' as UserRole,
+        name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unknown',
+        first_name: p.first_name || '',
+        last_name: p.last_name || '',
+        profile_picture_url: p.profile_picture_url,
+        lastMessage: '',
+        lastMessageTime: null,
+        unreadCount: 0,
+      }));
+
+      const mergedMap = new Map<string, Conversation>();
+      allPatients.forEach(p => mergedMap.set(p.id, p));
+      activeConvos.forEach(c => {
+         const existing = mergedMap.get(c.id);
+         if (existing) {
+            mergedMap.set(c.id, { ...existing, ...c });
+         } else {
+            mergedMap.set(c.id, c);
+         }
+      });
+      
+      console.log('[DEBUG] mergedMap size:', mergedMap.size);
+
+      // Sort by last message time, then alphabetical
+      const finalArray = Array.from(mergedMap.values()).sort((a, b) => {
+         if (a.lastMessageTime && b.lastMessageTime) {
+            return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
+         }
+         if (a.lastMessageTime) return -1;
+         if (b.lastMessageTime) return 1;
+         return a.name.localeCompare(b.name);
+      });
+
+      setConversations(finalArray);
       setLoading(false);
     } catch (err) {
       console.error('[Messaging] Failed to fetch conversations:', err);
@@ -238,7 +291,7 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
       list = list.filter(c => c.role === 'PATIENT');
     } else if (userRole === 'DOCTOR') {
       if (!selectedStaff) return []; 
-      list = list.filter(c => c.role === 'PATIENT' && String(c.sentViaStaffId) === String(selectedStaff.id));
+      list = list.filter(c => c.role === 'PATIENT' && (!c.lastMessage || String(c.sentViaStaffId) === String(selectedStaff.id)));
     }
 
     // Role filter tabs
