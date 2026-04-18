@@ -356,7 +356,10 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
 
     socket.connect();
 
-    // Joint socket room if doctor selects staff
+    // EVERY user must join their own personal room to receive messages addressed to them
+    socket.emit('join', { room: `user:${currentUserId}` });
+    
+    // If a doctor has selected a staff, they also join the staff's room to see those messages
     if (userRole === 'DOCTOR' && selectedStaff) {
       socket.emit('join', { room: `user:${selectedStaff.id}` });
     }
@@ -365,9 +368,12 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
       // Very basic filtering: if it belongs to the active thread, add it directly.
       if (data && activeConvoIdRef.current) {
         // Also handle team visibility
-        const isMine = data.sender_id === currentUserId;
-        const isFromActive = data.sender_id === activeConvoIdRef.current;
-        const isToActive = data.recipientId === activeConvoIdRef.current || data.recipient_id === activeConvoIdRef.current;
+        const sid = data.sender_id || data.senderId;
+        const rid = data.recipient_id || data.recipientId || data.receiverId;
+
+        const isMine = sid === currentUserId;
+        const isFromActive = sid === activeConvoIdRef.current;
+        const isToActive = rid === activeConvoIdRef.current;
 
         const passesStaffCheck = userRole !== 'DOCTOR' || !selectedStaff || String(data.sentViaStaffId || data.sent_via_staff_id) === String(selectedStaff.id);
 
