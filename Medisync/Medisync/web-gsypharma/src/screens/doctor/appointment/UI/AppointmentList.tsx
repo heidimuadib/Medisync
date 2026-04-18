@@ -1,7 +1,7 @@
 import React from 'react';
-import { Box, Typography, Avatar, Chip, alpha, Grid, Stack } from '@mui/material';
-import { Clock, Calendar } from 'lucide-react';
-import { type DoctorAppointment, STATUS_UI_CONFIG } from '../brain/types';
+import { Box, Typography, Grid } from '@mui/material';
+import { Calendar } from 'lucide-react';
+import { type DoctorAppointment } from '../brain/types';
 import { getSubtle } from './glassStyles';
 
 interface Props {
@@ -17,22 +17,22 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
   const subtle = (o: number) => getSubtle(isDark, o);
 
   return (
-    <Box 
-      sx={{ 
-        flex: 1, 
-        overflowY: 'auto', 
-        pr: 1, 
+    <Box
+      sx={{
+        flex: 1,
+        overflowY: 'auto',
+        pr: 1,
         pb: 4,
-        '&::-webkit-scrollbar': { width: 5 }, 
-        '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.12), borderRadius: 10 } 
+        '&::-webkit-scrollbar': { width: 5 },
+        '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.12), borderRadius: 10 }
       }}
     >
       {appointments.length === 0 ? (
-        <Box sx={{ 
-          p: 6, 
-          textAlign: 'center', 
-          borderRadius: 5, 
-          bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', 
+        <Box sx={{
+          p: 6,
+          textAlign: 'center',
+          borderRadius: 5,
+          bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
           border: `2px dashed ${subtle(0.1)}`,
           display: 'flex',
           flexDirection: 'column',
@@ -47,7 +47,7 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
       ) : (
         <Grid container spacing={1.5}>
           {appointments.map((apt) => (
-            <AppointmentCard 
+            <AppointmentCard
               key={apt.id}
               apt={apt}
               isSelected={selectedId === apt.id}
