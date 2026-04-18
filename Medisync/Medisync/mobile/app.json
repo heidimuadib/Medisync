@@ -48,7 +48,6 @@
         "android.permission.BLUETOOTH"
       ]
     },
-    "web": {},
     "plugins": [
       "expo-secure-store",
       [

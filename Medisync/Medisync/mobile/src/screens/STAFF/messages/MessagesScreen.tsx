@@ -8,7 +8,7 @@ import { useChat } from '../../shared_chat_messages/hooks/useChat';
 import { invalidateContactsCache } from '../../shared_chat_messages/services/contacts.service';
 import MessagesLayout from '../../shared_chat_messages/ui/chat/MessagesLayout';
 import ChatLayout from '../../shared_chat_messages/ui/chat/ChatLayout';
-import { useWebNav } from '../../../navigation/web/WebNavContext';
+
 
 interface StaffMessagesScreenProps {
   onNavigateToCall?: (contactId: string, contactName: string) => void;
@@ -28,7 +28,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
   }
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const { selectedContact, setSelectedContact } = useWebNav();
+  const [selectedContact, setSelectedContact] = useState<any>(null);
 
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact

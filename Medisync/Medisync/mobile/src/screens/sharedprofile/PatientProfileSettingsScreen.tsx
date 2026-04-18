@@ -15,11 +15,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { usePatient } from '../../context/PatientContext';
-import { useWebNav } from '../../navigation/web/WebNavContext';
+
 import { useAppointmentSocket } from '../shared_appointments/hooks';
-import Input from '../lsmobileandweb/sharedUI/components/Input';
-import Button from '../lsmobileandweb/sharedUI/components/Button';
-import PhilippineAddressSelector from '../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
+import Input from '../auth/sharedUI/components/Input';
+import Button from '../auth/sharedUI/components/Button';
+import PhilippineAddressSelector from '../auth/sharedUI/components/PhilippineAddressSelector';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/networkConfig';
@@ -156,8 +156,7 @@ function parseAddress(address: string) {
 }
 
 export default function PatientProfileSettingsScreen(props: any) {
-  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
-  const webNav = useWebNav();
+  const navigation = useNavigation() as any;
   const route = Platform.OS !== 'web' ? (useRoute() as any) : (props?.route || { params: {} });
   const { user, setUserState, refreshUser } = useAuth();
   const { addPatient, loadPatients, updatePatient } = usePatient();
@@ -351,8 +350,6 @@ export default function PatientProfileSettingsScreen(props: any) {
         Alert.alert('Success', 'Family member added successfully!');
         if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
           navigation.goBack();
-        } else if (webNav) {
-          webNav.setActiveScreen('profile-family');
         }
       } else if (patientId) {
         // 🔥 FIX: Updating existing patient (family member)
@@ -371,8 +368,6 @@ export default function PatientProfileSettingsScreen(props: any) {
         Alert.alert('Success', 'Patient information updated successfully!');
         if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
           navigation.goBack();
-        } else if (webNav) {
-          webNav.setActiveScreen('profile-family');
         }
       } else {
         // Updating existing user profile
@@ -403,8 +398,6 @@ export default function PatientProfileSettingsScreen(props: any) {
         Alert.alert('Success', 'Profile updated successfully!');
         if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
           navigation.goBack();
-        } else if (webNav) {
-          webNav.setActiveScreen('profile');
         }
       }
     } catch (error: any) {
@@ -633,8 +626,6 @@ const RelationshipPickerModal = ({
             onPress={() => {
               if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
                 navigation.goBack();
-              } else if (webNav) {
-                webNav.setActiveScreen('profile');
               }
             }}
           >

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { RadioButton } from 'react-native-paper';
 import { getApiUrl } from '../../utils/networkConfig';
-import PhilippineAddressSelector from '../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
+import PhilippineAddressSelector from '../auth/sharedUI/components/PhilippineAddressSelector';
 import { appointmentTheme, roleThemes } from '../shared_appointments/theme';
 import PatientSearch from './parts/EmailCheck';
 import RelationSelection from './parts/RelationSelection';

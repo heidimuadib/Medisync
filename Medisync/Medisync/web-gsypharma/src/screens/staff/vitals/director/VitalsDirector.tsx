@@ -1,127 +1,236 @@
-import React from 'react';
-import { Box, Grid, Stack, Typography, TextField, Button, Avatar, Divider, useTheme } from '@mui/material';
-import { Activity, Thermometer, Droplets, Heart, Save, History, Search } from 'lucide-react';
-import { useVitalsState } from '../brain/useVitalsState';
-import { getGlassStyle, getSubtle } from '../UI/glassStyles';
+import React, { useState } from 'react';
+import {
+  Box, useTheme, useMediaQuery, Drawer, IconButton,
+  Typography, Alert, Snackbar, Slide, AppBar, Toolbar,
+  Divider
+} from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
+import CloseIcon from '@mui/icons-material/Close';
+import { useVitalsState, type VitalsPatient } from '../brain/useVitalsState';
+import PatientListPanel from '../UI/PatientListPanel';
+import VitalsInputPanel from '../UI/VitalsInputPanel';
+import VitalsHistoryPanel from '../UI/VitalsHistoryPanel';
 
-export const VitalsDirector: React.FC = () => {
+// ─── Static background ───────────────────────────────────────────────
+const VitalsBackground: React.FC<{ isDark: boolean }> = React.memo(({ isDark }) => (
+  <Box sx={{
+    position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
+    bgcolor: isDark ? '#060b16' : '#f0f4f8',
+    backgroundImage: isDark
+      ? 'radial-gradient(ellipse 70% 50% at 15% 25%, rgba(59,130,246,0.09) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 80% 70%, rgba(139,92,246,0.07) 0%, transparent 55%)'
+      : 'radial-gradient(ellipse 70% 50% at 15% 25%, rgba(59,130,246,0.04) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 80% 70%, rgba(139,92,246,0.03) 0%, transparent 55%)',
+  }} />
+));
+
+const SIDEBAR_WIDTH = 300;
+
+// ─── Director ────────────────────────────────────────────────────────
+const VitalsDirector: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const glass = getGlassStyle(isDark);
-  const subtle = (o: number) => getSubtle(isDark, o);
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const {
-    searchQuery,
-    setSearchQuery,
-    vitalsForm,
-    handleInputChange,
-    handleSave,
-    history
+    patients, selectedPatient, handleSelectPatient,
+    searchQuery, setSearchQuery,
+    patientsLoading, historyLoading, saving, toast,
+    vitalsForm, bmi, bmiStatus,
+    handleInputChange, handleSave, handleClear,
+    history, historyFilter, setHistoryFilter,
   } = useVitalsState();
 
+  const handlePatientSelect = (patient: VitalsPatient) => {
+    handleSelectPatient(patient);
+    if (isMobile) setDrawerOpen(false);
+  };
+
+
+
+  // ── Sidebar content (shared between permanent + drawer) ──────────
+  const sidebarContent = (
+    <PatientListPanel
+      patients={patients}
+      selectedId={selectedPatient?.id ?? null}
+      onSelect={handlePatientSelect}
+      search={searchQuery}
+      onSearchChange={setSearchQuery}
+      loading={patientsLoading}
+      isDark={isDark}
+    />
+  );
+
   return (
-    <Box sx={{ p: 4, height: '100vh', display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {/* Header */}
-      <Box>
-        <Typography variant="h3" sx={{ fontWeight: 900, letterSpacing: -2 }}>Vitals Entry</Typography>
-        <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>GSY Pharma Clinical Data Capture</Typography>
+    <Box sx={{
+      position: 'relative',
+      flex: 1,
+      minHeight: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      zIndex: 1,
+    }}>
+      <VitalsBackground isDark={isDark} />
+
+      {/* ── Mobile AppBar ── */}
+      {isMobile && (
+        <AppBar position="static" elevation={0} sx={{
+          bgcolor: isDark ? 'rgba(6,11,22,0.95)' : 'rgba(255,255,255,0.95)',
+          borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)'}`,
+          backdropFilter: 'blur(12px)',
+          flexShrink: 0,
+        }}>
+          <Toolbar sx={{ gap: 1.5 }}>
+            <IconButton edge="start" onClick={() => setDrawerOpen(true)} sx={{ color: 'text.primary' }}>
+              <MenuIcon />
+            </IconButton>
+            <MonitorHeartIcon sx={{ color: 'primary.main', fontSize: 22 }} />
+            <Typography variant="h6" sx={{ fontWeight: 900, color: 'text.primary', flex: 1 }}>
+              Vitals Entry
+            </Typography>
+            {selectedPatient && (
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+                {selectedPatient?.name?.split(' ')[0]}
+              </Typography>
+            )}
+          </Toolbar>
+        </AppBar>
+      )}
+
+      {/* ── Main Layout ── */}
+      <Box sx={{
+        flex: 1,
+        display: 'flex',
+        overflow: 'hidden',
+        position: 'relative',
+        zIndex: 1,
+      }}>
+        {/* Desktop permanent sidebar */}
+        {!isMobile && (
+          <Box sx={{
+            width: SIDEBAR_WIDTH,
+            flexShrink: 0,
+            height: '100%',
+            borderRadius: '16px 0 0 16px',
+            overflow: 'hidden',
+            boxShadow: isDark
+              ? '4px 0 24px rgba(0,0,0,0.4)'
+              : '4px 0 24px rgba(0,0,0,0.06)',
+          }}>
+            {sidebarContent}
+          </Box>
+        )}
+
+        {/* Mobile drawer */}
+        {isMobile && (
+          <Drawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            slotProps={{
+              paper: {
+                sx: {
+                  width: '85vw', maxWidth: 320,
+                  bgcolor: isDark ? '#0f172a' : '#fff',
+                  backgroundImage: 'none',
+                }
+              }
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)'}` }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Patients</Typography>
+              <IconButton onClick={() => setDrawerOpen(false)} size="small"><CloseIcon /></IconButton>
+            </Box>
+            <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              {sidebarContent}
+            </Box>
+          </Drawer>
+        )}
+
+        {/* ── Right Panel: Input + History ── */}
+        <Box sx={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          borderRadius: isMobile ? 0 : '0 16px 16px 0',
+          bgcolor: isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.92)',
+          backdropFilter: 'blur(20px)',
+          boxShadow: isDark
+            ? '0 8px 40px rgba(0,0,0,0.5)'
+            : '0 8px 40px rgba(0,0,0,0.1)',
+          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.8)'}`,
+        }}>
+          {/* Desktop Header */}
+          {!isMobile && (
+            <Box sx={{
+              px: 3, py: 2, flexShrink: 0,
+              display: 'flex', alignItems: 'center', gap: 1.5,
+              borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+            }}>
+              <MonitorHeartIcon sx={{ color: 'primary.main', fontSize: 22 }} />
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 900, lineHeight: 1.2 }}>Vitals Entry</Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  GSY Pharma Clinical Operations
+                </Typography>
+              </Box>
+
+            </Box>
+          )}
+
+          {/* Single scrollable area for Input + History */}
+          <Box sx={{ 
+            flex: 1, 
+            overflowY: 'auto', 
+            '&::-webkit-scrollbar': { width: 4 }, 
+            '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 } 
+          }}>
+            <VitalsInputPanel
+              patient={selectedPatient}
+              form={vitalsForm}
+              bmi={bmi}
+              bmiStatus={bmiStatus}
+              onChange={handleInputChange}
+              onSave={handleSave}
+              onClear={handleClear}
+              saving={saving}
+              isDark={isDark}
+            />
+            <Divider sx={{ borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }} />
+            <VitalsHistoryPanel
+              history={history}
+              loading={historyLoading}
+              filter={historyFilter}
+              onFilterChange={setHistoryFilter}
+              isDark={isDark}
+            />
+          </Box>
+        </Box>
       </Box>
 
-      <Grid container spacing={4} sx={{ flex: 1, minHeight: 0 }}>
-        {/* Left: Input Form */}
-        <Grid xs={12} lg={7} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ ...glass, p: 4, flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <Stack spacing={4}>
-              {/* Patient Lookup */}
-              <Box>
-                <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5 }}>PATIENT SELECTION</Typography>
-                <TextField 
-                  fullWidth
-                  placeholder="Scan QR or Search Patient ID..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  InputProps={{
-                    startAdornment: <Search size={20} style={{ marginRight: 12, opacity: 0.5 }} />,
-                    sx: { borderRadius: 3, bgcolor: subtle(0.04), border: 'none', mt: 1.5 }
-                  }}
-                />
-              </Box>
-
-              <Divider sx={{ borderStyle: 'dashed' }} />
-
-              {/* Vitals Grid */}
-              <Box>
-                <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>CLINICAL PARAMETERS</Typography>
-                <Grid container spacing={3}>
-                  <Grid xs={12} sm={6}>
-                    <TextField 
-                      fullWidth label="Blood Pressure (mmHg)" placeholder="120/80" 
-                      value={vitalsForm.bp} onChange={(e) => handleInputChange('bp', e.target.value)}
-                      InputProps={{ startAdornment: <Activity size={18} style={{ marginRight: 8, color: '#3b82f6' }} /> }}
-                    />
-                  </Grid>
-                  <Grid xs={12} sm={6}>
-                    <TextField 
-                      fullWidth label="Pulse Rate (BPM)" placeholder="72" 
-                      value={vitalsForm.pulse} onChange={(e) => handleInputChange('pulse', e.target.value)}
-                      InputProps={{ startAdornment: <Heart size={18} style={{ marginRight: 8, color: '#ef4444' }} /> }}
-                    />
-                  </Grid>
-                  <Grid xs={12} sm={6}>
-                    <TextField 
-                      fullWidth label="Temperature (°C)" placeholder="36.5" 
-                      value={vitalsForm.temp} onChange={(e) => handleInputChange('temp', e.target.value)}
-                      InputProps={{ startAdornment: <Thermometer size={18} style={{ marginRight: 8, color: '#f59e0b' }} /> }}
-                    />
-                  </Grid>
-                  <Grid xs={12} sm={6}>
-                    <TextField 
-                      fullWidth label="Oxygen SpO2 (%)" placeholder="98" 
-                      value={vitalsForm.spo2} onChange={(e) => handleInputChange('spo2', e.target.value)}
-                      InputProps={{ startAdornment: <Droplets size={18} style={{ marginRight: 8, color: '#06b6d4' }} /> }}
-                    />
-                  </Grid>
-                </Grid>
-              </Box>
-
-              <Button 
-                variant="contained" 
-                startIcon={<Save size={20} />}
-                onClick={handleSave}
-                sx={{ 
-                  py: 2, borderRadius: 3, fontWeight: 900, bgcolor: 'primary.main',
-                  boxShadow: '0 8px 32px rgba(59,130,246,0.3)', mt: 2
-                }}>
-                RECORD VITALS
-              </Button>
-            </Stack>
-          </Box>
-        </Grid>
-
-        {/* Right: History Feed */}
-        <Grid xs={12} lg={5} sx={{ height: '100%' }}>
-            <Box sx={{ ...glass, p: 4, height: '100%', display: 'flex', flexDirection: 'column' }}>
-               <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 3, display: 'flex', alignItems: 'center', gap: 1 }}>
-                 <History size={16} /> RECENT CAPTURES
-               </Typography>
-               <Stack spacing={2.5} sx={{ overflowY: 'auto', flex: 1, pr: 1 }}>
-                 {history.map(record => (
-                   <Box key={record.id} sx={{ p: 2, borderRadius: 3, bgcolor: subtle(0.03), border: `1px solid ${subtle(0.04)}` }}>
-                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                         <Box>
-                           <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{record.patientName}</Typography>
-                           <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Ticket: {record.ticketNumber} • {record.timestamp}</Typography>
-                         </Box>
-                         <Typography variant="body2" sx={{ fontWeight: 900, color: 'primary.main' }}>{record.bloodPressure}</Typography>
-                      </Stack>
-                   </Box>
-                 ))}
-               </Stack>
-            </Box>
-        </Grid>
-      </Grid>
+      {/* ── Toast Notification ── */}
+      <Snackbar
+        open={!!toast}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        slots={{ transition: Slide as any }}
+        sx={{ zIndex: 9999 }}
+      >
+        <Alert
+          severity={toast?.type || 'success'}
+          variant="filled"
+          sx={{
+            borderRadius: 3, fontWeight: 700,
+            boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
+            '& .MuiAlert-icon': { alignItems: 'center' }
+          }}
+        >
+          {toast?.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };
 
 export default VitalsDirector;
+

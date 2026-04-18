@@ -15,9 +15,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import Input from '../lsmobileandweb/sharedUI/components/Input';
+import Input from '../auth/sharedUI/components/Input';
 import { useAuth } from '../../context/AuthContext';
-import { useWebNav } from '../../navigation/web/WebNavContext';
+
 import { useToast } from '../../context/ToastContext';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/networkConfig';
@@ -136,8 +136,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 export default function SecurityScreen() {
-  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
-  const webNav = useWebNav();
+  const navigation = useNavigation() as any;
   const { user } = useAuth();
   const { showToast } = useToast();
   
@@ -264,8 +263,6 @@ export default function SecurityScreen() {
             onPress={() => {
               if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
                 navigation.goBack();
-              } else if (webNav) {
-                webNav.setActiveScreen('profile');
               }
             }}
           >

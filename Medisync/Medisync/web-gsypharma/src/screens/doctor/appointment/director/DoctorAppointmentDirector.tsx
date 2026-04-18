@@ -10,7 +10,9 @@ import { SummaryBoard } from '../UI/SummaryBoard';
 import { AppointmentList } from '../UI/AppointmentList';
 import { ConsultationPanel } from '../UI/ConsultationPanel';
 import { DoctorCalendar } from '../UI/DoctorCalendar';
-import { getDoctorGlassStyle, getSubtle } from '../UI/glassStyles';
+import { AppointmentBackground } from '../UI/AppointmentBackground';
+import { DoctorAppointmentMultiModal } from '../UI/DoctorAppointmentMultiModal';
+import { getSubtle } from '../UI/glassStyles';
 
 export const DoctorAppointmentDirector: React.FC = () => {
   const theme = useTheme();
@@ -27,6 +29,12 @@ export const DoctorAppointmentDirector: React.FC = () => {
     setSelectedId,
     selectedAppointment,
     stats,
+    filterMode,
+    setFilterMode,
+    isModalOpen,
+    setIsModalOpen,
+    focusedDate,
+    setFocusedDate,
     handleStartConsultation,
     handleEndConsultation,
     refresh
@@ -40,29 +48,85 @@ export const DoctorAppointmentDirector: React.FC = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
   };
 
+  const getListTitle = () => {
+    switch (filterMode) {
+      case 'UPCOMING': return 'Upcoming Appointments';
+      case 'COMPLETED': return 'Completed Sessions';
+      default: return "Today's Schedule";
+    }
+  };
+
+  // Helper to get appointments for a specific focused date in the modal
+  const getDailyAppointments = () => {
+    if (!focusedDate) return [];
+    const dateStr = `${focusedDate.getFullYear()}-${String(focusedDate.getMonth() + 1).padStart(2, '0')}-${String(focusedDate.getDate()).padStart(2, '0')}`;
+    return appointments.filter(a => a.date === dateStr);
+  };
+
   return (
-    <Box sx={{ p: 4, height: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <Box sx={{ 
+      minHeight: 'calc(100vh - 120px)',
+      display: 'flex',
+      flexDirection: 'column',
+      position: 'relative', 
+      maxWidth: 1600,
+      mx: 'auto',
+      width: '100%',
+      px: { xs: 1, sm: 2, md: 4 },
+      pb: 4,
+      boxSizing: 'border-box',
+      overflowX: 'hidden'
+    }}>
+      <AppointmentBackground />
+      
       {/* Header */}
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
+      <Stack 
+        direction={{ xs: 'column', sm: 'row' }} 
+        spacing={2}
+        sx={{ 
+          justifyContent: 'space-between', 
+          alignItems: { xs: 'flex-start', sm: 'center' }, 
+          mt: { xs: 1, md: 3 }, 
+          mb: 3 
+        }}
+      >
         <Box>
-           <Typography variant="h3" sx={{ fontWeight: 900, letterSpacing: -2 }}>Appointments</Typography>
-           <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600, mt: 0.5 }}>
+           <Typography variant="h4" sx={{ 
+             fontWeight: 950, 
+             letterSpacing: -1.5, 
+             fontFamily: 'Outfit, sans-serif',
+             fontSize: { xs: '1.75rem', md: '2.125rem' },
+             background: isDark ? 'linear-gradient(to bottom, #ffffff 0%, #94a3b8 100%)' : 'linear-gradient(to bottom, #1e293b 0%, #475569 100%)',
+             WebkitBackgroundClip: 'text',
+             WebkitTextFillColor: 'transparent',
+           }}>
+             Appointments
+           </Typography>
+           <Typography variant="body2" sx={{ 
+             color: 'primary.main', 
+             fontWeight: 800, 
+             mt: 0.5, 
+             textTransform: 'uppercase', 
+             letterSpacing: 1.5,
+             fontSize: '0.7rem',
+             opacity: 0.8
+           }}>
              {new Date().toLocaleDateString(undefined, { dateStyle: 'full' })}
            </Typography>
         </Box>
-        <Stack direction="row" spacing={1.5}>
+        <Stack direction="row" spacing={1} sx={{ width: { xs: '100%', sm: 'auto' }, justifyContent: { xs: 'flex-end', sm: 'flex-start' } }}>
           {viewMode === 'calendar' && (
-            <Stack direction="row" spacing={1} sx={{ mr: 2, alignItems: 'center', bgcolor: subtle(0.04), px: 1, borderRadius: 2 }}>
-              <IconButton size="small" onClick={handlePrevMonth}><ChevronLeft size={18} /></IconButton>
-              <Typography variant="body2" sx={{ fontWeight: 800, minWidth: 120, textAlign: 'center' }}>
-                {currentDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+            <Stack direction="row" spacing={1} sx={{ mr: 1, alignItems: 'center', bgcolor: subtle(0.04), px: 1, borderRadius: 2 }}>
+              <IconButton size="small" onClick={handlePrevMonth}><ChevronLeft size={16} /></IconButton>
+              <Typography variant="caption" sx={{ fontWeight: 800, minWidth: 100, textAlign: 'center' }}>
+                {currentDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
               </Typography>
-              <IconButton size="small" onClick={handleNextMonth}><ChevronRight size={18} /></IconButton>
+              <IconButton size="small" onClick={handleNextMonth}><ChevronRight size={16} /></IconButton>
             </Stack>
           )}
           <Tooltip title="Refresh Schedule">
             <IconButton onClick={refresh} sx={{ bgcolor: subtle(0.04), '&:hover': { bgcolor: subtle(0.08) } }}>
-              <RefreshCw size={20} />
+              <RefreshCw size={18} />
             </IconButton>
           </Tooltip>
           <Tooltip title={viewMode === 'queue' ? "Calendar View" : "Queue View"}>
@@ -74,32 +138,39 @@ export const DoctorAppointmentDirector: React.FC = () => {
                 '&:hover': { bgcolor: viewMode === 'calendar' ? 'primary.dark' : subtle(0.08) } 
               }}
              >
-              {viewMode === 'queue' ? <Calendar size={20} /> : <ListFilter size={20} />}
+              {viewMode === 'queue' ? <Calendar size={18} /> : <ListFilter size={18} />}
             </IconButton>
           </Tooltip>
         </Stack>
       </Stack>
 
-      <SummaryBoard stats={stats} isDark={isDark} />
+      <SummaryBoard 
+        stats={stats} 
+        activeFilter={filterMode}
+        onFilterChange={setFilterMode}
+        isDark={isDark} 
+      />
 
        {viewMode === 'queue' ? (
-        <Grid container spacing={4} sx={{ flex: 1, minHeight: 0 }}>
+        <Grid container spacing={3} sx={{ flex: 1, mt: 1, ml: 0, width: '100%' }}>
           {/* Left: List */}
-          <Grid xs={12} lg={4} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.2 }}>PATIENT QUEUE</Typography>
-               <ListFilter size={18} style={{ color: subtle(0.4) }} />
+          <Grid xs={12} lg={5} sx={{ display: 'flex', flexDirection: 'column', height: { lg: 'calc(100vh - 320px)' } }}>
+             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, px: 0.5 }}>
+               <Typography variant="caption" sx={{ fontWeight: 950, color: 'text.secondary', letterSpacing: 1.5, textTransform: 'uppercase' }}>{getListTitle()}</Typography>
+               <ListFilter size={14} style={{ opacity: 0.4 }} />
              </Stack>
-             <AppointmentList 
-               appointments={appointments} 
-               selectedId={selectedId} 
-               onSelect={setSelectedId} 
-               isDark={isDark} 
-             />
+             <Box sx={{ flex: 1, minHeight: 400, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <AppointmentList 
+                  appointments={appointments} 
+                  selectedId={selectedId} 
+                  onSelect={setSelectedId} 
+                  isDark={isDark} 
+                />
+             </Box>
           </Grid>
 
           {/* Right: Control Center */}
-          <Grid xs={12} lg={8} sx={{ height: '100%' }}>
+          <Grid xs={12} lg={7} sx={{ height: { lg: 'calc(100vh - 320px)' } }}>
              <ConsultationPanel 
                appointment={selectedAppointment} 
                onStart={handleStartConsultation} 
@@ -109,16 +180,36 @@ export const DoctorAppointmentDirector: React.FC = () => {
           </Grid>
         </Grid>
       ) : (
-        <DoctorCalendar 
-          currentDate={currentDate} 
-          appointments={appointments} 
-          onSelectDate={(d) => {
-            setCurrentDate(d);
-            setViewMode('queue'); // Zoom into the day's queue
-          }}
-          isDark={isDark} 
-        />
+        <Box sx={{ flex: 1, minHeight: 500, mt: 2 }}>
+          <DoctorCalendar 
+            currentDate={currentDate} 
+            appointments={appointments} 
+            onSelectDate={(d) => {
+              setFocusedDate(d);
+              setIsModalOpen(true);
+            }}
+            isDark={isDark} 
+          />
+        </Box>
       )}
+
+      {/* Staff-Style Daily List Modal */}
+      <DoctorAppointmentMultiModal 
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        date={focusedDate}
+        appointments={getDailyAppointments()}
+        onStartSession={(id) => {
+          handleStartConsultation(id);
+          setIsModalOpen(false);
+          setViewMode('queue'); // Jump to queue only when session is confirmed started
+        }}
+        onEndSession={(id) => {
+          handleEndConsultation(id);
+          setIsModalOpen(false);
+        }}
+        isDark={isDark}
+      />
     </Box>
   );
 };

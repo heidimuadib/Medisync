@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api from '../../../../api';
 import socket from '../../../../socket';
 import { type PatientRecord, type PastVisit, type ConsultationState, type ConsultationStatus, type MedicalCase, type ICDCode } from './recordsTypes';
@@ -57,12 +58,25 @@ const INITIAL_FORM: ConsultationState = {
 };
 
 export const useRecordsState = () => {
+  const [searchParams] = useSearchParams();
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [queueEntries, setQueueEntries] = useState<QueueEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string>('');
   const [search, setSearch] = useState('');
+  const [hasMore, setHasMore] = useState(true);
+  const [offset, setOffset] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const PAGE_SIZE = 15; // Reduced from 30 for faster initial paint
+
+  // Handle URL param for direct patient records access
+  useEffect(() => {
+    const idParam = searchParams.get('id');
+    if (idParam) {
+      setSelectedId(idParam);
+    }
+  }, [searchParams]);
   const [form, setForm] = useState<ConsultationState>(INITIAL_FORM);
   const [status, setStatus] = useState<ConsultationStatus>('IN_PROGRESS');
   const [history, setHistory] = useState<MedicalCase[]>([]);
@@ -84,7 +98,7 @@ export const useRecordsState = () => {
     try {
       if (!hasLoadedOnce) setLoading(true);
       const response = await api.get('/doctor/patients', {
-        params: { search: query, limit: 30 } // Reduced from 100
+        params: { search: query, limit: PAGE_SIZE, offset: 0 } // Start from 0 on fresh search
       });
       
       const rawPatients = response.data?.patients || [];
@@ -100,6 +114,8 @@ export const useRecordsState = () => {
       }));
 
       setPatients(mappedPatients);
+      setOffset(mappedPatients.length);
+      setHasMore(mappedPatients.length > 0 && mappedPatients.length >= PAGE_SIZE);
       
       // Only auto-select on first load
       if (!hasLoadedOnce && mappedPatients.length > 0) {
@@ -116,9 +132,39 @@ export const useRecordsState = () => {
   }, [hasLoadedOnce]); // Added hasLoadedOnce to dependencies
 
   const debouncedFetch = useMemo(
-    () => debounce((q: string) => fetchPatients(q), 500),
+    () => debounce((q: string) => fetchPatients(q), 600), // Increased from 500ms
     [fetchPatients]
   );
+
+  // Load more patients (pagination) — called by PatientSelector on scroll-to-bottom
+  const loadMorePatients = useCallback(async () => {
+    if (!hasMore || loading) return;
+    try {
+      const response = await api.get('/doctor/patients', {
+        params: { search, limit: PAGE_SIZE, offset }
+      });
+      const rawPatients = response.data?.patients || [];
+      const mappedPatients: PatientRecord[] = rawPatients.map((p: { id: string; fullName?: string; firstName?: string; lastName?: string; dateOfBirth?: string; gender?: 'Male' | 'Female' | 'Other'; bloodType?: string; allergies?: string[]; phoneNumber?: string; address?: string; }) => ({
+        id: p.id || 'N/A',
+        name: p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unknown Patient',
+        age: p.dateOfBirth ? (new Date().getFullYear() - new Date(p.dateOfBirth).getFullYear()) : 0,
+        gender: p.gender || 'Other',
+        bloodType: p.bloodType || 'Unknown',
+        allergies: p.allergies || [],
+        contact: p.phoneNumber || 'N/A',
+        address: p.address || 'N/A'
+      }));
+      setPatients(prev => {
+        const existingIds = new Set(prev.map(p => p.id));
+        const newUniquePatients = mappedPatients.filter(p => !existingIds.has(p.id));
+        return [...prev, ...newUniquePatients];
+      });
+      setOffset(prev => prev + mappedPatients.length);
+      setHasMore(mappedPatients.length > 0 && mappedPatients.length >= PAGE_SIZE);
+    } catch (err) {
+      console.error('Error loading more patients:', err);
+    }
+  }, [hasMore, loading, search, offset]);
 
   // ── FETCH HISTORY (with dedup guard) ──
   const fetchHistory = useCallback(async (patientId: string) => {
@@ -128,6 +174,7 @@ export const useRecordsState = () => {
     lastFetchedHistoryId.current = patientId;
 
     try {
+      setHistoryLoading(true);
       const response = await api.get(`/doctor/patients/${patientId}/medical-records`);
       const records = response.data?.records || [];
       const casesMap: Record<string, MedicalCase> = {};
@@ -191,8 +238,10 @@ export const useRecordsState = () => {
         casesMap[cId].visits.push(visit);
       });
       setHistory(Object.values(casesMap));
+      setHistoryLoading(false);
     } catch (err) {
       console.error('Error fetching history:', err);
+      setHistoryLoading(false);
     }
   }, []);
 
@@ -213,14 +262,14 @@ export const useRecordsState = () => {
 
   // ── INITIAL LOAD + SEARCH ──
   useEffect(() => {
-    if (search.length === 0 || search.length >= 3) {
+    // Initial fetch should be immediate, not debounced
+    if (!hasLoadedOnce) {
+      fetchPatients('');
+      fetchQueue();
+    } else if (search.length === 0 || search.length >= 3) {
       debouncedFetch(search);
     }
-    if (!hasLoadedOnce) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      fetchQueue();
-    }
-  }, [search, debouncedFetch, fetchQueue, hasLoadedOnce]);
+  }, [search, debouncedFetch, fetchQueue, hasLoadedOnce, fetchPatients]);
 
   // ── SOCKET EVENTS (debounced to batch rapid updates) ──
   useEffect(() => {
@@ -230,7 +279,7 @@ export const useRecordsState = () => {
     const debouncedSocketRefresh = debounce(() => {
       fetchPatients(search);
       fetchQueue();
-    }, 2000); // 2s debounce — socket events are batched
+    }, 3000); // 3s debounce — socket events are heavily batched
 
     socket.on('queue:updated', debouncedSocketRefresh);
     socket.on('appointment:updated', debouncedSocketRefresh);
@@ -420,6 +469,9 @@ export const useRecordsState = () => {
     handleSaveDraft,
     handleComplete,
     attachedFiles,
-    handleAttachFiles
+    handleAttachFiles,
+    loadMorePatients,
+    hasMore,
+    historyLoading
   };
 };

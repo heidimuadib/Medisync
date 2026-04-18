@@ -1432,8 +1432,9 @@ export const getAllPatients = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Only doctors can view all patients.' });
     }
 
-    const { search, page = 1, limit = 1000 } = req.query; // Fetch all, frontend will handle pagination
-    const offset = (Number(page) - 1) * Number(limit);
+    const { search, page, limit = 1000, offset: queryOffset } = req.query;
+    const limitNum = Number(limit);
+    const offsetNum = queryOffset ? Number(queryOffset) : (page ? (Number(page) - 1) * limitNum : 0);
 
     // Fetch ALL patients (primary and dependents) with primary patient info for dependents
     let query = `
@@ -1498,7 +1499,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
       LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}
     `;
     
-    queryParams.push(Number(limit), offset);
+    queryParams.push(limitNum, offsetNum);
 
     const result = await pool.query(query, queryParams);
 

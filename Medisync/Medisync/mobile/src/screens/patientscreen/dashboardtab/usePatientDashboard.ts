@@ -10,20 +10,12 @@ import { useSocket } from '../../../context/SocketContext';
 
 // Web navigation hook (only imported on web)
 let useNavigate: any = null;
-if (Platform.OS === 'web') {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    useNavigate = require('react-router-dom').useNavigate;
-  } catch (e) {
-    // react-router-dom not available
-  }
-}
 import { getApiUrl } from '../../../utils/networkConfig';
 import { secureStorage } from '../../../utils/secureStorage';
 import { queueService } from '../../shared_queueing/services/queue.service';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
 import { useQueueContext } from '../../shared_queueing/context/QueueContext';
-import { useWebNav } from '../../../navigation/web/WebNavContext';
+
 
 type ActionType = 'queue' | 'booking';
 type PendingAction = () => void | Promise<void>;
@@ -51,31 +43,10 @@ export function usePatientDashboard() {
   // Platform-aware navigation
   const nativeNavigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const webNavigate = Platform.OS === 'web' && useNavigate ? useNavigate() : null;
-  const { setActiveScreen } = useWebNav();
+
   
   const navigate = useCallback((screen: string, params?: any) => {
-    if (Platform.OS === 'web') {
-      const webRoutes: Record<string, any> = {
-        'Queue': 'queue',
-        'Appointments': 'appointments',
-        'Profile': 'profile',
-        'PatientProfileSettingsScreen': 'profile',
-        'PatientManagementScreen': 'home', // Or whatever screen handles this on web
-      };
-      
-      const targetScreen = webRoutes[screen] || screen.toLowerCase();
-      setActiveScreen(targetScreen);
-      
-      // If react-router-dom is present, also update the URL for consistency
-      if (webNavigate) {
-        const urlRoutes: Record<string, string> = {
-          'Queue': '/queue',
-          'Appointments': '/appointments',
-          'Profile': '/profile',
-        };
-        webNavigate(urlRoutes[screen] || `/${screen.toLowerCase()}`, { state: params });
-      }
-    } else if (nativeNavigation) {
+    if (nativeNavigation) {
       if (screen === 'Queue') {
         (nativeNavigation as any).navigate('Queue');
       } else if (screen === 'Appointments') {
@@ -88,7 +59,7 @@ export function usePatientDashboard() {
         (nativeNavigation as any).navigate(screen, params);
       }
     }
-  }, [nativeNavigation, webNavigate, setActiveScreen]);
+  }, [nativeNavigation]);
 
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();

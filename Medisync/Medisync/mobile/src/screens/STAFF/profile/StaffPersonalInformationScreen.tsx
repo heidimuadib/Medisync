@@ -16,13 +16,13 @@ import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
-import { useWebNav } from '../../../navigation/web/WebNavContext';
+
 import { useToast } from '../../../context/ToastContext';
 import { getApiUrl } from '../../../utils/networkConfig';
-import PhilippineAddressSelector from '../../../screens/lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
+import PhilippineAddressSelector from '../../../screens/auth/sharedUI/components/PhilippineAddressSelector';
 
 export default function StaffPersonalInformationScreen({ navigation }: any) {
-  const { navigateTo: webNavigate } = useWebNav();
+
   const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
 
@@ -156,9 +156,7 @@ export default function StaffPersonalInformationScreen({ navigation }: any) {
       showToast('Personal information updated successfully!', 'success');
       
       setTimeout(() => {
-        if (Platform.OS === 'web' && webNavigate) {
-          webNavigate('profile');
-        } else if (navigation?.goBack) {
+        if (navigation?.goBack) {
           navigation.goBack();
         }
       }, 1000);
@@ -179,9 +177,7 @@ export default function StaffPersonalInformationScreen({ navigation }: any) {
           <TouchableOpacity 
             style={styles.backBtn} 
             onPress={() => {
-              if (Platform.OS === 'web' && webNavigate) {
-                webNavigate('profile');
-              } else if (navigation?.goBack) {
+              if (navigation?.goBack) {
                 navigation.goBack();
               }
             }}

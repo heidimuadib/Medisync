@@ -1,19 +1,24 @@
-import { useState, useMemo, useEffect } from 'react';
-import { type DoctorAppointment, type AppointmentStatus } from './types';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { type DoctorAppointment } from './types';
 import api from '../../../../api';
 import socket from '../../../../socket';
 
 export const useDoctorAppointmentState = () => {
   const [viewMode, setViewMode] = useState<'queue' | 'calendar'>('queue');
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [filterMode, setFilterMode] = useState<'TODAY' | 'UPCOMING' | 'COMPLETED'>('TODAY');
   const [appointments, setAppointments] = useState<DoctorAppointment[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  
+  // Modal State for Staff-style monthly view
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [focusedDate, setFocusedDate] = useState<Date | null>(null);
 
-  const fetchAppointments = async () => {
+  const fetchAppointments = useCallback(async () => {
+    // Only show loading if we really need to fetch
     setLoading(true);
     try {
-      // Get first and last day of the currently viewed month
       const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
       const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
       
@@ -21,23 +26,21 @@ export const useDoctorAppointmentState = () => {
       const dateTo = endOfMonth.toISOString().split('T')[0];
 
       const response = await api.get('/doctor/appointments', {
-        params: { 
-          dateFrom, 
-          dateTo,
-          limit: 500 
-        }
+        params: { dateFrom, dateTo, limit: 500 }
       });
       const rawAppointments = response.data.appointments || [];
       
       const mappedAppointments: DoctorAppointment[] = rawAppointments.map((a: any) => {
-        const aptDate = a.appointmentDate || a.date || '';
+        const rawDate = a.appointmentDate || a.date || '';
+        const aptDate = rawDate.split(/[T ]/)[0];
+        
         return {
           id: a.id,
           patientId: a.patient?.id || '',
           patientName: `${a.patient?.firstName || ''} ${a.patient?.lastName || ''}`.trim() || 'Unknown',
           date: aptDate,
           time: a.appointmentTime || 'Scheduled',
-          status: a.status.toUpperCase(),
+          status: (a.status || 'APPROVED').toUpperCase(),
           reason: a.reasonForVisit || 'No reason provided.',
           type: a.type || 'IN_PERSON',
           patientInfo: {
@@ -46,60 +49,81 @@ export const useDoctorAppointmentState = () => {
             age: a.patient?.dateOfBirth ? new Date().getFullYear() - new Date(a.patient.dateOfBirth).getFullYear() : 0,
             gender: a.patient?.gender || 'Unspecified',
             bloodType: 'N/A',
+            phone: a.patient?.phoneNumber || 'N/A',
+            email: a.patient?.email || 'N/A',
             lastVisit: 'Recent',
             allergies: []
           }
         };
       });
 
-      console.log(`🩺 [DOCTOR DEBUG] Found ${mappedAppointments.length} appointments for ${startOfMonth.toLocaleString('default', { month: 'long' })}.`);
       setAppointments(mappedAppointments);
     } catch (error) {
       console.error('❌ Failed to fetch doctor appointments:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentDate.getMonth(), currentDate.getFullYear()]); // KEY FIX: Only re-cache when month changes
 
-  // Re-fetch whenever the month changes in the calendar/view
+  // Re-fetch only when the month or year changes
   useEffect(() => {
     fetchAppointments();
-  }, [currentDate.getMonth(), currentDate.getFullYear()]);
+  }, [fetchAppointments]);
 
+  // Socket with Debounce
   useEffect(() => {
     socket.connect();
-    const handleUpdate = () => fetchAppointments();
+    
+    let debounceTimer: ReturnType<typeof setTimeout>;
+    const handleUpdate = () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        fetchAppointments();
+      }, 1000); // 1s cooldown for socket updates
+    };
     
     socket.on('appointment:updated', handleUpdate);
     socket.on('queue:updated', handleUpdate);
     socket.on('queue:global_update', handleUpdate);
     
     return () => {
+      clearTimeout(debounceTimer);
       socket.off('appointment:updated', handleUpdate);
       socket.off('queue:updated', handleUpdate);
       socket.off('queue:global_update', handleUpdate);
     };
-  }, []);
+  }, [fetchAppointments]);
 
   const filteredAppointments = useMemo(() => {
-    // If in queue view, only show the appointments for the currently selected date
-    if (viewMode === 'queue') {
-       // Get current date string in local time, safely handling timezone shifting
-      const localDateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
-      return appointments.filter(a => a.date === localDateStr);
-    }
-    return appointments;
-  }, [appointments, viewMode, currentDate]);
+    // If in calendar mode, show everything for the month
+    if (viewMode === 'calendar') return appointments;
 
-  // Compute stats based ONLY on the filtered day's appointments for accuracy in Queue view
+    const localDateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
+    
+    switch (filterMode) {
+      case 'UPCOMING':
+        // Show all approved/scheduled appointments for this month regardless of selected day
+        return appointments.filter(a => ['APPROVED', 'PENDING', 'SCHEDULED', 'RESCHEDULED'].includes(a.status));
+      case 'COMPLETED':
+        // Show all completed appointments for the month
+        return appointments.filter(a => a.status === 'COMPLETED');
+      case 'TODAY':
+      default:
+        // Default behavior: filter by date
+        return appointments.filter(a => a.date === localDateStr);
+    }
+  }, [appointments, viewMode, currentDate, filterMode]);
+
   const stats = useMemo(() => {
-    // Only count for the CURRENTLY SELECTED date so the UI feels consistent
+    const localDateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
+    const todaysAppts = appointments.filter(a => a.date === localDateStr);
+
     return {
-      total: filteredAppointments.length, 
-      upcoming: filteredAppointments.filter(a => ['APPROVED', 'PENDING', 'SCHEDULED', 'RESCHEDULED'].includes(a.status)).length,
-      completed: filteredAppointments.filter(a => a.status === 'COMPLETED').length,
+      total: todaysAppts.length, 
+      upcoming: appointments.filter(a => ['APPROVED', 'PENDING', 'SCHEDULED', 'RESCHEDULED'].includes(a.status)).length,
+      completed: appointments.filter(a => a.status === 'COMPLETED').length,
     };
-  }, [filteredAppointments]);
+  }, [appointments, currentDate]);
 
   // Initialize selectedId once filtered appointments are loaded
   useEffect(() => {
@@ -155,6 +179,12 @@ export const useDoctorAppointmentState = () => {
     setSelectedId,
     selectedAppointment,
     stats,
+    filterMode,
+    setFilterMode,
+    isModalOpen,
+    setIsModalOpen,
+    focusedDate,
+    setFocusedDate,
     handleStartConsultation,
     handleEndConsultation,
     loading,

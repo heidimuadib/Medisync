@@ -1,7 +1,17 @@
 import React from 'react';
 import { Clock, PlayCircle, CheckCircle } from 'lucide-react';
 
-export type AppointmentStatus = 'APPROVED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type AppointmentStatus = 
+  | 'APPROVED' 
+  | 'PENDING' 
+  | 'SCHEDULED' 
+  | 'RESCHEDULED' 
+  | 'READY' 
+  | 'IN_PROGRESS' 
+  | 'SERVING' 
+  | 'COMPLETED' 
+  | 'CANCELLED' 
+  | 'NO_SHOW';
 
 export interface PatientRecord {
   id: string;
@@ -9,6 +19,8 @@ export interface PatientRecord {
   age: number;
   gender: string;
   bloodType: string;
+  phone: string;
+  email: string;
   lastVisit: string;
   allergies: string[];
 }
@@ -27,9 +39,15 @@ export interface DoctorAppointment {
 
 export const STATUS_UI_CONFIG: Record<AppointmentStatus, { label: string, color: string, bg: string, icon: React.ReactNode }> = {
   APPROVED: { label: 'Approved', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)', icon: React.createElement(Clock, { size: 14 }) },
+  PENDING: { label: 'Pending', color: '#94a3b8', bg: 'rgba(148,163,184,0.12)', icon: React.createElement(Clock, { size: 14 }) },
+  SCHEDULED: { label: 'Scheduled', color: '#6366f1', bg: 'rgba(99,102,241,0.12)', icon: React.createElement(Clock, { size: 14 }) },
+  RESCHEDULED: { label: 'Rescheduled', color: '#8b5cf6', bg: 'rgba(139,92,246,0.12)', icon: React.createElement(Clock, { size: 14 }) },
+  READY: { label: 'Ready', color: '#10b981', bg: 'rgba(16,185,129,0.12)', icon: React.createElement(CheckCircle, { size: 14 }) },
   IN_PROGRESS: { label: 'In Progress', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: React.createElement(PlayCircle, { size: 14 }) },
+  SERVING: { label: 'Serving', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: React.createElement(PlayCircle, { size: 14 }) },
   COMPLETED: { label: 'Completed', color: '#10b981', bg: 'rgba(16,185,129,0.12)', icon: React.createElement(CheckCircle, { size: 14 }) },
   CANCELLED: { label: 'Cancelled', color: '#ef4444', bg: 'rgba(239,68,68,0.12)', icon: React.createElement(CheckCircle, { size: 14 }) },
+  NO_SHOW: { label: 'No Show', color: '#64748b', bg: 'rgba(100,116,139,0.12)', icon: React.createElement(Clock, { size: 14 }) },
 };
 
 const today = new Date().toISOString().split('T')[0];

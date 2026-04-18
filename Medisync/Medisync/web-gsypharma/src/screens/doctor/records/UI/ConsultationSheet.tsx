@@ -28,15 +28,18 @@ interface Props {
 // Extracted outside ConsultationSheet to avoid "component created during render" errors.
 // React would reset SectionHeader's internal state on every parent re-render if defined inline.
 const SectionHeader = ({ icon, title, isDark, onPrint }: { icon: React.ReactNode, title: string, isDark: boolean, onPrint?: () => void }) => (
-  <Box sx={{ 
-    display: 'flex', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    mb: 3, 
-    mt: 1,
-    transition: 'transform 0.2s ease',
-    '&:hover': { transform: 'translateX(4px)' }
-  }}>
+  <Box 
+    sx={{ 
+      display: 'flex', 
+      alignItems: 'center', 
+      justifyContent: 'space-between', 
+      mb: 2, 
+      mt: 1,
+      transition: 'transform 0.2s ease',
+      '&:hover': { transform: 'translateX(4px)' },
+      userSelect: 'none',
+    }}
+  >
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
       <Box sx={{ 
         p: 1.25, 
@@ -53,7 +56,7 @@ const SectionHeader = ({ icon, title, isDark, onPrint }: { icon: React.ReactNode
       </Typography>
     </Box>
     {onPrint && (
-      <IconButton size="small" onClick={onPrint} sx={{ 
+      <IconButton size="small" onClick={(e) => { e.stopPropagation(); onPrint(); }} sx={{ 
         color: 'primary.main', 
         bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
         '&:hover': { bgcolor: 'primary.main', color: '#fff' }
@@ -68,6 +71,8 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
   const panelStyle = getPanelStyle(isDark);
   const inputStyle = getInputStyle(isDark);
   const [printMode, setPrintMode] = useState<'RX' | 'LAB' | null>(null);
+  
+
 
   const BMIInterpretation = useMemo(() => {
     const w = parseFloat(form.weight);
@@ -117,7 +122,8 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
       {/* 1. VISIT INFO */}
       <Box>
         <SectionHeader icon={<HistoryEduOutlined />} title="Visit Information" isDark={isDark} />
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 3 }}>
+        <Box sx={{ mt: 1 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 3 }}>
           <ClinicCalendar 
             label="Visit Date"
             value={form.visitDate} 
@@ -142,6 +148,8 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
             sx={inputStyle} 
           />
         </Box>
+
+        </Box>
       </Box>
 
       <Divider />
@@ -149,7 +157,8 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
       {/* 2. VITALS & MEASUREMENTS */}
       <Box>
         <SectionHeader icon={<MonitorHeartOutlined />} title="Vitals & Measurements" isDark={isDark} />
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, mb: 3 }}>
+        <Box sx={{ mt: 1 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 2, mb: 3 }}>
           <Box>
             <Typography variant="caption" sx={{ fontWeight: 800, mb: 1, display: 'block' }}>Weight (kg)</Typography>
             <TextField fullWidth size="small" value={form.weight} onChange={(e) => updateForm('weight', e.target.value)} sx={inputStyle} slotProps={{ input: { readOnly: true } }} />
@@ -176,7 +185,7 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
           <Box /> {/* Spacer */}
         </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 2.5 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(5, 1fr)' }, gap: 2.5 }}>
           {vitalsConfig.map((v, i) => (
             <Box key={i} sx={{ 
               p: 2, 
@@ -199,6 +208,8 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
             </Box>
           ))}
         </Box>
+
+        </Box>
       </Box>
 
       <Divider />
@@ -206,6 +217,7 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
       {/* 3. CLINICAL (SOAP) */}
       <Box>
         <SectionHeader icon={<EditNoteOutlined />} title="Clinical (SOAP)" isDark={isDark} />
+        <Box sx={{ mt: 1 }}>
         <Stack spacing={3}>
            <Box>
               <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>S: SUBJECTIVE</Typography>
@@ -237,37 +249,43 @@ export const ConsultationSheet: React.FC<Props> = React.memo(({ form, updateForm
               </Box>
            </Box>
         </Stack>
+
+        </Box>
       </Box>
 
       <Divider />
 
       {/* 4. PLAN & MANAGEMENT (Rx) */}
       <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-          <Typography variant="h4" sx={{ color: 'primary.main', fontWeight: 900, lineHeight: 1 }}>℞</Typography>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, fontFamily: 'Outfit, sans-serif', pt: 0.5 }}>Plan & Management</Typography>
-        </Box>
+        <SectionHeader 
+          icon={<Box component="span" sx={{ fontSize: '1.5rem', fontWeight: 900, lineHeight: 1 }}>℞</Box>} 
+          title="Plan & Management" 
+          isDark={isDark} 
+        />
         
-        <Stack spacing={3}>
-           <Box>
+        <Box sx={{ mt: 1 }}>
+          <Stack spacing={3}>
+            <Box>
               <SectionHeader icon={<ScienceOutlined />} title="DIAGNOSTICS" isDark={isDark} onPrint={() => setPrintMode('LAB')} />
               <TextField fullWidth multiline rows={2} placeholder="Requested tests (CBC, X-Ray, etc.)" value={form.planDiagnostics} onChange={(e) => updateForm('planDiagnostics', e.target.value)} sx={inputStyle} />
-           </Box>
-           <Box>
+            </Box>
+            <Box>
               <SectionHeader icon={<MedicationOutlined />} title="MEDICATION" isDark={isDark} onPrint={() => setPrintMode('RX')} />
               <TextField fullWidth multiline rows={3} placeholder="Prescribed drugs, dosage, frequency" value={form.planMedications} onChange={(e) => updateForm('planMedications', e.target.value)} sx={inputStyle} />
-           </Box>
-           <Box>
+            </Box>
+            <Box>
               <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>SPECIAL INSTRUCTIONS</Typography>
               <TextField fullWidth multiline rows={2} placeholder="Follow-up instructions, diet, exercise..." value={form.planInstructions} onChange={(e) => updateForm('planInstructions', e.target.value)} sx={inputStyle} />
-           </Box>
-        </Stack>
+            </Box>
+          </Stack>
+
+        </Box>
       </Box>
 
       <Divider />
 
       {/* 5. LABORATORY & FOLLOW-UP */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: 4 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 350px' }, gap: 4 }}>
         <Box>
           <SectionHeader icon={<ScienceOutlined />} title="Laboratory Results" isDark={isDark} />
           <Box sx={{ 

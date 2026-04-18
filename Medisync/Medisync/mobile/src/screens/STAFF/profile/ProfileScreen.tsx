@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
-import { useWebNav } from '../../../navigation/web/WebNavContext';
+
 import { StaffTheme, LoadingState } from '../shared';
 import ProfileAvatar from '../../../components/ProfileAvatar';
 import LogoutModal from '../../../components/LogoutModal';
@@ -114,7 +114,7 @@ export default function StaffProfileScreen({ navigation }: any) {
   const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const { navigateTo: webNavigate } = useWebNav();
+  const webNavigate: any = null; // Removed web-specific nav
 
   const safeNavigate = useCallback((routeName: string) => {
     if (Platform.OS === 'web' && webNavigate) {

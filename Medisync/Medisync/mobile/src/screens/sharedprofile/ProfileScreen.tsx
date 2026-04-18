@@ -15,7 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import LogoutModal from '../../components/LogoutModal';
-import { useWebNav } from '../../navigation/web/WebNavContext';
+
 import { useAuth } from '../../context/AuthContext';
 import { usePatient } from '../../context/PatientContext';
 import { useAppointmentSocket } from '../shared_appointments/hooks';
@@ -204,8 +204,7 @@ const QuickAction = ({
 );
 
 export default function ProfileScreen({ onClose }: ProfileScreenProps) {
-  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
-  const webNav = useWebNav();
+  const navigation = useNavigation() as any;
   const { user } = useAuth();
   const { patients, loadPatients } = usePatient();
   const {
@@ -281,8 +280,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
       onClose();
     } else if (navigation && typeof navigation.goBack === 'function') {
       navigation.goBack();
-    } else if (webNav) {
-      webNav.setActiveScreen('profile');
     }
   };
 
@@ -440,8 +437,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     // Actually webNav.setActiveScreen('profile-info') in DoctorWebNavigator is currently mapped to PatientProfileSettingsScreen. Let's change that in the Navigator later if needed.
                     if (navigation && typeof navigation.navigate === 'function') {
                       navigation.navigate(screen);
-                    } else if (webNav) {
-                      webNav.setActiveScreen('profile-info');
                     }
                   }}
                 >
@@ -474,8 +469,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     const screen = isPatient ? 'PatientProfileSettingsScreen' : 'StaffPersonalInformationScreen';
                     if (navigation && typeof navigation.navigate === 'function') {
                       navigation.navigate(screen);
-                    } else if (webNav) {
-                      webNav.setActiveScreen('profile-info');
                     }
                   }}
                 />
@@ -489,8 +482,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     onPress={() => {
                       if (navigation && typeof navigation.navigate === 'function') {
                         navigation.navigate('ProfileInformation');
-                      } else if (webNav) {
-                        webNav.setActiveScreen('profile-family');
                       }
                     }}
                   />
@@ -508,8 +499,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                   onPress={() => {
                     if (navigation && typeof navigation.navigate === 'function') {
                       navigation.navigate('StaffChangePasswordScreen');
-                    } else if (webNav) {
-                      webNav.setActiveScreen('security');
                     }
                   }}
                 />

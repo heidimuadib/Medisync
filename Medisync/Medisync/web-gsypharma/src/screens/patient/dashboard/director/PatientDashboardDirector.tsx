@@ -30,14 +30,15 @@ export const PatientDashboardDirector: React.FC = () => {
 
   return (
     <Box sx={{ 
-      p: { xs: 2, md: 4 }, 
+      p: { xs: 1, md: 4 }, 
       maxWidth: 1400, 
       mx: 'auto', 
       minHeight: '100vh', 
       display: 'flex', 
       flexDirection: 'column',
       position: 'relative',
-      overflowX: 'hidden'
+      overflowX: 'hidden',
+      boxSizing: 'border-box'
     }}>
       {/* Ambient glowing background for premium dark mode */}
       {isDark && (
@@ -67,7 +68,7 @@ export const PatientDashboardDirector: React.FC = () => {
       <SummaryCards stats={state.stats} isDark={isDark} />
 
       {/* 4. Main Dashboard Grid */}
-      <Grid container spacing={4} sx={{ mt: 2 }}>
+      <Grid container spacing={4} sx={{ mt: 2, ml: 0, width: '100%' }}>
         
         {/* Left Column (Primary Focus) */}
         <Grid xs={12} lg={8}>

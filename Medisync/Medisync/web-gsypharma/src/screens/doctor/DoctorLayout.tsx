@@ -1,14 +1,16 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Box, Typography, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, useTheme, IconButton, Tooltip } from '@mui/material';
-import { LayoutDashboard, Users, User, LogOut, Sun, Moon, ChevronLeft, ChevronRight, Stethoscope, Calendar, FileText } from 'lucide-react';
+import { Box, Typography, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, useTheme, IconButton, Tooltip, Drawer, AppBar, Toolbar } from '@mui/material';
+import { LayoutDashboard, Users, User, LogOut, Sun, Moon, ChevronLeft, ChevronRight, Stethoscope, Calendar, FileText, MessageSquare, Menu as MenuIcon } from 'lucide-react';
 import { ColorModeContext } from '../../ThemeContext';
+import { MessagingFAB } from '../../modules/messaging';
 
 const navItems = [
   { path: '/doctor/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
   { path: '/doctor/appointments', label: 'Appointments', icon: <Calendar size={20} /> },
   { path: '/doctor/queue', label: 'Queue Status', icon: <Users size={20} /> },
   { path: '/doctor/records', label: 'Medical Records', icon: <FileText size={20} /> },
+  { path: '/doctor/messages', label: 'Messages', icon: <MessageSquare size={20} /> },
   { path: '/doctor/profile', label: 'My Profile', icon: <User size={20} /> },
 ];
 
@@ -18,51 +20,45 @@ export const DoctorLayout: React.FC = () => {
   const theme = useTheme();
   const { toggleColorMode } = useContext(ColorModeContext);
   const isDarkMode = theme.palette.mode === 'dark';
+  
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Close mobile drawer when route changes
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     navigate('/');
   };
 
-  const sidebarWidth = collapsed ? 80 : 270;
+  const handleDrawerToggle = () => {
+    setMobileOpen(!mobileOpen);
+  };
 
-  return (
-    <Box component="div" sx={{
-      display: 'flex',
-      minHeight: '100vh',
-      bgcolor: isDarkMode ? '#030711' : '#eef2ff',
-      backgroundImage: isDarkMode
-        ? 'radial-gradient(ellipse at 15% 50%, rgba(59,130,246,0.08) 0%, transparent 50%), radial-gradient(ellipse at 85% 20%, rgba(139,92,246,0.06) 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, rgba(6,182,212,0.04) 0%, transparent 50%)'
-        : 'radial-gradient(ellipse at 10% 30%, rgba(59,130,246,0.15) 0%, transparent 45%), radial-gradient(ellipse at 90% 15%, rgba(139,92,246,0.12) 0%, transparent 45%), radial-gradient(ellipse at 50% 85%, rgba(6,182,212,0.1) 0%, transparent 45%), radial-gradient(ellipse at 70% 50%, rgba(244,114,182,0.06) 0%, transparent 40%)',
-    }}>
-      {/* ─── SIDEBAR ──────────────────────────────────────────── */}
-      <Box
-        component="aside"
-        sx={{
-          width: { xs: '100%', md: sidebarWidth },
-          position: { xs: 'fixed', md: 'sticky' },
-          top: 0,
-          height: { xs: 'auto', md: '100vh' },
-          zIndex: 1100,
-          display: 'flex',
-          flexDirection: 'column',
-          background: isDarkMode
-            ? 'linear-gradient(180deg, rgba(15,23,52,0.95) 0%, rgba(8,14,36,0.98) 100%)'
-            : 'linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.55) 100%)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          borderRight: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)'}`,
-          boxShadow: isDarkMode ? 'none' : '4px 0 32px rgba(148,163,184,0.1), inset -1px 0 0 rgba(255,255,255,0.5)',
-          transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          p: 2,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          '&::-webkit-scrollbar': { width: 0 },
-        }}>
+  const sidebarWidth = collapsed ? 80 : 270;
+  const mobileDrawerWidth = 280;
+
+  const renderSidebarContent = (isMobile: boolean = false) => {
+    const isCollapsed = collapsed && !isMobile;
+    
+    return (
+      <Box sx={{
+        display: 'flex', flexDirection: 'column', height: '100%',
+        background: isDarkMode
+          ? 'linear-gradient(180deg, rgba(15,23,52,0.95) 0%, rgba(8,14,36,0.98) 100%)'
+          : 'linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.55) 100%)',
+        backdropFilter: 'blur(24px)',
+        WebkitBackdropFilter: 'blur(24px)',
+        overflowX: 'hidden', overflowY: 'auto',
+        '&::-webkit-scrollbar': { width: 0 },
+        p: 2,
+      }}>
         {/* Header & Toggle */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', mb: 3, pt: 1, height: 44 }}>
-          {!collapsed && (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'space-between', mb: 3, pt: 1, height: 44 }}>
+          {(!isCollapsed) && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box sx={{
                 width: 32, height: 32, borderRadius: 1.5,
@@ -82,21 +78,23 @@ export const DoctorLayout: React.FC = () => {
               </Box>
             </Box>
           )}
-          <IconButton
-            onClick={() => setCollapsed(!collapsed)}
-            size="small"
-            sx={{
-              color: 'text.secondary',
-              bgcolor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
-              border: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                bgcolor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
-                boxShadow: '0 0 12px rgba(59,130,246,0.15)',
-              }
-            }}>
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          </IconButton>
+          {!isMobile && (
+            <IconButton
+              onClick={() => setCollapsed(!collapsed)}
+              size="small"
+              sx={{
+                color: 'text.secondary',
+                bgcolor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
+                border: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+                transition: 'all 0.2s ease',
+                '&:hover': {
+                  bgcolor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
+                  boxShadow: '0 0 12px rgba(59,130,246,0.15)',
+                }
+              }}>
+              {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            </IconButton>
+          )}
         </Box>
 
         <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)' }} />
@@ -107,14 +105,14 @@ export const DoctorLayout: React.FC = () => {
             const isActive = location.pathname === item.path;
             return (
               <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
-                <Tooltip title={collapsed ? item.label : ""} placement="right" arrow>
+                <Tooltip title={isCollapsed ? item.label : ""} placement="right" arrow disableHoverListener={!isCollapsed}>
                   <ListItemButton
                     component={NavLink}
                     to={item.path}
                     sx={{
                       borderRadius: 2.5,
-                      justifyContent: collapsed ? 'center' : 'flex-start',
-                      px: collapsed ? 1.5 : 2,
+                      justifyContent: isCollapsed ? 'center' : 'flex-start',
+                      px: isCollapsed ? 1.5 : 2,
                       py: 1.2,
                       minHeight: 46,
                       color: 'text.secondary',
@@ -140,10 +138,10 @@ export const DoctorLayout: React.FC = () => {
                         boxShadow: '0 0 8px rgba(59,130,246,0.5)',
                       }} />
                     )}
-                    <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
+                    <ListItemIcon sx={{ minWidth: isCollapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
                       {item.icon}
                     </ListItemIcon>
-                    {!collapsed && (
+                    {(!isCollapsed) && (
                       <ListItemText
                         primary={<Typography variant="body2" sx={{ fontSize: '0.85rem', fontWeight: isActive ? 600 : 500 }}>{item.label}</Typography>}
                       />
@@ -158,13 +156,13 @@ export const DoctorLayout: React.FC = () => {
         <Divider sx={{ my: 1.5, borderColor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)' }} />
 
         {/* Theme Toggle */}
-        <Tooltip title={collapsed ? (isDarkMode ? "Light Mode" : "Dark Mode") : ""} placement="right" arrow>
+        <Tooltip title={isCollapsed ? (isDarkMode ? "Light Mode" : "Dark Mode") : ""} placement="right" arrow disableHoverListener={!isCollapsed}>
           <ListItemButton
             onClick={toggleColorMode}
             sx={{
               borderRadius: 2.5,
-              justifyContent: collapsed ? 'center' : 'flex-start',
-              px: collapsed ? 1.5 : 2,
+              justifyContent: isCollapsed ? 'center' : 'flex-start',
+              px: isCollapsed ? 1.5 : 2,
               py: 1.2,
               color: 'text.secondary',
               mb: 0.5,
@@ -174,10 +172,10 @@ export const DoctorLayout: React.FC = () => {
                 color: 'text.primary',
               }
             }}>
-            <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
+            <ListItemIcon sx={{ minWidth: isCollapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
               {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
             </ListItemIcon>
-            {!collapsed && (
+            {(!isCollapsed) && (
               <ListItemText
                 primary={<Typography variant="body2" sx={{ fontSize: '0.85rem', fontWeight: 500 }}>{isDarkMode ? 'Light Mode' : 'Dark Mode'}</Typography>}
               />
@@ -186,13 +184,13 @@ export const DoctorLayout: React.FC = () => {
         </Tooltip>
 
         {/* Logout */}
-        <Tooltip title={collapsed ? "Logout" : ""} placement="right" arrow>
+        <Tooltip title={isCollapsed ? "Logout" : ""} placement="right" arrow disableHoverListener={!isCollapsed}>
           <ListItemButton
             onClick={handleLogout}
             sx={{
               borderRadius: 2.5,
-              justifyContent: collapsed ? 'center' : 'flex-start',
-              px: collapsed ? 1.5 : 2,
+              justifyContent: isCollapsed ? 'center' : 'flex-start',
+              px: isCollapsed ? 1.5 : 2,
               py: 1.2,
               color: '#ef4444',
               transition: 'all 0.25s ease',
@@ -201,10 +199,10 @@ export const DoctorLayout: React.FC = () => {
                 boxShadow: '0 0 12px rgba(239,68,68,0.1)',
               }
             }}>
-            <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
+            <ListItemIcon sx={{ minWidth: isCollapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
               <LogOut size={20} />
             </ListItemIcon>
-            {!collapsed && (
+            {(!isCollapsed) && (
               <ListItemText
                 primary={<Typography variant="body2" sx={{ fontSize: '0.85rem', fontWeight: 500 }}>Logout</Typography>}
               />
@@ -213,13 +211,108 @@ export const DoctorLayout: React.FC = () => {
         </Tooltip>
 
         {/* Footer */}
-        {!collapsed && (
-          <Box sx={{ mt: 2, px: 2, pb: 1 }}>
+        {(!isCollapsed) && (
+          <Box sx={{ mt: 2, px: 2, pb: 1, textAlign: isMobile ? 'center' : 'left' }}>
             <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.6rem', opacity: 0.5 }}>
               GSY Pharma © 2026
             </Typography>
           </Box>
         )}
+      </Box>
+    );
+  };
+
+  return (
+    <Box component="div" sx={{
+      display: 'flex',
+      height: '100vh',
+      maxWidth: '100vw',
+      overflow: 'hidden',
+      boxSizing: 'border-box',
+      bgcolor: isDarkMode ? '#030711' : '#eef2ff',
+      backgroundImage: isDarkMode
+        ? 'radial-gradient(ellipse at 15% 50%, rgba(59,130,246,0.08) 0%, transparent 50%), radial-gradient(ellipse at 85% 20%, rgba(139,92,246,0.06) 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, rgba(6,182,212,0.04) 0%, transparent 50%)'
+        : 'radial-gradient(ellipse at 10% 30%, rgba(59,130,246,0.15) 0%, transparent 45%), radial-gradient(ellipse at 90% 15%, rgba(139,92,246,0.12) 0%, transparent 45%), radial-gradient(ellipse at 50% 85%, rgba(6,182,212,0.1) 0%, transparent 45%), radial-gradient(ellipse at 70% 50%, rgba(244,114,182,0.06) 0%, transparent 40%)',
+    }}>
+      
+      {/* ─── MOBILE APP BAR ──────────────────────────────────────── */}
+      <AppBar
+        position="fixed"
+        elevation={0}
+        sx={{
+          display: { xs: 'flex', lg: 'none' },
+          top: 0,
+          left: 0,
+          width: '100vw',
+          bgcolor: isDarkMode ? 'rgba(3, 7, 17, 0.95)' : 'rgba(238, 242, 255, 0.98)',
+          backdropFilter: 'blur(20px)',
+          borderBottom: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`,
+          zIndex: 1300,
+        }}
+      >
+        <Toolbar disableGutters sx={{ justifyContent: 'space-between', minHeight: '64px !important', px: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box sx={{
+              width: 28, height: 28, borderRadius: 1.5,
+              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Stethoscope size={16} color="#fff" />
+            </Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary' }}>
+              MediSync
+            </Typography>
+          </Box>
+          <IconButton
+            color="inherit"
+            aria-label="open drawer"
+            edge="end"
+            onClick={handleDrawerToggle}
+            sx={{ 
+              color: 'text.primary',
+              bgcolor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
+              borderRadius: 2
+            }}
+          >
+            <MenuIcon size={24} />
+          </IconButton>
+        </Toolbar>
+      </AppBar>
+
+      {/* ─── MOBILE DRAWER ───────────────────────────────────────── */}
+      <Drawer
+        variant="temporary"
+        open={mobileOpen}
+        onClose={handleDrawerToggle}
+        ModalProps={{ keepMounted: true }} // Better open performance on mobile.
+        sx={{
+          display: { xs: 'block', lg: 'none' },
+          '& .MuiDrawer-paper': { 
+            boxSizing: 'border-box', 
+            width: mobileDrawerWidth,
+            borderRight: 'none',
+            bgcolor: 'transparent',
+            boxShadow: '20px 0 40px rgba(0,0,0,0.2)'
+          },
+        }}
+      >
+        {renderSidebarContent(true)}
+      </Drawer>
+
+      {/* ─── DESKTOP SIDEBAR ───────────────────────────────────── */}
+      <Box
+        component="aside"
+        sx={{
+          display: { xs: 'none', lg: 'block' },
+          width: sidebarWidth,
+          flexShrink: 0,
+          height: '100vh',
+          zIndex: 1100,
+          borderRight: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)'}`,
+          boxShadow: isDarkMode ? 'none' : '4px 0 32px rgba(148,163,184,0.1), inset -1px 0 0 rgba(255,255,255,0.5)',
+          transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        }}>
+        {renderSidebarContent(false)}
       </Box>
 
       {/* ─── MAIN CONTENT ─────────────────────────────────────── */}
@@ -227,13 +320,17 @@ export const DoctorLayout: React.FC = () => {
         component="main"
         sx={{
           flex: 1,
-          p: { xs: 2, md: 4 },
-          pt: { xs: 12, md: 4 },
-          minHeight: '100vh',
+          p: { xs: 2, sm: 3, md: 4 },
+          pt: { xs: 12, lg: 4 }, // Ensure mobile and tablet content is pushed far down enough to not overlap with AppBar
+          height: '100vh',
           display: 'flex',
           flexDirection: 'column',
-          transition: 'margin 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
           position: 'relative',
+          boxSizing: 'border-box',
+          width: { xs: '100%', lg: `calc(100% - ${sidebarWidth}px)` },
+          maxWidth: { xs: '100vw', lg: '100%' },
+          overflowY: 'auto',
+          overflowX: 'hidden'
         }}>
         {/* Ambient background glow behind content */}
         {isDarkMode ? (
@@ -261,9 +358,11 @@ export const DoctorLayout: React.FC = () => {
             }} />
           </>
         )}
-        <Box sx={{ flex: 1, maxWidth: 'none', width: '100%', position: 'relative', zIndex: 1, px: { xs: 0, md: 2 } }}>
+        <Box sx={{ flex: 1, maxWidth: '1440px', mx: 'auto', width: '100%', position: 'relative', zIndex: 1, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Outlet />
         </Box>
+        {/* Mobile-only FAB — desktop uses sidebar route */}
+        <MessagingFAB userRole="DOCTOR" hideOnDesktop />
       </Box>
     </Box>
   );

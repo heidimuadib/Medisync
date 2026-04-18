@@ -16,12 +16,12 @@ import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
-import { useWebNav } from '../../../navigation/web/WebNavContext';
+
 import { useToast } from '../../../context/ToastContext';
 import { getApiUrl } from '../../../utils/networkConfig';
 
 export default function StaffChangePasswordScreen({ navigation }: any) {
-  const { navigateTo: webNavigate } = useWebNav();
+
   const { logout } = useAuth();
   const { showToast } = useToast();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -82,9 +82,7 @@ export default function StaffChangePasswordScreen({ navigation }: any) {
           <TouchableOpacity 
             style={styles.backBtn} 
             onPress={() => {
-              if (Platform.OS === 'web' && webNavigate) {
-                webNavigate('profile');
-              } else if (navigation?.goBack) {
+              if (navigation?.goBack) {
                 navigation.goBack();
               }
             }}

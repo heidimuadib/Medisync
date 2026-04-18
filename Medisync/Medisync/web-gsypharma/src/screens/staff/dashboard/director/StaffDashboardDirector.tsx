@@ -27,7 +27,7 @@ export const StaffDashboardDirector: React.FC = () => {
   } = useStaffDashboardState();
 
   return (
-    <Box sx={{ p: { xs: 2, lg: 4 }, width: '100%', height: '100vh', overflowY: 'auto', '&::-webkit-scrollbar': { display: 'none' } }}>
+    <Box sx={{ p: { xs: 1, lg: 4 }, width: '100%', height: 'auto', boxSizing: 'border-box' }}>
       {/* 1. Header */}
       <OperationalHeader currentTime={currentTime} isDark={isDark} />
 
@@ -37,7 +37,7 @@ export const StaffDashboardDirector: React.FC = () => {
       </Box>
 
       {/* 3. Main Operational Grid */}
-      <Grid container spacing={3}>
+      <Grid container spacing={3} sx={{ ml: 0, width: '100%' }}>
         {/* Left: Live Queue Operations */}
         <Grid xs={12} lg={4}>
           <LiveQueuePanel 

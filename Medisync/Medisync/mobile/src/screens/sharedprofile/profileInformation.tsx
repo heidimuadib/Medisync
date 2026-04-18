@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { usePatient } from '../../context/PatientContext';
 import { useAppointmentSocket } from '../shared_appointments/hooks';
-import { useWebNav } from '../../navigation/web/WebNavContext';
+
 import { Ionicons } from '@expo/vector-icons';
 
 // Safe gradient wrapper - falls back to solid color on native
@@ -155,8 +155,7 @@ const PatientCard = ({ patient, onPress, isSelf }: { patient: any; onPress: () =
 };
 
 const ProfileInformationScreen = () => {
-  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
-  const webNav = useWebNav();
+  const navigation = useNavigation() as any;
   const { patients, loadPatients } = usePatient();
 
   // 🔥 REAL-TIME: Set up socket listeners for patient updates
@@ -188,8 +187,6 @@ const ProfileInformationScreen = () => {
           <TouchableOpacity style={styles.backButton} onPress={() => {
             if (navigation && typeof navigation.goBack === 'function' && navigation.canGoBack()) {
               navigation.goBack();
-            } else if (webNav) {
-              webNav.setActiveScreen('profile');
             }
           }}>
             <Ionicons name="arrow-back" size={24} color="#fff" />
@@ -214,8 +211,6 @@ const ProfileInformationScreen = () => {
           onPress={() => {
             if (navigation) {
               navigation.navigate('PatientProfileSettingsScreen', { addNew: true, relationship_to_user: 'DEPENDENT' });
-            } else if (webNav) {
-              webNav.navigateTo('profile-info' as any, { addNew: true, relationship_to_user: 'DEPENDENT' });
             }
           }}
           activeOpacity={0.8}
@@ -249,8 +244,6 @@ const ProfileInformationScreen = () => {
                 onPress={() => {
                   if (navigation) {
                     navigation.navigate('PatientProfileSettingsScreen', { patientId: patient.id });
-                  } else if (webNav) {
-                    webNav.navigateTo('profile-info' as any, { patientId: patient.id });
                   }
                 }}
                 isSelf={false}

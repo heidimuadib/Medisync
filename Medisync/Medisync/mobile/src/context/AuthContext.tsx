@@ -129,17 +129,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Helper function to store tokens
   const storeToken = async (token: string) => {
     await secureStorage.setItem('access_token', token);
-    if (Platform.OS === 'web') {
-      localStorage.setItem('access_token', token);
-    }
   };
 
   // Helper function to remove tokens
   const removeToken = async () => {
     await secureStorage.removeItem('access_token');
-    if (Platform.OS === 'web') {
-      localStorage.removeItem('access_token');
-    }
   };
 
   // Helper function to handle authentication success

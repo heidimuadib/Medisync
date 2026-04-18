@@ -202,7 +202,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
 
               <Grid container spacing={4}>
                 {/* VITALS SECTION */}
-                <Grid size={{ xs: 12, md: 4 }}>
+                <Grid xs={12} md={4}>
                   <Box sx={{ p: 3, borderRadius: 4, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}` }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, color: 'primary.main' }}>
                       <MonitorHeartIcon fontSize="small" />
@@ -230,7 +230,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                 </Grid>
 
                 {/* SOAP NOTES */}
-                <Grid size={{ xs: 12, md: 8 }}>
+                <Grid xs={12} md={8}>
                   <Stack spacing={3}>
                     <Box>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, color: 'primary.main' }}>

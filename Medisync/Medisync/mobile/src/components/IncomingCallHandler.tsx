@@ -7,27 +7,17 @@ import { useSocket } from '../context/SocketContext';
 import axios from 'axios';
 import { secureStorage } from '../utils/secureStorage';
 import { getBackendUrl } from '../utils/networkConfig';
-import { useWebNav } from '../navigation/web/WebNavContext';
+
 
 export default function IncomingCallHandler() {
   const { user } = useAuth();
 
-  // Conditionally use navigation hooks based on platform
   let nativeNavigation: any = null;
-  let webNav: any = null;
-
-  if (Platform.OS === 'web') {
-    try {
-      webNav = useWebNav();
-    } catch (e) {
-      console.warn('[IncomingCallHandler] Web nav context not found');
-    }
-  } else {
-    try {
-      nativeNavigation = useNavigation();
-    } catch (e) {
-      console.warn('[IncomingCallHandler] Native navigation context not found');
-    }
+  // Conditionally use navigation hooks based on platform
+  try {
+    nativeNavigation = useNavigation();
+  } catch (e) {
+    console.warn('[IncomingCallHandler] Native navigation context not found');
   }
 
   const { socket: globalSocket } = useSocket();
@@ -142,7 +132,7 @@ export default function IncomingCallHandler() {
     
     // 🛡️ Context Protection: If we are already ON the Call screen, 
     // ignore global "clear" events to prevent socket flickers from killing the session.
-    if (Platform.OS === 'web' && webNav?.activeScreen === 'call') {
+    if (Platform.OS === 'web') {
       console.log('[IncomingCallHandler] Ignoring clear event (Web is currently in active call screen)');
       return;
     }
@@ -166,7 +156,7 @@ export default function IncomingCallHandler() {
 
     console.log('🐞 [DEBUG MOBILE IncomingCallHandler] 📞 handleClearCall executing. Clearing Modal State.');
     setIncomingCall(null);
-  }, [webNav, nativeNavigation]);
+  }, [nativeNavigation]);
 
   // State Fallback: Check if call is still valid on app focus
   const handleAppStateChange = useCallback((nextAppState: AppStateStatus) => {
@@ -255,16 +245,7 @@ export default function IncomingCallHandler() {
 
     console.log('[IncomingCallHandler] Accepting call from:', incomingCall.from);
 
-    if (Platform.OS === 'web' && webNav) {
-      console.log('[IncomingCallHandler] Navigating to Call on Web');
-      webNav.setCallParams({
-        targetId: incomingCall.from,
-        targetName: incomingCall.fromName || 'Incoming Call',
-        offer: incomingCall.offer,
-        type: incomingCall.type
-      });
-      webNav.setActiveScreen('call');
-    } else if (nativeNavigation) {
+    if (nativeNavigation) {
       const screenName = user?.role === 'PATIENT' ? 'Call' :
         user?.role === 'DOCTOR' ? 'DoctorCall' : 'StaffCall';
 

@@ -18,7 +18,20 @@ import { StaffQueueScreen } from "./screens/staff/queue/StaffQueueScreen";
 import { StaffVitalsScreen } from "./screens/staff/vitals/StaffVitalsScreen";
 import { StaffProfileScreen } from "./screens/staff/profile/StaffProfileScreen";
 import { QueueDisplayPage } from "./modules/queueing/pages/QueueDisplayPage";
+import { MessagingPage } from "./modules/messaging";
 import "./index.css";
+
+/**
+ * ProtectedRoute Component
+ * Redirects to landing page if no token is found in localStorage
+ */
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+};
 
 function App() {
   return (
@@ -34,12 +47,17 @@ function App() {
         <Route path="/queue-display" element={<QueueDisplayPage />} />
 
         {/* Patient Routes wrapped in Sidebar Layout */}
-        <Route path="/patient" element={<PatientLayout />}>
+        <Route path="/patient" element={
+          <ProtectedRoute>
+            <PatientLayout />
+          </ProtectedRoute>
+        }>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<PatientDashboardDirector />} />
           <Route path="queue" element={<PatientQueueScreen />} />
           {/* Add dummy routes for now to avoid 404s if clicked */}
           <Route path="appointments" element={<PatientAppointmentScreen />} />
+          <Route path="messages" element={<MessagingPage userRole="PATIENT" />} />
           <Route
             path="vitals"
             element={
@@ -63,12 +81,17 @@ function App() {
         </Route>
 
         {/* Doctor Routes wrapped in Sidebar Layout */}
-        <Route path="/doctor" element={<DoctorLayout />}>
+        <Route path="/doctor" element={
+          <ProtectedRoute>
+            <DoctorLayout />
+          </ProtectedRoute>
+        }>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DoctorDashboardDirector />} />
           <Route path="appointments" element={<DoctorAppointmentScreen />} />
           <Route path="queue" element={<DoctorQueueScreen />} />
           <Route path="records" element={<DoctorRecordsScreen />} />
+          <Route path="messages" element={<MessagingPage userRole="DOCTOR" />} />
           <Route
             path="profile"
             element={
@@ -82,12 +105,17 @@ function App() {
         </Route>
 
         {/* Staff Routes wrapped in Sidebar Layout */}
-        <Route path="/staff" element={<StaffLayout />}>
+        <Route path="/staff" element={
+          <ProtectedRoute>
+            <StaffLayout />
+          </ProtectedRoute>
+        }>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<StaffDashboardScreen />} />
           <Route path="appointment" element={<StaffAppointmentScreen />} />
           <Route path="queue" element={<StaffQueueScreen />} />
           <Route path="vitals" element={<StaffVitalsScreen />} />
+          <Route path="messages" element={<MessagingPage userRole="STAFF" />} />
           <Route path="profile" element={<StaffProfileScreen />} />
         </Route>
 

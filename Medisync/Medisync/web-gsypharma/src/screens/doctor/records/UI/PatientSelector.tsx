@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { Box, Typography, TextField, List, ListItem, ListItemButton, ListItemAvatar, Avatar, ListItemText, InputAdornment, Divider, CircularProgress } from '@mui/material';
+import React, { useState, useCallback, useRef } from 'react';
+import { Box, Typography, TextField, List, ListItem, ListItemButton, ListItemAvatar, Avatar, ListItemText, InputAdornment, Divider, CircularProgress, Skeleton, Stack } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { type PatientRecord } from '../brain/recordsTypes';
 import { getPanelStyle, getInputStyle } from './glassStyles';
@@ -12,7 +12,23 @@ interface Props {
   onSearchChange: (val: string) => void;
   isDark: boolean;
   loading?: boolean;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
 }
+
+const PatientSkeleton: React.FC = () => (
+  <Stack spacing={1} sx={{ p: 1 }}>
+    {[...Array(8)].map((_, i) => (
+      <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5 }}>
+        <Skeleton variant="circular" width={40} height={40} sx={{ opacity: 0.1 }} />
+        <Box sx={{ flex: 1 }}>
+          <Skeleton variant="text" width="60%" sx={{ opacity: 0.1 }} />
+          <Skeleton variant="text" width="40%" sx={{ opacity: 0.1 }} />
+        </Box>
+      </Box>
+    ))}
+  </Stack>
+);
 
 /**
  * PatientSelector — Performance-Optimized
@@ -21,10 +37,21 @@ interface Props {
  * - Memoized event handlers 
  * - Stable style references from cached glassStyles
  */
-export const PatientSelector: React.FC<Props> = React.memo(({ patients, selectedId, onSelect, search, onSearchChange, isDark, loading }) => {
+export const PatientSelector: React.FC<Props> = React.memo(({ patients, selectedId, onSelect, search, onSearchChange, isDark, loading, onLoadMore, hasMore }) => {
   const panelStyle = getPanelStyle(isDark);
   const inputStyle = getInputStyle(isDark);
   const [localSearch, setLocalSearch] = useState(search);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // Detect scroll-to-bottom for infinite loading
+  const handleScroll = useCallback(() => {
+    const el = listRef.current;
+    if (!el || !onLoadMore || !hasMore) return;
+    const threshold = 100; // px from bottom
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < threshold) {
+      onLoadMore();
+    }
+  }, [onLoadMore, hasMore]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -57,7 +84,7 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
                   <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                 </InputAdornment>
               ),
-              endAdornment: loading ? (
+              endAdornment: (loading && patients.length > 0) ? (
                 <InputAdornment position="end">
                   <CircularProgress size={16} />
                 </InputAdornment>
@@ -67,26 +94,45 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
         />
       </Box>
       <Divider sx={{ borderColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
-      <List sx={{ 
-        flex: 1, 
-        overflowY: 'auto', 
-        p: 1,
-        gap: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        '&::-webkit-scrollbar': { width: 4 }, 
-        '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 } 
-      }}>
-        {patients.map((p) => (
-          <PatientListItem 
-            key={p.id} 
-            patient={p} 
-            isSelected={selectedId === p.id} 
-            onSelect={onSelect} 
-            isDark={isDark} 
-          />
-        ))}
-      </List>
+      
+      {loading && patients.length === 0 ? (
+        <PatientSkeleton />
+      ) : (
+        <List 
+          ref={listRef}
+          onScroll={handleScroll}
+          sx={{ 
+            flex: 1, 
+            overflowY: 'auto', 
+            p: 1,
+            gap: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            '&::-webkit-scrollbar': { width: 4 }, 
+            '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 } 
+          }}>
+          {patients.map((p) => (
+            <PatientListItem 
+              key={p.id} 
+              patient={p} 
+              isSelected={selectedId === p.id} 
+              onSelect={onSelect} 
+              isDark={isDark} 
+            />
+          ))}
+          {/* Infinite scroll loading indicator */}
+          {hasMore && patients.length > 0 && (
+            <Box sx={{ py: 2, display: 'flex', justifyContent: 'center' }}>
+              <CircularProgress size={18} sx={{ opacity: 0.3 }} />
+            </Box>
+          )}
+          {!hasMore && patients.length > 0 && (
+            <Typography variant="caption" sx={{ textAlign: 'center', py: 1, color: 'text.secondary', opacity: 0.5, fontStyle: 'italic' }}>
+              All patients loaded
+            </Typography>
+          )}
+        </List>
+      )}
     </Box>
   );
 });
