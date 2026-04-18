@@ -1,26 +1,37 @@
 import React, { useState, useCallback } from 'react';
+import { 
+  Box, 
+  Fab, 
+  Badge, 
+  IconButton, 
+  Typography, 
+  Slide, 
+  Paper,
+  useTheme,
+  useMediaQuery 
+} from '@mui/material';
+import { 
+  Chat as ChatIcon, 
+  Close as CloseIcon, 
+  ArrowBack as ArrowBackIcon 
+} from '@mui/icons-material';
 import { useMessaging } from './useMessaging';
 import { ConversationList } from './ConversationList';
 import { ChatThread } from './ChatThread';
 import type { UserRole } from './types';
-import './messaging.css';
 
 /**
- * MessagingFAB — Floating Action Button + Full-Screen Overlay
- *
- * Used on mobile for ALL roles, and optionally on desktop for patients.
- * When tapped, opens a full-screen messaging overlay with two screens:
- *   Screen 1: Chat list (search + filter + conversations)
- *   Screen 2: Chat thread (when a conversation is selected)
+ * MessagingFAB — Floating Action Button + Full-Screen Overlay using MUI
  */
 
 interface Props {
   userRole: UserRole;
-  /** Hide on desktop for staff/doctor (they use sidebar route instead) */
   hideOnDesktop?: boolean;
 }
 
 export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false }) => {
+  const theme = useTheme();
+  const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const [isOpen, setIsOpen] = useState(false);
   const [showThread, setShowThread] = useState(false);
 
@@ -43,6 +54,8 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
     selectStaff,
     sendMessage,
     sendImage,
+    sendAudio,
+    sendFile,
     emitTyping,
   } = useMessaging({ userRole, isOpen });
 
@@ -67,65 +80,66 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
     selectConversation(null);
   }, [selectConversation]);
 
+  if (hideOnDesktop && isDesktop) return null;
+
   return (
     <>
-      {/* ─── FAB Button ─────────────────────────────────────────── */}
-      <button
-        className="msg-fab"
+      {/* FAB */}
+      <Fab
+        color="primary"
+        aria-label="messages"
         onClick={handleOpen}
-        aria-label="Open messages"
-        style={{
-          // Hide on desktop for non-patient roles
-          ...(hideOnDesktop ? {
-            // CSS will handle via media query below
-          } : {}),
+        sx={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          zIndex: theme.zIndex.speedDial,
+          boxShadow: '0 8px 28px rgba(59, 130, 246, 0.4)',
         }}
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-        </svg>
-        {totalUnread > 0 && (
-          <span className="msg-fab-badge">
-            {totalUnread > 99 ? '99+' : totalUnread}
-          </span>
-        )}
-      </button>
+        <Badge 
+          badgeContent={totalUnread > 99 ? '99+' : totalUnread} 
+          color="error"
+          sx={{ '& .MuiBadge-badge': { fontWeight: 900 } }}
+        >
+          <ChatIcon />
+        </Badge>
+      </Fab>
 
-      {/* ─── Full-Screen Overlay ─────────────────────────────────── */}
-      {isOpen && (
-        <div className="msg-modal-overlay">
-          {/* Overlay Header */}
-          <div className="msg-modal-header">
-            {showThread ? (
-              <button
-                className="msg-modal-close"
-                onClick={handleBackToList}
-                aria-label="Back to conversations"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m15 18-6-6 6-6"/>
-                </svg>
-              </button>
-            ) : null}
-            <span className="msg-modal-title">
+      {/* Overlay */}
+      <Slide direction="up" in={isOpen} mountOnEnter unmountOnExit>
+        <Paper
+          elevation={0}
+          sx={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: theme.zIndex.modal + 1,
+            display: 'flex',
+            flexDirection: 'column',
+            bgcolor: 'background.paper',
+            background: 'rgba(12, 19, 45, 0.7)',
+            backdropFilter: 'blur(32px)',
+            WebkitBackdropFilter: 'blur(32px)',
+          }}
+        >
+          {/* Header */}
+          <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+            {showThread && (
+              <IconButton size="small" onClick={handleBackToList}>
+                <ArrowBackIcon />
+              </IconButton>
+            )}
+            <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'Outfit', flex: 1 }}>
               {showThread && activeConversation ? activeConversation.name : 'Messages'}
-            </span>
-            <button
-              className="msg-modal-close"
-              onClick={handleClose}
-              aria-label="Close messages"
-              style={{ marginLeft: 'auto' }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-              </svg>
-            </button>
-          </div>
+            </Typography>
+            <IconButton size="small" onClick={handleClose}>
+              <CloseIcon />
+            </IconButton>
+          </Box>
 
-          {/* Content */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
+          {/* Content Area */}
+          <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {!showThread ? (
-              /* Screen 1: Conversation List */
               <ConversationList
                 conversations={conversations}
                 activeId=""
@@ -142,7 +156,6 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
                 onStaffSelect={selectStaff}
               />
             ) : (
-              /* Screen 2: Chat Thread */
               <ChatThread
                 conversation={activeConversation}
                 messages={messages}
@@ -151,22 +164,15 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
                 typingUsers={typingUsers}
                 onSendMessage={sendMessage}
                 onSendImage={sendImage}
+                onSendAudio={sendAudio}
+                onSendFile={sendFile}
                 onBack={handleBackToList}
                 onTyping={emitTyping}
               />
             )}
-          </div>
-        </div>
-      )}
-
-      {/* ─── Responsive visibility for FAB ────────────────────── */}
-      {hideOnDesktop && (
-        <style>{`
-          @media (min-width: 1024px) {
-            .msg-fab { display: none !important; }
-          }
-        `}</style>
-      )}
+          </Box>
+        </Paper>
+      </Slide>
     </>
   );
 };

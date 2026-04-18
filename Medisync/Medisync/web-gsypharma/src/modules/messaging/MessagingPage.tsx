@@ -1,15 +1,12 @@
 import React, { useState, useCallback } from 'react';
+import { Box, Paper, useTheme, useMediaQuery } from '@mui/material';
 import { useMessaging } from './useMessaging';
 import { ConversationList } from './ConversationList';
 import { ChatThread } from './ChatThread';
 import type { UserRole } from './types';
-import './messaging.css';
 
 /**
- * MessagingPage — Full messaging page rendered inside the layout's <Outlet />
- *
- * Desktop (≥900px): Side-by-side layout (ConversationList | ChatThread)
- * Mobile  (<900px):  Single-panel — shows list OR thread based on selection
+ * MessagingPage — Full messaging page using MUI layout units
  */
 
 interface Props {
@@ -17,6 +14,9 @@ interface Props {
 }
 
 export const MessagingPage: React.FC<Props> = ({ userRole }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
   const {
     conversations,
     activeConversation,
@@ -36,6 +36,8 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
     selectStaff,
     sendMessage,
     sendImage,
+    sendAudio,
+    sendFile,
     emitTyping,
   } = useMessaging({ userRole, isOpen: true });
 
@@ -51,25 +53,39 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
     selectConversation(null);
   }, [selectConversation]);
 
+  // Design tokens for glassmorphism
+  const glassStyle = {
+    background: 'rgba(12, 19, 45, 0.4)',
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255, 255, 255, 0.08)',
+    boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+  };
+
   return (
-    <div
-      className="msg-container"
-      style={{
-        background: 'var(--msg-bg)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        border: '1px solid var(--msg-border)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
+    <Paper
+      elevation={0}
+      sx={{
+        display: 'flex',
+        height: '100%',
+        width: '100%',
+        borderRadius: 4,
+        overflow: 'hidden',
+        position: 'relative',
+        ...glassStyle
       }}
     >
-      {/* Conversation List — hidden on mobile when thread is open */}
-      <div style={{
-        display: mobileShowThread ? 'none' : 'flex',
-        flexDirection: 'column',
-        width: '100%',
-        maxWidth: '100%',
-      }}
-        className="msg-sidebar-desktop-wrap"
+      {/* Sidebar: Conversation List */}
+      <Box
+        sx={{
+          display: isMobile && mobileShowThread ? 'none' : 'flex',
+          flexDirection: 'column',
+          width: isMobile ? '100%' : 380,
+          borderRight: isMobile ? 'none' : '1px solid rgba(255,255,255,0.08)',
+          bgcolor: 'rgba(0,0,0,0.1)',
+          height: '100%',
+          overflow: 'hidden'
+        }}
       >
         <ConversationList
           conversations={conversations}
@@ -86,17 +102,18 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
           selectedStaff={selectedStaff}
           onStaffSelect={selectStaff}
         />
-      </div>
+      </Box>
 
-      {/* Chat Thread — hidden on mobile when list is showing */}
-      <div style={{
-        display: mobileShowThread || activeConversation ? 'flex' : 'none',
-        flexDirection: 'column',
-        flex: 1,
-        minWidth: 0,
-        height: '100%',
-      }}
-        className="msg-thread-desktop-wrap"
+      {/* Main Content: Chat Thread */}
+      <Box
+        sx={{
+          display: isMobile && !mobileShowThread ? 'none' : 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          height: '100%',
+          minWidth: 0,
+          overflow: 'hidden'
+        }}
       >
         <ChatThread
           conversation={activeConversation}
@@ -106,35 +123,13 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
           typingUsers={typingUsers}
           onSendMessage={sendMessage}
           onSendImage={sendImage}
+          onSendAudio={sendAudio}
+          onSendFile={sendFile}
           onBack={handleBack}
           onTyping={emitTyping}
         />
-      </div>
-
-      {/* Inline styles for responsive behavior */}
-      <style>{`
-        @media (min-width: 901px) {
-          .msg-sidebar-desktop-wrap {
-            display: flex !important;
-            width: 380px !important;
-            min-width: 320px !important;
-            max-width: 420px !important;
-            border-right: 1px solid var(--msg-border);
-          }
-          .msg-thread-desktop-wrap {
-            display: flex !important;
-          }
-        }
-        @media (max-width: 900px) {
-          .msg-sidebar-desktop-wrap {
-            ${mobileShowThread ? 'display: none !important;' : 'display: flex !important; width: 100% !important; max-width: 100% !important;'}
-          }
-          .msg-thread-desktop-wrap {
-            ${mobileShowThread ? 'display: flex !important;' : 'display: none !important;'}
-          }
-        }
-      `}</style>
-    </div>
+      </Box>
+    </Paper>
   );
 };
 

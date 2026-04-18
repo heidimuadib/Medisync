@@ -159,37 +159,26 @@ export const getMessages = async (req: Request, res: Response) => {
     let targetUserId = otherUserId;
 
     try {
-      // Quick check if it's already a user_id
+      // Optimized ID resolution: Check all profile tables in one go if not a direct user ID
       const userCheck = await pool.query('SELECT id, role FROM users WHERE id = $1', [otherUserId]);
-      if (userCheck.rows.length === 0) {
-        console.log('🔍 otherUserId not found in users table, checking profiles...');
-        // Check Staff
-        const staffCheck = await pool.query('SELECT user_id FROM staff WHERE id = $1', [otherUserId]);
-        if (staffCheck.rows.length > 0) {
-          targetUserId = staffCheck.rows[0].user_id;
-          console.log(`✅ Resolved Staff ID ${otherUserId} to User ID ${targetUserId}`);
-        } else {
-          // Check Doctors
-          const doctorCheck = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [otherUserId]);
-          if (doctorCheck.rows.length > 0) {
-            targetUserId = doctorCheck.rows[0].user_id;
-            console.log(`✅ Resolved Doctor ID ${otherUserId} to User ID ${targetUserId}`);
-          } else {
-            // Check Patients
-            const patientCheck = await pool.query('SELECT user_id FROM patients WHERE id = $1', [otherUserId]);
-            if (patientCheck.rows.length > 0) {
-              targetUserId = patientCheck.rows[0].user_id;
-              console.log(`✅ Resolved Patient ID ${otherUserId} to User ID ${targetUserId}`);
-            } else {
-              console.warn(`⚠️ Could not resolve ID ${otherUserId} to any User ID`);
-            }
-          }
-        }
+      if (userCheck.rows.length > 0) {
+        targetUserId = userCheck.rows[0].id;
       } else {
-        console.log(`✅ ID ${otherUserId} is a direct User ID (Role: ${userCheck.rows[0].role})`);
+        const resolveQuery = `
+          SELECT user_id FROM staff WHERE id = $1
+          UNION ALL
+          SELECT user_id FROM doctors WHERE id = $1
+          UNION ALL
+          SELECT user_id FROM patients WHERE id = $1
+          LIMIT 1
+        `;
+        const resolveRes = await pool.query(resolveQuery, [otherUserId]);
+        if (resolveRes.rows.length > 0) {
+          targetUserId = resolveRes.rows[0].user_id;
+        }
       }
     } catch (err) {
-      console.warn('⚠️ Error checking ID resolution:', err);
+      console.warn('⚠️ Error resolving ID:', err);
     }
 
     try {
@@ -253,7 +242,7 @@ export const getMessages = async (req: Request, res: Response) => {
             (m.sender_id = $2 AND mr.user_id = $5)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at DESC
+          ORDER BY m.created_at ASC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, sentViaStaffId];
@@ -310,7 +299,7 @@ export const getMessages = async (req: Request, res: Response) => {
             )
           )
           AND (mr_staff.is_deleted = false OR mr_staff.is_deleted IS NULL OR mr_staff.id IS NULL)
-          ORDER BY m.created_at DESC
+          ORDER BY m.created_at ASC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, assignedDoctorUserId || null];
@@ -361,7 +350,7 @@ export const getMessages = async (req: Request, res: Response) => {
             )
             AND mr.user_id = $1 -- Current doctor is a recipient
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at DESC
+          ORDER BY m.created_at ASC
           LIMIT $4 OFFSET $5
         `;
         queryParams = [currentUserId, targetUserId, sentViaStaffId, maxLimit, offset];
@@ -426,7 +415,7 @@ export const getMessages = async (req: Request, res: Response) => {
                m.sent_via_staff_id = $2 OR m.sent_via_staff_id = $5
             )
             AND (mr_me.is_deleted = false OR mr_me.is_deleted IS NULL)
-          ORDER BY m.created_at DESC
+          ORDER BY m.created_at ASC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, otherUserId, myPatientId];
@@ -475,7 +464,7 @@ export const getMessages = async (req: Request, res: Response) => {
             (m.sender_id = $2 AND mr.user_id = $1)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at DESC
+          ORDER BY m.created_at ASC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset];

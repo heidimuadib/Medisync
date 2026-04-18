@@ -1,15 +1,27 @@
 import React, { useCallback } from 'react';
+import {
+  Box,
+  Typography,
+  Avatar,
+  TextField,
+  List,
+  ListItemButton,
+  ListItemAvatar,
+  ListItemText,
+  Badge,
+  InputAdornment,
+  Select,
+  MenuItem,
+  Tab,
+  Tabs,
+  CircularProgress,
+  Chip
+} from '@mui/material';
+import {
+  Search as SearchIcon,
+  Chat as ChatIcon
+} from '@mui/icons-material';
 import type { Conversation, FilterTab, UserRole, Staff } from './types';
-
-/**
- * ConversationList — Left panel showing all chat conversations
- * 
- * Features:
- * - Search bar with live filtering
- * - Role-based filter tabs (All / Patients / Staff / Doctors)
- * - Conversation items with avatar, name, last message, timestamp, unread badge
- * - Memoized items for performance
- */
 
 interface Props {
   conversations: Conversation[];
@@ -27,21 +39,18 @@ interface Props {
   onStaffSelect?: (staff: Staff | null) => void;
 }
 
-// Show different filter options based on role
 function getFilterTabs(role: UserRole): { key: FilterTab; label: string }[] {
   switch (role) {
     case 'PATIENT':
       return [
-        { key: 'all', label: 'All' },
-        { key: 'staff', label: 'Staff' },
-        { key: 'doctors', label: 'Doctors' },
+        { key: 'all' as FilterTab, label: 'All' },
+        { key: 'staff' as FilterTab, label: 'Staff' },
+        { key: 'doctors' as FilterTab, label: 'Doctors' },
       ];
     case 'STAFF':
-      return [{ key: 'all', label: 'All' }];
     case 'DOCTOR':
-      return [{ key: 'all', label: 'All' }];
     default:
-      return [{ key: 'all', label: 'All' }];
+      return [{ key: 'all' as FilterTab, label: 'All' }];
   }
 }
 
@@ -93,110 +102,167 @@ export const ConversationList: React.FC<Props> = React.memo(({
   }, [onSearchChange]);
 
   return (
-    <div className="msg-sidebar">
+    <Box sx={{
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100%',
+      width: '100%',
+      overflow: 'hidden'
+    }}>
       {/* Header */}
-      <div className="msg-sidebar-header">
-        <div className="msg-sidebar-title">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
+      <Box sx={{ p: 2.5, pb: 1.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <ChatIcon sx={{ color: 'primary.main', fontSize: 28 }} />
+        <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'Outfit', flex: 1 }}>
           Messages
-          {totalUnread > 0 && (
-            <span className="msg-badge-inline">{totalUnread > 99 ? '99+' : totalUnread}</span>
-          )}
-        </div>
-      </div>
-
-      {userRole === 'DOCTOR' && onStaffSelect && staffList && (
-        <div style={{ padding: '0 20px 12px' }}>
-          <select 
-            style={{ 
-              width: '100%', 
-              padding: '8px 12px', 
-              borderRadius: '8px', 
-              border: '1px solid var(--msg-border)', 
-              background: 'var(--msg-input-bg)',
-              color: 'var(--msg-text)',
-              outline: 'none',
-              fontFamily: 'Inter',
-              fontSize: '0.85rem'
+        </Typography>
+        {totalUnread > 0 && (
+          <Chip
+            label={totalUnread > 99 ? '99+' : totalUnread}
+            size="small"
+            color="error"
+            sx={{
+              fontWeight: 800,
+              fontSize: '0.65rem',
+              height: 20,
+              animation: 'pulse 2s infinite'
             }}
-            value={selectedStaff?.id || ''}
+          />
+        )}
+      </Box>
+
+      {/* Doctor -> Staff Selector */}
+      {userRole === 'DOCTOR' && onStaffSelect && staffList && (
+        <Box sx={{ px: 2, pb: 1.5 }}>
+          <Select
+            fullWidth
+            size="small"
+            value={staffList.some(s => s.id === selectedStaff?.id) ? selectedStaff?.id : ''}
             onChange={(e) => {
-               const st = staffList.find(s => s.id === e.target.value);
-               onStaffSelect(st || null);
+              const st = staffList.find(s => s.id === e.target.value);
+              onStaffSelect(st || null);
+            }}
+            displayEmpty
+            sx={{
+              borderRadius: 2,
+              fontSize: '0.85rem',
+              bgcolor: 'rgba(255,255,255,0.04)',
+              '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.1)' }
             }}
           >
-            <option value="">-- Select Staff Team --</option>
+            <MenuItem value=""><em>-- Select Staff Team --</em></MenuItem>
             {staffList.map(st => (
-              <option key={st.id} value={st.id}>
+              <MenuItem key={st.id} value={st.id}>
                 {st.first_name} {st.last_name} ({st.email})
-              </option>
+              </MenuItem>
             ))}
-          </select>
-        </div>
+          </Select>
+        </Box>
       )}
 
       {/* Search */}
-      <div className="msg-search-wrap">
-        <svg className="msg-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="11" cy="11" r="8"/>
-          <path d="m21 21-4.3-4.3"/>
-        </svg>
-        <input
-          className="msg-search"
-          type="text"
+      <Box sx={{ px: 2, mb: 1.5 }}>
+        <TextField
+          fullWidth
+          size="small"
           placeholder="Search conversations..."
           value={search}
           onChange={handleSearchChange}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                </InputAdornment>
+              ),
+            }
+          }}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              borderRadius: 2.5,
+              bgcolor: 'rgba(255,255,255,0.04)',
+              '& fieldset': { borderColor: 'rgba(255,255,255,0.1)' },
+            }
+          }}
         />
-      </div>
+      </Box>
 
       {/* Filter Tabs */}
       {filterTabs.length > 1 && (
-        <div className="msg-filter-tabs">
-          {filterTabs.map(tab => (
-            <button
-              key={tab.key}
-              className={`msg-filter-tab${filterTab === tab.key ? ' active' : ''}`}
-              onClick={() => onFilterChange(tab.key)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Box sx={{ px: 2, mb: 1 }}>
+          <Tabs
+            value={filterTab}
+            onChange={(_, val) => onFilterChange(val)}
+            variant="fullWidth"
+            sx={{
+              minHeight: 36,
+              '& .MuiTab-root': {
+                minHeight: 36,
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                color: 'text.secondary',
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+                borderRadius: 1.5,
+              },
+              '& .Mui-selected': { color: 'primary.main' },
+              '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0' }
+            }}
+          >
+            {filterTabs.map(tab => (
+              <Tab key={tab.key} label={tab.label} value={tab.key} />
+            ))}
+          </Tabs>
+        </Box>
       )}
 
       {/* Conversation List */}
-      <div className="msg-convo-list">
+      <Box sx={{
+        flex: 1,
+        overflowY: 'auto',
+        px: 1,
+        '&::-webkit-scrollbar': { width: 4 },
+        '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.08)', borderRadius: 10 }
+      }}>
         {loading && conversations.length === 0 ? (
-          <div className="msg-loading">
-            <div className="msg-spinner" />
-          </div>
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
         ) : conversations.length === 0 ? (
-          <div className="msg-empty-state" style={{ padding: '32px 16px' }}>
-            <div className="msg-empty-icon" style={{ width: 52, height: 52, borderRadius: 16 }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-            </div>
-            <div className="msg-empty-title" style={{ fontSize: '0.95rem' }}>No conversations</div>
-            <div className="msg-empty-subtitle" style={{ fontSize: '0.78rem' }}>
+          <Box sx={{
+            p: 4,
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 1.5
+          }}>
+            <Box sx={{
+              p: 2,
+              bgcolor: 'rgba(59, 130, 246, 0.08)',
+              borderRadius: 4,
+              color: 'primary.main'
+            }}>
+              <ChatIcon sx={{ fontSize: 24 }} />
+            </Box>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>No conversations</Typography>
+            <Typography variant="caption" color="text.secondary">
               {search ? 'No matches found' : 'Start a conversation to see it here'}
-            </div>
-          </div>
+            </Typography>
+          </Box>
         ) : (
-          conversations.map(convo => (
-            <ConversationItem
-              key={convo.id}
-              convo={convo}
-              isActive={activeId === convo.id}
-              onSelect={onSelect}
-            />
-          ))
+          <List disablePadding>
+            {conversations.map(convo => (
+              <ConversationItem
+                key={convo.id}
+                convo={convo}
+                isActive={activeId === convo.id}
+                onSelect={onSelect}
+              />
+            ))}
+          </List>
         )}
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 });
 
@@ -213,52 +279,104 @@ interface ItemProps {
 const ConversationItem: React.FC<ItemProps> = React.memo(({ convo, isActive, onSelect }) => {
   const handleClick = useCallback(() => onSelect(convo), [onSelect, convo]);
   const initials = getInitials(convo.name);
-  const roleLower = (convo.role || '').toLowerCase();
+
+  const roleColors: Record<string, string> = {
+    DOCTOR: '#a855f7',
+    STAFF: '#3b82f6',
+    PATIENT: '#22c55e'
+  };
+
+  const roleLabels: Record<string, string> = {
+    DOCTOR: 'Dr',
+    STAFF: 'Staff',
+    PATIENT: 'Patient'
+  };
 
   return (
-    <div
-      className={`msg-convo-item${isActive ? ' active' : ''}`}
+    <ListItemButton
       onClick={handleClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={e => e.key === 'Enter' && handleClick()}
+      selected={isActive}
+      sx={{
+        borderRadius: 2,
+        mb: 0.5,
+        transition: 'all 0.2s',
+        '&.Mui-selected': {
+          bgcolor: 'rgba(59, 130, 246, 0.08)',
+          '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.12)' },
+        },
+        '&:hover': { bgcolor: 'rgba(255,255,255,0.04)' }
+      }}
     >
-      {/* Avatar */}
-      <div className="msg-convo-avatar">
-        {convo.profile_picture_url ? (
-          <img src={convo.profile_picture_url} alt={convo.name} />
-        ) : (
-          <div className="msg-avatar-fallback">{initials}</div>
-        )}
-      </div>
-
-      {/* Info */}
-      <div className="msg-convo-info">
-        <div className="msg-convo-name">
-          {convo.name}
-          {convo.role && (
-            <span className={`msg-role-badge ${roleLower}`}>
-              {convo.role === 'DOCTOR' ? 'Dr' : convo.role === 'STAFF' ? 'Staff' : 'Patient'}
-            </span>
-          )}
-        </div>
-        <div className="msg-convo-preview">
-          {convo.lastMessage || 'No messages yet'}
-        </div>
-      </div>
-
-      {/* Meta */}
-      <div className="msg-convo-meta">
-        {convo.lastMessageTime && (
-          <span className="msg-convo-time">{formatTime(convo.lastMessageTime)}</span>
-        )}
+      <ListItemAvatar>
+        <Avatar
+          src={convo.profile_picture_url}
+          variant="rounded"
+          sx={{
+            width: 44,
+            height: 44,
+            borderRadius: 1.5,
+            bgcolor: isActive ? 'primary.main' : 'rgba(59, 130, 246, 0.15)',
+            color: isActive ? '#fff' : 'primary.main',
+            fontWeight: 800,
+            fontSize: '0.85rem',
+            fontFamily: 'Outfit'
+          }}
+        >
+          {initials}
+        </Avatar>
+      </ListItemAvatar>
+      <ListItemText
+        primary={
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {convo.name}
+            </Typography>
+            {convo.role && (
+              <Typography
+                variant="caption"
+                sx={{
+                  fontSize: '0.55rem',
+                  fontWeight: 800,
+                  px: 0.8,
+                  py: 0.1,
+                  borderRadius: 0.5,
+                  bgcolor: `${roleColors[convo.role]}20`,
+                  color: roleColors[convo.role],
+                  textTransform: 'uppercase'
+                }}
+              >
+                {roleLabels[convo.role]}
+              </Typography>
+            )}
+          </Box>
+        }
+        secondary={
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {convo.lastMessage || 'No messages yet'}
+          </Typography>
+        }
+      />
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.8, ml: 1 }}>
+        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.disabled', fontWeight: 600 }}>
+          {formatTime(convo.lastMessageTime)}
+        </Typography>
         {convo.unreadCount > 0 && (
-          <span className="msg-unread-badge">
-            {convo.unreadCount > 99 ? '99+' : convo.unreadCount}
-          </span>
+          <Badge
+            badgeContent={convo.unreadCount > 99 ? '99+' : convo.unreadCount}
+            color="error"
+            sx={{
+              '& .MuiBadge-badge': {
+                fontSize: '0.6rem',
+                height: 18,
+                minWidth: 18,
+                fontWeight: 800,
+                boxShadow: '0 2px 8px rgba(239, 68, 68, 0.4)'
+              }
+            }}
+          />
         )}
-      </div>
-    </div>
+      </Box>
+    </ListItemButton>
   );
 });
 

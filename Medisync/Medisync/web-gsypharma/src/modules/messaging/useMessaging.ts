@@ -30,12 +30,14 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  
+  const [allPatients, setAllPatients] = useState<Conversation[]>([]);
+
   const [loading, setLoading] = useState(false);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [patientsLoaded, setPatientsLoaded] = useState(false);
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<FilterTab>('all');
-  const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set());
+  const [typingUsers] = useState<Set<string>>(new Set());
 
   // Doctor Team acting as Staff
   const [staffList, setStaffList] = useState<Staff[]>([]);
@@ -79,26 +81,21 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
     try {
       if (!isOpen && conversations.length > 0) return;
       setLoading(prev => prev || conversations.length === 0);
-      
-      const endpoint = userRole === 'DOCTOR' && selectedStaff 
-        ? `/conversations?selectedStaffId=${selectedStaff.id}` 
+
+      const endpoint = userRole === 'DOCTOR' && selectedStaff
+        ? `/conversations?selectedStaffId=${selectedStaff.id}`
         : '/conversations';
 
-      let patientsPromise = Promise.resolve({ data: { patients: [] } });
-      if (userRole === 'DOCTOR' && selectedStaff) {
-         // Pass a very high limit to ensure we get all patients for the doctor's directory
-         patientsPromise = api.get('/users/patients?limit=1000&page=1');
-      } else if (userRole === 'STAFF') {
-         patientsPromise = api.get('/users/patients?limit=1000&page=1');
-      }
+      let patientsPromise = patientsLoaded 
+        ? Promise.resolve({ data: { patients: [] } })
+        : (userRole === 'DOCTOR' || userRole === 'STAFF')
+          ? api.get('/users/patients?limit=1000&page=1')
+          : Promise.resolve({ data: { patients: [] } });
 
       const [convoRes, patRes] = await Promise.all([
-        api.get(endpoint).catch(err => { console.error('Convo fetch error:', err); return { data: [] }; }),
-        patientsPromise.catch(err => { console.error('Patient fetch error:', err); return { data: { patients: [] } }; })
+        api.get(endpoint).catch(() => ({ data: [] })),
+        patientsPromise.catch(() => ({ data: { patients: [] } }))
       ]);
-      
-      console.log('[DEBUG] convoRes:', convoRes.data);
-      console.log('[DEBUG] patRes:', patRes.data);
 
       const activeConvos = (convoRes.data || []).map((c: any) => ({
         id: c.id,
@@ -120,7 +117,7 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
       }));
 
       // Merge base patients that don't have active conversations
-      const allPatients = (patRes.data?.patients || []).map((p: any) => ({
+      const fetchedPatients = (patRes.data?.patients || []).map((p: any) => ({
         id: p.id,
         email: p.email,
         role: 'PATIENT' as UserRole,
@@ -133,43 +130,50 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
         unreadCount: 0,
       }));
 
+      if (fetchedPatients.length > 0) {
+        setAllPatients(fetchedPatients);
+      }
+
+      const patientsToMerge = fetchedPatients.length > 0 ? fetchedPatients : allPatients;
+
       const mergedMap = new Map<string, Conversation>();
-      allPatients.forEach(p => mergedMap.set(p.id, p));
+      patientsToMerge.forEach(p => mergedMap.set(p.id, p));
       activeConvos.forEach(c => {
-         const existing = mergedMap.get(c.id);
-         if (existing) {
-            mergedMap.set(c.id, { ...existing, ...c });
-         } else {
-            mergedMap.set(c.id, c);
-         }
+        const existing = mergedMap.get(c.id);
+        if (existing) {
+          mergedMap.set(c.id, { ...existing, ...c });
+        } else {
+          mergedMap.set(c.id, c);
+        }
       });
-      
-      console.log('[DEBUG] mergedMap size:', mergedMap.size);
 
       // Sort by last message time, then alphabetical
       const finalArray = Array.from(mergedMap.values()).sort((a, b) => {
-         if (a.lastMessageTime && b.lastMessageTime) {
-            return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
-         }
-         if (a.lastMessageTime) return -1;
-         if (b.lastMessageTime) return 1;
-         return a.name.localeCompare(b.name);
+        if (a.lastMessageTime && b.lastMessageTime) {
+          return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
+        }
+        if (a.lastMessageTime) return -1;
+        if (b.lastMessageTime) return 1;
+        return a.name.localeCompare(b.name);
       });
 
       setConversations(finalArray);
       setLoading(false);
+      if (!patientsLoaded && (userRole === 'DOCTOR' || userRole === 'STAFF')) {
+        setPatientsLoaded(true);
+      }
     } catch (err) {
       console.error('[Messaging] Failed to fetch conversations:', err);
       setLoading(false);
     }
-  }, [isOpen, conversations.length, userRole, selectedStaff]);
+  }, [isOpen, conversations.length, userRole, selectedStaff, patientsLoaded, allPatients]);
 
   // ── FETCH MESSAGES FOR ACTIVE CONVERSATION ──
   const fetchMessages = useCallback(async (otherUserId: string) => {
     if (!otherUserId) return;
     try {
       setMessagesLoading(true);
-      const endpoint = userRole === 'DOCTOR' && selectedStaff 
+      const endpoint = userRole === 'DOCTOR' && selectedStaff
         ? `/chat/messages/${otherUserId}?sentViaStaffId=${selectedStaff.id}`
         : `/chat/messages/${otherUserId}`;
 
@@ -183,15 +187,17 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
   }, [userRole, selectedStaff]);
 
   // ── SEND MESSAGE ──
-  const sendMessage = useCallback(async (content: string, recipientId?: string) => {
+  const sendMessage = useCallback(async (content: string, recipientId?: string, extras: { image_url?: string, audio_url?: string, file_url?: string, file_name?: string } = {}) => {
     const targetId = recipientId || activeConversation?.id;
-    if (!targetId || !content.trim()) return;
+    if (!targetId) return;
+    if (!content.trim() && !extras.image_url && !extras.audio_url && !extras.file_url) return;
 
     try {
       await api.post('/chat/messages', {
-        recipientId: targetId,
-        content: content.trim(),
-        sent_via_staff_id: userRole === 'DOCTOR' ? selectedStaff?.id : undefined
+        receiverId: targetId,
+        content: content.trim() || undefined,
+        sent_via_staff_id: userRole === 'DOCTOR' ? selectedStaff?.id : undefined,
+        ...extras
       });
       fetchMessages(targetId);
       fetchConversations();
@@ -208,19 +214,22 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
     try {
       const formData = new FormData();
       formData.append('image', file);
-      formData.append('recipientId', targetId);
+      formData.append('receiverId', targetId);
       if (userRole === 'DOCTOR' && selectedStaff) {
         formData.append('sent_via_staff_id', selectedStaff.id);
       }
-      await api.post('/chat/upload-image', formData, {
+      const res = await api.post('/chat/upload-image', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      fetchMessages(targetId);
-      fetchConversations();
+
+      const imageUrl = res.data.imageUrl || res.data.videoUrl;
+      if (imageUrl) {
+        await sendMessage('', targetId, { image_url: imageUrl });
+      }
     } catch (err) {
       console.error('[Messaging] Failed to send image:', err);
     }
-  }, [activeConversation, fetchMessages, fetchConversations, userRole, selectedStaff]);
+  }, [activeConversation, userRole, selectedStaff, sendMessage]);
 
   // ── SEND AUDIO ──
   const sendAudio = useCallback(async (blob: Blob) => {
@@ -230,19 +239,48 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
     try {
       const formData = new FormData();
       formData.append('audio', blob, 'voice.webm');
-      formData.append('recipientId', targetId);
+      formData.append('receiverId', targetId);
       if (userRole === 'DOCTOR' && selectedStaff) {
         formData.append('sent_via_staff_id', selectedStaff.id);
       }
-      await api.post('/chat/upload-audio', formData, {
+      const res = await api.post('/chat/upload-audio', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      fetchMessages(targetId);
-      fetchConversations();
+
+      if (res.data.audioUrl) {
+        await sendMessage('', targetId, { audio_url: res.data.audioUrl });
+      }
     } catch (err) {
       console.error('[Messaging] Failed to send audio:', err);
     }
-  }, [activeConversation, fetchMessages, fetchConversations, userRole, selectedStaff]);
+  }, [activeConversation, userRole, selectedStaff, sendMessage]);
+
+  // ── SEND FILE / DOCUMENT ──
+  const sendFile = useCallback(async (file: File) => {
+    const targetId = activeConversation?.id;
+    if (!targetId || !file) return;
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('receiverId', targetId);
+      if (userRole === 'DOCTOR' && selectedStaff) {
+        formData.append('sent_via_staff_id', selectedStaff.id);
+      }
+      const res = await api.post('/chat/upload-file', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      if (res.data.fileUrl) {
+        await sendMessage('', targetId, {
+          file_url: res.data.fileUrl,
+          file_name: res.data.fileName || file.name
+        });
+      }
+    } catch (err) {
+      console.error('[Messaging] Failed to send file:', err);
+    }
+  }, [activeConversation, userRole, selectedStaff, sendMessage]);
 
   // ── SELECT CONVERSATION ──
   const selectConversation = useCallback((convo: Conversation | null) => {
@@ -260,7 +298,7 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
 
   const selectStaff = useCallback((staff: Staff | null) => {
     setSelectedStaff(staff);
-    selectConversation(null); 
+    selectConversation(null);
     setFilterTab('all');
   }, [selectConversation]);
 
@@ -270,7 +308,7 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
       setConversations(prev =>
         prev.map(c => c.id === otherUserId ? { ...c, unreadCount: 0 } : c)
       );
-    } catch {}
+    } catch { }
   }, []);
 
   const emitTyping = useCallback((recipientId: string) => {
@@ -290,7 +328,7 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
       // Staff only acts towards patients (doctors hidden)
       list = list.filter(c => c.role === 'PATIENT');
     } else if (userRole === 'DOCTOR') {
-      if (!selectedStaff) return []; 
+      if (!selectedStaff) return [];
       list = list.filter(c => c.role === 'PATIENT' && (!c.lastMessage || String(c.sentViaStaffId) === String(selectedStaff.id)));
     }
 
@@ -317,23 +355,23 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
     if (!currentUserId) return;
 
     socket.connect();
-    
+
     // Joint socket room if doctor selects staff
     if (userRole === 'DOCTOR' && selectedStaff) {
-       socket.emit('join', { room: `user:${selectedStaff.id}` });
+      socket.emit('join', { room: `user:${selectedStaff.id}` });
     }
 
     const handleNewMessage = (data: any) => {
       // Very basic filtering: if it belongs to the active thread, add it directly.
       if (data && activeConvoIdRef.current) {
-         // Also handle team visibility
-         const isMine = data.sender_id === currentUserId;
-         const isFromActive = data.sender_id === activeConvoIdRef.current;
-         const isToActive = data.recipientId === activeConvoIdRef.current || data.recipient_id === activeConvoIdRef.current;
-         
-         const passesStaffCheck = userRole !== 'DOCTOR' || !selectedStaff || String(data.sentViaStaffId || data.sent_via_staff_id) === String(selectedStaff.id);
+        // Also handle team visibility
+        const isMine = data.sender_id === currentUserId;
+        const isFromActive = data.sender_id === activeConvoIdRef.current;
+        const isToActive = data.recipientId === activeConvoIdRef.current || data.recipient_id === activeConvoIdRef.current;
 
-         if ((isMine || isFromActive || isToActive) && passesStaffCheck) {
+        const passesStaffCheck = userRole !== 'DOCTOR' || !selectedStaff || String(data.sentViaStaffId || data.sent_via_staff_id) === String(selectedStaff.id);
+
+        if ((isMine || isFromActive || isToActive) && passesStaffCheck) {
           setMessages(prev => {
             const exists = prev.some(m => m.id === data.id);
             if (exists) return prev;
@@ -393,6 +431,7 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
     sendMessage,
     sendImage,
     sendAudio,
+    sendFile,
     markAsRead,
     emitTyping,
     fetchConversations,
