@@ -369,7 +369,7 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
         queueEntry,
         doctorInfo,
         nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null,
-        peopleAhead: updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < queueEntry.queue_number).length
+        peopleAhead: updatedQueue.filter(p => ['WAITING', 'ARRIVED', 'CALLING', 'SKIPPED', 'SERVING'].includes(p.status) && p.queue_number < queueEntry.queue_number).length
       });
     } catch (error) {
       console.error('Error sending patient socket emission:', error);
@@ -460,7 +460,7 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
                     message: 'Queue updated - patient left',
                     queueStatus: patient,
                     nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null,
-                    peopleAhead: updatedQueue.filter((p: any) => p.status === 'WAITING' && p.queue_number < patient.queue_number).length
+                    peopleAhead: updatedQueue.filter((p: any) => ['WAITING', 'ARRIVED', 'CALLING', 'SKIPPED', 'SERVING'].includes(p.status) && p.queue_number < patient.queue_number).length
                   });
                 }
               } catch (socketError) {
@@ -549,7 +549,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
         `SELECT COUNT(*) as count FROM queue 
          WHERE doctor_id = $1 
            AND queue_date = CURRENT_DATE 
-           AND status IN ('WAITING', 'ARRIVED', 'CALLING', 'SKIPPED') 
+           AND status IN ('WAITING', 'ARRIVED', 'CALLING', 'SKIPPED', 'SERVING') 
            AND queue_number < $2`,
         [queueStatus.doctor_id, queueStatus.queue_number]
       );
@@ -591,7 +591,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       department,
       peopleAhead,
       nowServing,
-      etaMinutes: peopleAhead * 15,
+      etaMinutes: peopleAhead * 10,
       patientId: patientIdVal || queueStatus.patient_id,
       doctor: {
          id: queueStatus.doctor_id,
@@ -723,7 +723,7 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
     const patientQueueNum = queueStatus.queue_number;
     const peopleAhead = activeQueue.filter(p => 
       p.queueNumber < patientQueueNum && 
-      ['WAITING', 'ARRIVED', 'CALLING', 'SKIPPED'].includes(p.status)
+      ['WAITING', 'ARRIVED', 'CALLING', 'SKIPPED', 'SERVING'].includes(p.status)
     ).length;
 
     // Construct the consolidated response

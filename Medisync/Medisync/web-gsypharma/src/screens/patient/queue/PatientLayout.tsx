@@ -16,7 +16,6 @@ const navItems = [
   { path: '/patient/queue', label: 'Queue Status', icon: <Users size={20} /> },
   { path: '/patient/appointments', label: 'Appointments', icon: <Calendar size={20} /> },
   { path: '/patient/messages', label: 'Messages', icon: <MessageSquare size={20} /> },
-  { path: '/patient/vitals', label: 'My Vitals', icon: <Activity size={20} /> },
   { path: '/patient/profile', label: 'My Profile', icon: <User size={20} /> },
 ];
 
@@ -169,9 +168,9 @@ export const PatientLayout: React.FC = () => {
   return (
     <Box component="div" sx={{
       display: 'flex',
-      minHeight: '100vh',
+      height: '100vh',
       maxWidth: '100vw',
-      overflowX: 'hidden',
+      overflow: 'hidden',
       boxSizing: 'border-box',
       bgcolor: isDarkMode ? '#030711' : '#eef2ff',
     }}>
@@ -265,6 +264,7 @@ export const PatientLayout: React.FC = () => {
           boxSizing: 'border-box',
           width: { xs: '100%', lg: `calc(100% - ${sidebarWidth}px)` },
           maxWidth: { xs: '100vw', lg: '100%' },
+          overflowY: 'auto',
           overflowX: 'hidden'
         }}
       >

@@ -30,11 +30,11 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [allPatients, setAllPatients] = useState<Conversation[]>([]);
+  const [directoryList, setDirectoryList] = useState<Conversation[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [messagesLoading, setMessagesLoading] = useState(false);
-  const [patientsLoaded, setPatientsLoaded] = useState(false);
+  const [directoryLoaded, setDirectoryLoaded] = useState(false);
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<FilterTab>('all');
   const [typingUsers] = useState<Set<string>>(new Set());
@@ -86,15 +86,17 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
         ? `/conversations?selectedStaffId=${selectedStaff.id}`
         : '/conversations';
 
-      let patientsPromise = patientsLoaded 
-        ? Promise.resolve({ data: { patients: [] } })
-        : (userRole === 'DOCTOR' || userRole === 'STAFF')
-          ? api.get('/users/patients?limit=1000&page=1')
-          : Promise.resolve({ data: { patients: [] } });
+      let directoryPromise = directoryLoaded 
+        ? Promise.resolve({ data: { patients: [], staff: [] } })
+        : userRole === 'PATIENT'
+          ? api.get('/users/staff?limit=1000')
+          : (userRole === 'DOCTOR' || userRole === 'STAFF')
+            ? api.get('/users/patients?limit=1000&page=1')
+            : Promise.resolve({ data: { patients: [], staff: [] } });
 
-      const [convoRes, patRes] = await Promise.all([
+      const [convoRes, dirRes] = await Promise.all([
         api.get(endpoint).catch(() => ({ data: [] })),
-        patientsPromise.catch(() => ({ data: { patients: [] } }))
+        directoryPromise.catch(() => ({ data: { patients: [], staff: [] } }))
       ]);
 
       const activeConvos = (convoRes.data || []).map((c: any) => ({
@@ -116,28 +118,41 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
         unreadCount: c.unreadCount || 0,
       }));
 
-      // Merge base patients that don't have active conversations
-      const fetchedPatients = (patRes.data?.patients || []).map((p: any) => ({
-        id: p.id,
-        email: p.email,
-        role: 'PATIENT' as UserRole,
-        name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unknown',
-        first_name: p.first_name || '',
-        last_name: p.last_name || '',
-        profile_picture_url: p.profile_picture_url,
-        lastMessage: '',
-        lastMessageTime: null,
-        unreadCount: 0,
-      }));
+      // Map directory items (either staff or patients) to Conversation objects
+      const fetchedItems = userRole === 'PATIENT'
+        ? (dirRes.data?.staff || []).map((s: any) => ({
+            id: s.id,
+            email: s.email,
+            role: 'STAFF' as UserRole,
+            name: [s.first_name, s.last_name].filter(Boolean).join(' ') || s.email || 'Unknown',
+            first_name: s.first_name || '',
+            last_name: s.last_name || '',
+            profile_picture_url: s.profile_picture_url,
+            lastMessage: '',
+            lastMessageTime: null,
+            unreadCount: 0,
+          }))
+        : (dirRes.data?.patients || []).map((p: any) => ({
+            id: p.id,
+            email: p.email,
+            role: 'PATIENT' as UserRole,
+            name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unknown',
+            first_name: p.first_name || '',
+            last_name: p.last_name || '',
+            profile_picture_url: p.profile_picture_url,
+            lastMessage: '',
+            lastMessageTime: null,
+            unreadCount: 0,
+          }));
 
-      if (fetchedPatients.length > 0) {
-        setAllPatients(fetchedPatients);
+      if (fetchedItems.length > 0) {
+        setDirectoryList(fetchedItems);
       }
 
-      const patientsToMerge = fetchedPatients.length > 0 ? fetchedPatients : allPatients;
+      const directoryToMerge = fetchedItems.length > 0 ? fetchedItems : directoryList;
 
       const mergedMap = new Map<string, Conversation>();
-      patientsToMerge.forEach(p => mergedMap.set(p.id, p));
+      directoryToMerge.forEach(p => mergedMap.set(p.id, p));
       activeConvos.forEach(c => {
         const existing = mergedMap.get(c.id);
         if (existing) {
@@ -159,14 +174,14 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
 
       setConversations(finalArray);
       setLoading(false);
-      if (!patientsLoaded && (userRole === 'DOCTOR' || userRole === 'STAFF')) {
-        setPatientsLoaded(true);
+      if (!directoryLoaded) {
+        setDirectoryLoaded(true);
       }
     } catch (err) {
       console.error('[Messaging] Failed to fetch conversations:', err);
       setLoading(false);
     }
-  }, [isOpen, conversations.length, userRole, selectedStaff, patientsLoaded, allPatients]);
+  }, [isOpen, conversations.length, userRole, selectedStaff, directoryLoaded, directoryList]);
 
   // ── FETCH MESSAGES FOR ACTIVE CONVERSATION ──
   const fetchMessages = useCallback(async (otherUserId: string) => {
@@ -330,6 +345,9 @@ export function useMessaging({ userRole, isOpen = true }: UseMessagingOptions) {
     } else if (userRole === 'DOCTOR') {
       if (!selectedStaff) return [];
       list = list.filter(c => c.role === 'PATIENT' && (!c.lastMessage || String(c.sentViaStaffId) === String(selectedStaff.id)));
+    } else if (userRole === 'PATIENT') {
+      // Patients only see staff members
+      list = list.filter(c => c.role === 'STAFF');
     }
 
     // Role filter tabs

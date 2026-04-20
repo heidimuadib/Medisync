@@ -1,70 +1,157 @@
-import { useState, useMemo, useEffect } from 'react';
-
-// Mock Data
-const MOCK_USER = {
-  firstName: 'John',
-  lastName: 'Doe',
-};
-
-const MOCK_QUEUE = {
-  active: true,
-  queueNumber: 'A-024',
-  status: 'WAITING',
-  doctorName: 'Dr. Sarah Jenkins',
-  specialization: 'Cardiologist',
-  estimatedWait: 25,
-  patientsAhead: 3,
-  nowServing: 'A-021',
-};
-
-const MOCK_APPOINTMENT = {
-  id: 'APT-101',
-  doctorName: 'Dr. Michael Chen',
-  specialization: 'Dermatologist',
-  date: 'Tomorrow, Oct 24',
-  time: '10:30 AM',
-  status: 'UPCOMING',
-};
-
-const MOCK_MESSAGES = [
-  { id: 1, sender: 'Dr. Sarah Jenkins', preview: 'Your test results look great. No further action needed.', unread: true, time: '2h ago' },
-  { id: 2, sender: 'Pharmacy', preview: 'Your prescription is ready for pickup.', unread: false, time: 'Yesterday' },
-];
-
-const MOCK_ACTIONS = [
-  { id: 1, label: 'Queue Joined', date: 'Today, 08:30 AM', type: 'queue' },
-  { id: 2, label: 'Appointment Approved', date: 'Yesterday, 02:15 PM', type: 'appointment' },
-  { id: 3, label: 'Prescription Refilled', date: 'Oct 20, 11:00 AM', type: 'system' },
-];
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../../../../api'; 
 
 export const usePatientDashboardState = () => {
   const [greeting, setGreeting] = useState('Good morning');
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   
+  // Real Data State
+  const [queue, setQueue] = useState<any>(null);
+  const [nextAppointment, setNextAppointment] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    unreadMessages: 0,
+    activeQueue: false,
+    hasUpcomingAppointment: false,
+  });
+
+  // Load user data from localStorage (Matching web auth pattern)
   useEffect(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) setGreeting('Good morning');
-    else if (hour < 18) setGreeting('Good afternoon');
-    else setGreeting('Good evening');
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch (e) {
+        setUser({ firstName: 'Patient' });
+      }
+    } else {
+      setUser({ firstName: 'Guest' });
+    }
   }, []);
 
-  const stats = useMemo(() => ({
-    unreadMessages: MOCK_MESSAGES.filter(m => m.unread).length,
-    activeQueue: !!MOCK_QUEUE.active,
-    hasUpcomingAppointment: !!MOCK_APPOINTMENT,
-  }), []);
+  // Update greeting based on time of day
+  useEffect(() => {
+    const updateGreeting = () => {
+      const hour = new Date().getHours();
+      if (hour < 12) setGreeting('Good morning');
+      else if (hour < 18) setGreeting('Good afternoon');
+      else setGreeting('Good evening');
+    };
+    updateGreeting();
+    const interval = setInterval(updateGreeting, 60000); 
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      // 1. Fetch Queue Status
+      const queueRes = await api.get('/queue/patient/status').catch(() => ({ data: null }));
+      
+      // 2. Fetch Appointments
+      const aptRes = await api.get('/patient/appointments', {
+        params: { showUpcoming: true }
+      }).catch(() => ({ data: { appointments: [] } }));
+
+      // 3. Fetch Notifications/Activities (Refocused on Queue/Appointments)
+      // Note: Since no global notifications endpoint exists, we derive from active state
+      const derivedNotifications = [];
+
+      // Process Queue
+      if (queueRes?.data?.joined) {
+        setQueue({
+          active: true,
+          status: queueRes.data.status,
+          queueNumber: queueRes.data.queueNumber,
+          doctorName: `Dr. ${queueRes.data.doctor_first_name || ''} ${queueRes.data.doctor_last_name || ''}`,
+          specialization: queueRes.data.specialization || 'General Practitioner',
+          estimatedWait: queueRes.data.etaMinutes || 0,
+          peopleAhead: queueRes.data.peopleAhead || 0,
+        });
+
+        // Add contextual notification
+        derivedNotifications.push({
+          id: 'q-live',
+          sender: 'Queue Update',
+          preview: `You are #${queueRes.data.queueNumber} in Dr. ${queueRes.data.doctor_last_name || ''}'s queue.`,
+          unread: true,
+          time: 'Live',
+          type: 'queue'
+        });
+      } else {
+        setQueue(null);
+      }
+
+      // Process Appointments
+      const upcoming = (aptRes?.data?.appointments || []).sort((a: any, b: any) => 
+        new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime()
+      );
+      
+      if (upcoming.length > 0) {
+        const next = upcoming[0];
+        setNextAppointment({
+          ...next,
+          doctorName: `Dr. ${next.doctor_first_name || ''} ${next.doctor_last_name || ''}`,
+          specialization: next.doctor?.specialization || 'General Physician',
+          date: new Date(next.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          time: 'Scheduled',
+        });
+
+        // Add contextual notification
+        derivedNotifications.push({
+          id: 'appt-next',
+          sender: 'Upcoming Appointment',
+          preview: `Reservation with Dr. ${next.doctor_last_name || ''} confirmed.`,
+          unread: false,
+          time: new Date(next.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          type: 'appointment'
+        });
+      } else {
+        setNextAppointment(null);
+      }
+
+      setMessages(derivedNotifications);
+
+      // Update Stats
+      setStats({
+        unreadMessages: derivedNotifications.filter(n => n.unread).length,
+        activeQueue: queueRes?.data?.joined || false,
+        hasUpcomingAppointment: upcoming.length > 0,
+      });
+
+    } catch (error) {
+      console.error('[Dashboard State] Failed to fetch real data:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+    // Poll every 30 seconds like mobile
+    const poll = setInterval(() => fetchData(true), 30000);
+    return () => clearInterval(poll);
+  }, [fetchData]);
+
+  const navigate = useNavigate();
 
   return {
-    user: MOCK_USER,
+    user,
     greeting,
     currentDate: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
-    queue: MOCK_QUEUE,
-    nextAppointment: MOCK_APPOINTMENT,
-    messages: MOCK_MESSAGES,
-    activities: MOCK_ACTIONS,
+    queue,
+    nextAppointment,
+    messages,
     stats,
-    handleJoinQueue: () => console.log('Join Queue'),
-    handleBookAppointment: () => console.log('Book Appointment'),
-    handleViewMessages: () => console.log('View Messages'),
-    handleViewProfile: () => console.log('View Profile'),
+    loading,
+    refreshDashboard: fetchData,
+    handleJoinQueue: () => navigate('/patient/queue'),
+    handleBookAppointment: () => navigate('/patient/appointments'),
+    handleViewAppointment: () => navigate('/patient/appointments'),
+    handleViewMessages: () => navigate('/patient/messages'),
+    handleViewProfile: () => navigate('/patient/profile'),
+    handleNotifications: () => console.log('View Notifications'),
   };
 };

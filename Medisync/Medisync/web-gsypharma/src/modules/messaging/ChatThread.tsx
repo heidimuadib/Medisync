@@ -25,7 +25,7 @@ import {
   SentimentSatisfiedAlt as EmojiIcon,
   Close as CancelIcon
 } from '@mui/icons-material';
-import type { Conversation, ChatMessage } from './types';
+import type { Conversation, ChatMessage, UserRole } from './types';
 
 /**
  * ChatThread — Right panel showing the active conversation messages using MUI
@@ -43,6 +43,7 @@ interface Props {
   onSendAudio: (blob: Blob) => void;
   onBack: () => void;
   onTyping: (recipientId: string) => void;
+  userRole?: UserRole;
 }
 
 function formatMessageTime(dateStr: string): string {
@@ -86,6 +87,7 @@ export const ChatThread: React.FC<Props> = React.memo(({
   onSendAudio,
   onBack,
   onTyping,
+  userRole,
 }) => {
   const [text, setText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -107,7 +109,7 @@ export const ChatThread: React.FC<Props> = React.memo(({
 
   // Ensure messages are always sorted chronologically (oldest at top)
   const sortedMessages = useMemo(() => {
-    return [...messages].sort((a, b) => 
+    return [...messages].sort((a, b) =>
       new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
   }, [messages]);
@@ -235,7 +237,10 @@ export const ChatThread: React.FC<Props> = React.memo(({
         display: 'flex',
         flexDirection: 'column',
         gap: 1.5,
-        bgcolor: 'rgba(255,255,255,0.01)'
+        bgcolor: 'rgba(255,255,255,0.01)',
+        '&::-webkit-scrollbar': { width: 6 },
+        '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
+        '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 3 },
       }}>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress size={24} /></Box>
@@ -247,9 +252,20 @@ export const ChatThread: React.FC<Props> = React.memo(({
           </Box>
         ) : (
           sortedMessages.map((msg, idx) => {
-            const isSent = msg.sender_id === currentUserId;
+            const isLoggedAsTeam = userRole === 'DOCTOR' || userRole === 'STAFF';
+            const isSentByTeam = msg.sender_role === 'DOCTOR' || msg.sender_role === 'STAFF' || msg.sender_role?.toLowerCase() === 'doctor' || msg.sender_role?.toLowerCase() === 'staff';
+
+            let isSent = msg.sender_id === currentUserId;
+            // If logged in as Team (Doctor/Staff) and chatting with a Patient, all Team messages align right.
+            if (isLoggedAsTeam && conversation?.role === 'PATIENT' && isSentByTeam) {
+              isSent = true;
+            }
+
             const showDate = shouldShowDateSeparator(sortedMessages, idx);
-            const isLastOfGroup = idx === sortedMessages.length - 1 || sortedMessages[idx + 1].sender_id !== msg.sender_id;
+            const isLastOfGroup = idx === sortedMessages.length - 1 ||
+              (sortedMessages[idx + 1].sender_id !== msg.sender_id &&
+                // Don't break groups if same team side
+                !(isLoggedAsTeam && conversation?.role === 'PATIENT' && isSentByTeam && (sortedMessages[idx + 1].sender_role?.toUpperCase() === 'DOCTOR' || sortedMessages[idx + 1].sender_role?.toUpperCase() === 'STAFF')));
 
             return (
               <React.Fragment key={msg.id || idx}>

@@ -78,7 +78,7 @@ export const BookingWizardUI: React.FC<Props> = ({
 
           <Stack direction={{ xs: 'column', md: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, gap: 3 }}>
             <Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, fontSize: '1.75rem', color: 'text.primary', letterSpacing: -0.5 }}>
+              <Typography component="span" variant="h5" sx={{ fontWeight: 900, fontSize: '1.75rem', color: 'text.primary', letterSpacing: -0.5, display: 'block' }}>
                 {rescheduleId ? 'Reschedule Clinic Session' : 'Book Appointment'}
               </Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, fontWeight: 500 }}>

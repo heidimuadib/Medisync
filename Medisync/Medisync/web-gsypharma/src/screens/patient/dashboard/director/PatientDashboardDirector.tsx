@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Stack, Grid, useTheme } from '@mui/material';
+import { Box, Typography, Stack, useTheme } from '@mui/material';
 
 // Brain
 import { usePatientDashboardState } from '../brain/usePatientDashboardState';
@@ -7,34 +7,31 @@ import { usePatientDashboardState } from '../brain/usePatientDashboardState';
 // UI
 import {
   WelcomeHero,
-  SummaryCards,
   QueueStatusPanel,
   UpcomingAppointmentCard,
-  RecentActivityList,
-  MessagesPreviewCards,
-  QuickActionsMenu,
 } from '../UI/DashboardComponents';
+import { HealthTipsCard } from '../UI/HealthTipsCard';
 
 export const PatientDashboardDirector: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  
+
   const state = usePatientDashboardState();
 
   const actions = {
     handleJoinQueue: state.handleJoinQueue,
     handleBookAppointment: state.handleBookAppointment,
-    handleViewMessages: state.handleViewMessages,
-    handleViewProfile: state.handleViewProfile,
+    handleViewAppointment: state.handleViewAppointment,
+    handleNotifications: state.handleNotifications,
   };
 
   return (
-    <Box sx={{ 
-      p: { xs: 1, md: 4 }, 
-      maxWidth: 1400, 
-      mx: 'auto', 
-      minHeight: '100vh', 
-      display: 'flex', 
+    <Box sx={{
+      p: { xs: 1, md: 4 },
+      maxWidth: 1400,
+      mx: 'auto',
+      minHeight: '100vh',
+      display: 'flex',
       flexDirection: 'column',
       position: 'relative',
       overflowX: 'hidden',
@@ -48,67 +45,41 @@ export const PatientDashboardDirector: React.FC = () => {
         </>
       )}
 
-      {/* 1. Welcome Hero */}
-      <WelcomeHero 
-        user={state.user} 
-        greeting={state.greeting} 
-        currentDate={state.currentDate} 
-        isDark={isDark} 
-      />
+      <Box sx={{ maxWidth: 1300, mx: 'auto', width: '100%' }}>
+        {/* 1. Welcome Hero */}
+        <WelcomeHero
+          user={state.user}
+          greeting={state.greeting}
+          currentDate={state.currentDate}
+          isDark={isDark}
+          onNotificationsClick={actions.handleNotifications}
+          notifications={state.messages}
+        />
 
-      {/* 2. Quick Actions */}
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-          HOW CAN WE HELP TODAY?
-        </Typography>
-        <QuickActionsMenu isDark={isDark} actions={actions} />
+        {/* 2. Health Tips */}
+        <HealthTipsCard isDark={isDark} />
+
+        {/* 3. Dashboard Items (Single Column Flow matching Mobile) */}
+        <Stack sx={{ gap: 4, width: '100%' }}>
+
+          {/* Live Queue Box */}
+          <Box>
+            <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
+              CURRENT QUEUE STATUS
+            </Typography>
+            <QueueStatusPanel queue={state.queue} isDark={isDark} actions={actions} />
+          </Box>
+
+          {/* Upcoming Appointment */}
+          <Box>
+            <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
+              UPCOMING APPOINTMENTS
+            </Typography>
+            <UpcomingAppointmentCard appointment={state.nextAppointment} isDark={isDark} actions={actions} />
+          </Box>
+
+        </Stack>
       </Box>
-
-      {/* 3. Summary Cards */}
-      <SummaryCards stats={state.stats} isDark={isDark} />
-
-      {/* 4. Main Dashboard Grid */}
-      <Grid container spacing={4} sx={{ mt: 2, ml: 0, width: '100%' }}>
-        
-        {/* Left Column (Primary Focus) */}
-        <Grid xs={12} lg={8}>
-          <Stack spacing={4}>
-            {/* Live Queue Box (Most Important) */}
-            <Box>
-              <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-                CURRENT QUEUE STATUS
-              </Typography>
-              <QueueStatusPanel queue={state.queue} isDark={isDark} />
-            </Box>
-
-            {/* Upcoming Appointment */}
-            <Box>
-              <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-                UPCOMING APPOINTMENTS
-              </Typography>
-              <UpcomingAppointmentCard appointment={state.nextAppointment} isDark={isDark} />
-            </Box>
-          </Stack>
-        </Grid>
-
-        {/* Right Column (Secondary / Context) */}
-        <Grid xs={12} lg={4}>
-          <Stack spacing={4} sx={{ height: '100%' }}>
-            
-            {/* Recent Messages */}
-            <Box sx={{ flex: 1 }}>
-              <MessagesPreviewCards messages={state.messages} isDark={isDark} />
-            </Box>
-
-            {/* Recent Activity */}
-            <Box sx={{ flex: 1 }}>
-              <RecentActivityList activities={state.activities} isDark={isDark} />
-            </Box>
-            
-          </Stack>
-        </Grid>
-
-      </Grid>
     </Box>
   );
 };

@@ -67,7 +67,7 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
       elevation={0}
       sx={{
         display: 'flex',
-        height: '100%',
+        height: { xs: 'calc(100vh - 116px)', md: 'calc(100vh - 64px)' }, // Precise height to align with sidebar-bottom
         width: '100%',
         borderRadius: 4,
         overflow: 'hidden',
@@ -127,6 +127,7 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
           onSendFile={sendFile}
           onBack={handleBack}
           onTyping={emitTyping}
+          userRole={userRole}
         />
       </Box>
     </Paper>

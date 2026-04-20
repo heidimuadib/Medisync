@@ -172,7 +172,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
           <>
             <DialogTitle sx={{ p: 4, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif' }}>
+                <Typography component="span" variant="h5" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', display: 'block' }}>
                   Clinical Note
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>

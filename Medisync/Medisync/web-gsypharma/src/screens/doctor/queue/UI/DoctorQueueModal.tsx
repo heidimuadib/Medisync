@@ -63,7 +63,7 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
             {entry.queue_number}
           </Box>
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 900, color: '#fff' }}>{entry.patient_name}</Typography>
+            <Typography component="span" variant="h5" sx={{ fontWeight: 900, color: '#fff', display: 'block' }}>{entry.patient_name}</Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               {calculateAge(entry.patient?.dateOfBirth)}Y • {entry.patient?.gender}
             </Typography>

@@ -168,6 +168,7 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
                 onSendFile={sendFile}
                 onBack={handleBackToList}
                 onTyping={emitTyping}
+                userRole={userRole}
               />
             )}
           </Box>

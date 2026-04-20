@@ -21,13 +21,11 @@ import {
   TextField,
   alpha,
 } from '@mui/material';
-import { 
-  CheckCircle, 
-  Clock, 
-  Stethoscope, 
-  Video, 
-  Users, 
-  Sparkles,
+import {
+  CheckCircle,
+  Clock,
+  Stethoscope,
+  Users,
   Building,
   ArrowLeft,
   X,
@@ -47,11 +45,13 @@ type Doctor = {
   patientsInQueue: number;
   nowServingQueueNumber: string;
   roomInfo: string;
+  upcomingQueue: string[];
 };
 
 type QueueStatus = 'WAITING' | 'ARRIVED' | 'CALLING' | 'SERVING';
 
 type QueueState = {
+  [x: string]: any;
   active: boolean;
   status: QueueStatus;
   queueNumber: string;
@@ -71,8 +71,8 @@ const GlassCard = styled(Paper)(({ theme }) => {
     WebkitBackdropFilter: 'blur(24px)',
     border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.6)'}`,
     borderRadius: 20,
-    boxShadow: isDark 
-      ? '0 16px 40px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.05)' 
+    boxShadow: isDark
+      ? '0 16px 40px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.05)'
       : '0 16px 40px rgba(148,163,184,0.1), inset 0 1px 0 rgba(255,255,255,0.5)',
     transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
     overflow: 'hidden',
@@ -82,20 +82,20 @@ const GlassCard = styled(Paper)(({ theme }) => {
 export const PatientQueueScreen: React.FC = () => {
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === 'dark';
-  
+
   // --- State ---
   const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [loading, setLoading] = useState(true);
-  
+  const [, setLoading] = useState(true);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
-  
+
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [isQueueJoined, setIsQueueJoined] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [isJoining, setIsJoining] = useState(false);
-  
+
   const [queueData, setQueueData] = useState<QueueState>({
     active: false,
     status: 'WAITING',
@@ -113,8 +113,8 @@ export const PatientQueueScreen: React.FC = () => {
   const categories = ['All Categories', ...Array.from(new Set(doctors.map(d => d.specialization)))];
 
   const filteredDoctors = doctors.filter(doc => {
-    const matchesSearch = doc.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          doc.specialization.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = doc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      doc.specialization.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'All Categories' || doc.specialization === selectedCategory;
     return matchesSearch && matchesCategory;
   });
@@ -130,10 +130,11 @@ export const PatientQueueScreen: React.FC = () => {
         name: `Dr. ${d.firstName} ${d.lastName}`,
         specialization: d.specialization || 'General',
         available: d.isAvailable,
-        estimatedWaitMinutes: (d.waitingCount || 0) * 15,
+        estimatedWaitMinutes: (d.waitingCount || 0) * 10,
         patientsInQueue: d.waitingCount || 0,
         nowServingQueueNumber: 'None', // will be dynamically loaded via getDoctorPreview
-        roomInfo: `Room ${d.roomNumber || 'TBD'}`
+        roomInfo: `Room ${d.roomNumber || 'TBD'}`,
+        upcomingQueue: []
       }));
       setDoctors(formattedDocs);
     } catch (err) {
@@ -161,7 +162,7 @@ export const PatientQueueScreen: React.FC = () => {
         setQueueData(prev => ({ ...prev, active: false }));
         setIsQueueJoined(false);
       }
-    } catch(err) {
+    } catch (err) {
       console.error('Failed to load queue status', err);
     } finally {
       setLoading(false);
@@ -174,18 +175,23 @@ export const PatientQueueScreen: React.FC = () => {
       if (resp.data) {
         setDoctors(prevs => prevs.map(doc => {
           if (doc.id === userId) {
-             const upcomingCount = resp.data.queue ? resp.data.queue.length : 0;
-             return {
-               ...doc,
-               patientsInQueue: upcomingCount,
-               estimatedWaitMinutes: upcomingCount * 15,
-               nowServingQueueNumber: resp.data.nowServing || 'None',
-             };
+            const upcomingCount = resp.data.queue ? resp.data.queue.length : 0;
+            return {
+              ...doc,
+              patientsInQueue: upcomingCount,
+              estimatedWaitMinutes: upcomingCount * 10,
+              nowServingQueueNumber: resp.data.nowServing || 'None',
+              upcomingQueue: resp.data.queue 
+                ? resp.data.queue
+                    .filter((q: any) => q.status !== 'SERVING' && q.status !== 'SKIPPED')
+                    .map((q: any) => `MS-${q.queueNumber}`) 
+                : [],
+            };
           }
           return doc;
         }));
       }
-    } catch(err) {
+    } catch (err) {
       console.error('Failed to load doctor preview', err);
     }
   };
@@ -208,13 +214,13 @@ export const PatientQueueScreen: React.FC = () => {
   useEffect(() => {
     refreshAppData();
     socket.connect();
-    
+
     const onHandleUpdate = () => refreshAppData();
-    
+
     socket.on('queue:updated', onHandleUpdate);
     socket.on('queue:patient_updated', onHandleUpdate);
     socket.on('queue:global_update', onHandleUpdate);
-    
+
     return () => {
       socket.off('queue:updated', onHandleUpdate);
       socket.off('queue:patient_updated', onHandleUpdate);
@@ -225,8 +231,8 @@ export const PatientQueueScreen: React.FC = () => {
 
   const getStatusConfig = (status: QueueStatus) => {
     if (!isQueueJoined) return { color: '#64748b', bg: 'rgba(100, 116, 139, 0.1)', label: 'Queue Status' };
-    
-    switch(status) {
+
+    switch (status) {
       case 'WAITING': return { color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.1)', label: 'Waiting List' };
       case 'ARRIVED': return { color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.1)', label: 'Checked In' };
       case 'CALLING': return { color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.1)', label: 'Being Called' };
@@ -240,10 +246,10 @@ export const PatientQueueScreen: React.FC = () => {
   // --- Handlers ---
   const handleSelectDoctor = async (doctor: Doctor) => {
     if (!doctor.available) return;
-    
+
     // Optionally pre-fetch preview data to ensure accurate UI numbers immediately
     await loadDoctorPreview(doctor.id);
-    
+
     setSelectedDoctorId(doctor.id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -254,9 +260,9 @@ export const PatientQueueScreen: React.FC = () => {
 
   const handleConfirmJoin = async () => {
     if (!selectedDoctor) return;
-    
+
     setIsJoining(true);
-    
+
     try {
       await api.post('/queue/patient/walk-in', {
         doctorUserId: selectedDoctor.id, // route maps user_id to internal doctor_id
@@ -265,7 +271,7 @@ export const PatientQueueScreen: React.FC = () => {
       // the socket automatically refreshes status via `queue:patient_updated`
       await refreshAppData();
       setIsModalOpen(false);
-    } catch(err) {
+    } catch (err) {
       console.error('Failed to join queue', err);
     } finally {
       setIsJoining(false);
@@ -280,7 +286,7 @@ export const PatientQueueScreen: React.FC = () => {
       setSelectedDoctorId(null);
       setReason('');
       await refreshAppData();
-    } catch(err) {
+    } catch (err) {
       console.error('Failed to leave queue', err);
     }
   };
@@ -293,17 +299,17 @@ export const PatientQueueScreen: React.FC = () => {
         {/* Modern Header Section */}
         <Box sx={{ mb: 6 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1 }}>
-            <Typography variant="h4" sx={{ 
-              fontWeight: 900, 
+            <Typography variant="h4" sx={{
+              fontWeight: 900,
               fontFamily: '"Outfit", sans-serif',
               letterSpacing: -1,
               color: 'text.primary'
             }}>
               Consultation Queue
             </Typography>
-            <Box sx={{ 
-              display: 'flex', alignItems: 'center', gap: 1, 
-              px: 1.5, py: 0.5, borderRadius: 2, 
+            <Box sx={{
+              display: 'flex', alignItems: 'center', gap: 1,
+              px: 1.5, py: 0.5, borderRadius: 2,
               bgcolor: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)'
             }}>
               <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981', animation: 'pulse 1.5s infinite' }} />
@@ -315,36 +321,6 @@ export const PatientQueueScreen: React.FC = () => {
           </Typography>
         </Box>
 
-        {/* Top Summary Stats (Staff Style) */}
-        <Grid container spacing={2} sx={{ mb: 6 }}>
-          {[
-            { label: 'Available Doctors', count: doctors.filter(d => d.available).length, color: '#3b82f6', icon: <Stethoscope size={18} /> },
-            { label: 'Wait Estimate', count: `${doctors.reduce((acc, d) => Math.min(acc, d.estimatedWaitMinutes), 999)}m`, color: '#f59e0b', icon: <Clock size={18} /> },
-            { label: 'Busy Clinic', count: doctors.reduce((acc, d) => acc + d.patientsInQueue, 0), color: '#8b5cf6', icon: <Users size={18} /> },
-          ].map(s => (
-            <Grid xs={12} sm={4} key={s.label}>
-              <Box sx={{ 
-                background: isDarkMode ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.7)',
-                backdropFilter: 'blur(24px)',
-                WebkitBackdropFilter: 'blur(24px)',
-                borderRadius: 5,
-                boxShadow: isDarkMode 
-                  ? '0 16px 40px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.05)' 
-                  : '0 16px 40px rgba(148,163,184,0.1), inset 0 1px 0 rgba(255,255,255,0.5)',
-                transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                p: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                bgcolor: isDarkMode ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.6)',
-                border: `1px solid ${s.color}20`
-              }}>
-                <Box>
-                  <Typography variant="h4" sx={{ fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.count}</Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 1 }}>{s.label}</Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: `${s.color}15`, color: s.color }}>{s.icon}</Box>
-              </Box>
-            </Grid>
-          ))}
-        </Grid>
 
         {/* --- Search and Filters --- */}
         <Box sx={{ mb: 4, display: 'flex', gap: 2, flexDirection: { xs: 'column', md: 'row' } }}>
@@ -354,21 +330,23 @@ export const PatientQueueScreen: React.FC = () => {
             size="medium"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            InputProps={{
-              startAdornment: <Search size={20} style={{ color: '#94a3b8', marginRight: 8 }} />,
-              sx: {
-                bgcolor: isDarkMode ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.7)',
-                backdropFilter: 'blur(12px)',
-                borderRadius: 4,
-                fontWeight: 600,
-                '& fieldset': { borderColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' },
-                '&:hover fieldset': { borderColor: '#3b82f6' },
-                '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: 2 },
+            slotProps={{
+              input: {
+                startAdornment: <Search size={20} style={{ color: '#94a3b8', marginRight: 8 }} />,
+                sx: {
+                  bgcolor: isDarkMode ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.7)',
+                  backdropFilter: 'blur(12px)',
+                  borderRadius: 4,
+                  fontWeight: 600,
+                  '& fieldset': { borderColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' },
+                  '&:hover fieldset': { borderColor: '#3b82f6' },
+                  '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: 2 },
+                }
               }
             }}
             sx={{ flex: 1 }}
           />
-          <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: { xs: 1, md: 0 }, '&::-webkit-scrollbar': { display: 'none' }, pt: {xs: 1, md: 0}, alignItems: 'center' }}>
+          <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: { xs: 1, md: 0 }, '&::-webkit-scrollbar': { display: 'none' }, pt: { xs: 1, md: 0 }, alignItems: 'center' }}>
             {categories.map(cat => (
               <Chip
                 key={cat}
@@ -400,10 +378,10 @@ export const PatientQueueScreen: React.FC = () => {
         {/* Doctor Grid */}
         <Grid container spacing={4} sx={{ mb: 4 }}>
           {filteredDoctors.length === 0 ? (
-            <Grid xs={12}>
-              <Box sx={{ 
-                p: 6, 
-                textAlign: 'center', 
+            <Grid size={{ xs: 12 }}>
+              <Box sx={{
+                p: 6,
+                textAlign: 'center',
                 bgcolor: isDarkMode ? 'rgba(15,23,42,0.4)' : 'rgba(255,255,255,0.5)',
                 borderRadius: 4,
                 border: '1px dashed rgba(148,163,184,0.3)'
@@ -413,88 +391,140 @@ export const PatientQueueScreen: React.FC = () => {
               </Box>
             </Grid>
           ) : filteredDoctors.map((doc) => {
-            const isSelected = selectedDoctorId === doc.id;
-            
+
             return (
-              <Grid xs={12} md={4} key={doc.id}>
+              <Grid size={{ xs: 12, md: 4 }} key={doc.id}>
                 <GlassCard
                   sx={{
                     opacity: doc.available ? 1 : 0.65,
+                    position: 'relative',
+                    overflow: 'hidden',
                     transform: 'none',
-                    '&:hover': doc.available ? {
-                      transform: 'translateY(-6px)',
-                      boxShadow: isDarkMode ? '0 32px 64px rgba(0,0,0,0.5)' : '0 32px 64px rgba(59,130,246,0.1)',
-                      borderColor: isDarkMode ? 'rgba(255,255,255,0.15)' : 'rgba(59,130,246,0.2)',
-                    } : {},
+                    ...(doc.available && {
+                      cursor: 'pointer',
+                      '&:hover': {
+                        transform: 'translateY(-6px)',
+                        boxShadow: isDarkMode ? '0 32px 64px rgba(0,0,0,0.5)' : '0 32px 64px rgba(59,130,246,0.12)',
+                        borderColor: isDarkMode ? 'rgba(59,130,246,0.3)' : 'rgba(59,130,246,0.4)',
+                        '& .btn-glow': {
+                          bgcolor: '#2563eb',
+                          boxShadow: '0 8px 20px rgba(59,130,246,0.4)'
+                        }
+                      }
+                    })
                   }}
+                  onClick={() => { if (doc.available) handleSelectDoctor(doc); }}
                 >
-                  <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', height: '100%' }}>
+                  {/* Decorative Gradient Background */}
+                  <Box sx={{
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    width: '150px',
+                    height: '150px',
+                    background: doc.available ? 'radial-gradient(circle at top right, rgba(59,130,246,0.15) 0%, transparent 70%)' : 'none',
+                    borderRadius: '50%',
+                    pointerEvents: 'none',
+                  }} />
+
+                  <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', zIndex: 1 }}>
                     {/* Header */}
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-                      <Avatar sx={{ 
-                        width: 56, height: 56, 
-                        bgcolor: doc.available ? (isDarkMode ? 'rgba(59,130,246,0.15)' : '#eff6ff') : 'Action.disabledBackground', 
-                        color: doc.available ? '#3b82f6' : 'text.disabled',
-                      }}>
-                        <Stethoscope size={28} />
-                      </Avatar>
-                      <Chip 
-                        label={doc.available ? 'Available' : 'Unavailable'} 
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 3 }}>
+                      <Box sx={{ position: 'relative' }}>
+                        <Avatar sx={{
+                          width: 64, height: 64,
+                          bgcolor: doc.available ? (isDarkMode ? 'rgba(59,130,246,0.1)' : '#eff6ff') : 'Action.disabledBackground',
+                          color: doc.available ? '#3b82f6' : 'text.disabled',
+                          border: doc.available ? '2px solid rgba(59,130,246,0.2)' : 'none'
+                        }}>
+                          <Stethoscope size={30} />
+                        </Avatar>
+                        {doc.available && (
+                          <Box sx={{
+                            position: 'absolute', bottom: 2, right: 2, width: 14, height: 14,
+                            bgcolor: '#10b981', borderRadius: '50%', border: '2px solid', borderColor: isDarkMode ? '#0f172a' : '#ffffff'
+                          }} />
+                        )}
+                      </Box>
+                      <Chip
+                        label={doc.available ? 'Available' : 'Offline'}
                         size="small"
-                        sx={{ 
-                          fontWeight: 700,
-                          height: 28,
-                          bgcolor: doc.available ? 'transparent' : 'rgba(239, 68, 68, 0.1)',
+                        sx={{
+                          fontWeight: 800,
+                          fontSize: '0.75rem',
+                          height: 26,
+                          bgcolor: doc.available ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
                           color: doc.available ? '#10b981' : '#ef4444',
-                          border: doc.available ? '1px solid rgba(16, 185, 129, 0.5)' : 'none',
-                        }} 
+                          border: doc.available ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid rgba(239, 68, 68, 0.2)',
+                        }}
                       />
                     </Box>
 
                     {/* Info */}
-                    <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: '"Outfit", sans-serif', mb: 0.5, color: 'text.primary' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', mb: 0.5, color: 'text.primary', letterSpacing: -0.5 }}>
                       {doc.name}
                     </Typography>
-                    <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 500, mb: 4, display: 'flex', alignItems: 'center' }}>
-                       {doc.specialization} <Box component="span" sx={{ mx: 1, opacity: 0.3 }}>•</Box> {doc.roomInfo}
+                    <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, mb: 4, display: 'flex', alignItems: 'center' }}>
+                      <Stethoscope size={14} style={{ marginRight: 6, opacity: 0.7 }} /> {doc.specialization}
+                      <Box component="span" sx={{ mx: 1.5, opacity: 0.3 }}>|</Box>
+                      <Building size={14} style={{ marginRight: 6, opacity: 0.7 }} /> {doc.roomInfo}
                     </Typography>
 
                     {/* Stats Box */}
-                    <Box sx={{ bgcolor: isDarkMode ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.02)', borderRadius: 4, p: 2.5, mb: 4, mt: 'auto' }}>
+                    <Box sx={{
+                      bgcolor: isDarkMode ? 'rgba(255,255,255,0.03)' : '#f8fafc',
+                      borderRadius: 4, p: 2, mb: 4, mt: 'auto',
+                      border: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)'}`
+                    }}>
                       <Grid container spacing={2}>
-                        <Grid xs={6}>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', mb: 0.5, fontWeight: 600 }}>
-                            <Clock size={14} style={{ marginRight: 6 }} /> Est. Wait
+                        <Grid size={6}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
+                            <Box sx={{ p: 0.8, borderRadius: 2, bgcolor: isDarkMode ? 'rgba(245,158,11,0.1)' : '#fef3c7', color: '#f59e0b', mr: 1.5 }}>
+                              <Clock size={14} />
+                            </Box>
+                            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Wait</Typography>
+                          </Box>
+                          <Typography variant="h6" sx={{ fontWeight: 900, color: 'text.primary', ml: 4.5, lineHeight: 1 }}>
+                            {doc.estimatedWaitMinutes} <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700 }}>min</span>
                           </Typography>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary' }}>{doc.estimatedWaitMinutes} mins</Typography>
                         </Grid>
-                        <Grid xs={6}>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', mb: 0.5, fontWeight: 600 }}>
-                            <Users size={14} style={{ marginRight: 6 }} /> Queue
+
+                        <Grid size={1} sx={{ display: 'flex', justifyContent: 'center' }}>
+                          <Divider orientation="vertical" sx={{ height: '100%', borderColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }} />
+                        </Grid>
+
+                        <Grid size={5}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
+                            <Box sx={{ p: 0.8, borderRadius: 2, bgcolor: isDarkMode ? 'rgba(139,92,246,0.1)' : '#f3e8ff', color: '#8b5cf6', mr: 1.5 }}>
+                              <Users size={14} />
+                            </Box>
+                            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Queue</Typography>
+                          </Box>
+                          <Typography variant="h6" sx={{ fontWeight: 900, color: 'text.primary', ml: 4.5, lineHeight: 1 }}>
+                            {doc.patientsInQueue}
                           </Typography>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary' }}>{doc.patientsInQueue}</Typography>
                         </Grid>
                       </Grid>
                     </Box>
 
-                    <Button 
-                      fullWidth 
+                    <Button
+                      fullWidth
+                      className="btn-glow"
                       variant="contained"
                       disabled={!doc.available}
-                      onClick={() => handleSelectDoctor(doc)}
-                      sx={{ 
-                        py: 2, 
-                        borderRadius: 3, 
+                      sx={{
+                        py: 2,
+                        borderRadius: 3,
                         fontWeight: 800,
                         fontSize: '1rem',
                         textTransform: 'none',
-                        bgcolor: '#3b82f6',
-                        color: '#fff',
+                        bgcolor: doc.available ? '#3b82f6' : 'rgba(148, 163, 184, 0.2)',
+                        color: doc.available ? '#fff' : 'text.disabled',
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: '#2563eb', boxShadow: '0 8px 20px rgba(59,130,246,0.3)' }
+                        transition: 'all 0.3s',
                       }}
                     >
-                      {doc.available ? 'Select Doctor' : 'Currently Offline'}
+                      {doc.available ? 'Join Queue' : 'Offline'}
                     </Button>
                   </Box>
                 </GlassCard>
@@ -515,7 +545,7 @@ export const PatientQueueScreen: React.FC = () => {
     return (
       <Fade in={!!selectedDoctorId || isQueueJoined} timeout={600}>
         <Box sx={{ maxWidth: 1200, mx: 'auto', display: (selectedDoctorId || isQueueJoined) ? 'block' : 'none' }}>
-          
+
           {/* Header Section for Tracker */}
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
             <Box>
@@ -524,276 +554,259 @@ export const PatientQueueScreen: React.FC = () => {
                 {isQueueJoined ? `Live updates for Dr. ${doc.name.split(' ')[1]}` : `Reviewing Dr. ${doc.name.split(' ')[1]}'s current schedule.`}
               </Typography>
             </Box>
-          {!isQueueJoined && (
-            <Button 
-              startIcon={<ArrowLeft size={18} />} 
+            <Button
+              startIcon={<ArrowLeft size={18} />}
               onClick={() => setSelectedDoctorId(null)}
               variant="outlined"
               sx={{ borderRadius: 3, fontWeight: 700, borderColor: subtle(0.12), px: 3 }}
             >
               Back
             </Button>
-          )}
-        </Stack>
-        
-        {/* Main Interface Grid */}
-        <Grid container spacing={4}>
-          
-          {/* Left Column: Big Ticket */}
-          <Grid xs={12} md={7} lg={8}>
-            <GlassCard sx={{ 
-              p: 0, height: '100%', position: 'relative', 
-              border: `2px solid ${statusConfig.color}60`, 
-              boxShadow: `0 32px 64px ${statusConfig.color}20`,
-              background: isDarkMode ? `linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, ${statusConfig.color}10 100%)` : '#fff'
-            }}>
-              
-              {/* Massive Ambient Glow */}
-              <Box sx={{ 
-                position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-                width: 500, height: 500, background: `radial-gradient(circle, ${statusConfig.color}20 0%, transparent 70%)`,
-                filter: 'blur(80px)', pointerEvents: 'none', zIndex: 0
-              }} />
+          </Stack>
 
-              <Box sx={{ position: 'relative', zIndex: 1, p: { xs: 5, md: 8 }, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 450 }}>
-                
-                <Box sx={{ mb: 5 }}>
-                  <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 900, mb: 1, fontFamily: '"Outfit", sans-serif' }}>
-                    {doc.name}
+          {/* Main Interface Grid */}
+          <Grid container spacing={4}>
+
+            {/* Left Column: Big Ticket */}
+            <Grid size={{ xs: 12, md: 7, lg: 8 }}>
+              <GlassCard sx={{
+                p: 0, height: '100%', position: 'relative',
+                border: `2px solid ${statusConfig.color}60`,
+                boxShadow: `0 32px 64px ${statusConfig.color}20`,
+                background: isDarkMode ? `linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, ${statusConfig.color}10 100%)` : '#fff'
+              }}>
+
+                {/* Massive Ambient Glow */}
+                <Box sx={{
+                  position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+                  width: 500, height: 500, background: `radial-gradient(circle, ${statusConfig.color}20 0%, transparent 70%)`,
+                  filter: 'blur(80px)', pointerEvents: 'none', zIndex: 0
+                }} />
+
+                <Box sx={{ position: 'relative', zIndex: 1, p: { xs: 5, md: 8 }, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 450 }}>
+
+                  <Box sx={{ mb: 5 }}>
+                    <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 900, mb: 1, fontFamily: '"Outfit", sans-serif' }}>
+                      {doc.name}
+                    </Typography>
+                  </Box>
+
+                  <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 900, letterSpacing: 5, mb: 1, display: 'block', textTransform: 'uppercase', fontSize: '0.75rem' }}>
+                    NOW SERVING
                   </Typography>
-                  <Chip 
-                    label={doc.roomInfo} 
-                    size="small"
-                    sx={{ fontWeight: 800, bgcolor: `${statusConfig.color}15`, color: statusConfig.color, border: `1px solid ${statusConfig.color}30` }}
-                  />
+
+                  <Typography variant="inherit" sx={{
+                    fontWeight: 900,
+                    fontFamily: '"Outfit", sans-serif',
+                    fontSize: { xs: '7rem', sm: '9rem', md: '11rem' },
+                    lineHeight: 1,
+                    background: isDarkMode ? `linear-gradient(180deg, #ffffff 0%, ${statusConfig.color} 120%)` : `linear-gradient(180deg, #0f172a 30%, ${statusConfig.color} 100%)`,
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    filter: `drop-shadow(0 0 30px ${statusConfig.color}30)`,
+                    mb: 2
+                  }}>
+                    {doc.nowServingQueueNumber}
+                  </Typography>
+
+                  {/* Bottom Info Stack removed as per user request to clean up Now Serving container */}
                 </Box>
+              </GlassCard>
+            </Grid>
 
-                <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 900, letterSpacing: 5, mb: 1, display: 'block', textTransform: 'uppercase', fontSize: '0.75rem' }}>
-                  {isQueueJoined ? 'YOUR TICKET' : 'NOW SERVING'}
-                </Typography>
-                
-                <Typography variant="inherit" sx={{ 
-                  fontWeight: 900, 
-                  fontFamily: '"Outfit", sans-serif',
-                  fontSize: { xs: '7rem', sm: '9rem', md: '11rem' },
-                  lineHeight: 1,
-                  background: isDarkMode ? `linear-gradient(180deg, #ffffff 0%, ${statusConfig.color} 120%)` : `linear-gradient(180deg, #0f172a 30%, ${statusConfig.color} 100%)`,
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  filter: `drop-shadow(0 0 30px ${statusConfig.color}30)`,
-                  mb: 2
-                }}>
-                  {isQueueJoined ? queueData.queueNumber : doc.nowServingQueueNumber}
-                </Typography>
+            {/* Right Column: Live Insights */}
+            <Grid size={{ xs: 12, md: 5, lg: 4 }}>
+              <Stack spacing={3} sx={{ height: '100%' }}>
 
-                <Stack direction="row" spacing={3} sx={{ mt: 3 }}>
-                   <Box>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block' }}>Estimated Arrival</Typography>
-                      <Typography variant="body1" sx={{ fontWeight: 800 }}>{isQueueJoined ? queueData.estimatedWaitMinutes : doc.estimatedWaitMinutes} mins</Typography>
-                   </Box>
-                   <Divider orientation="vertical" flexItem sx={{ borderColor: subtle(0.1) }} />
-                   <Box>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block' }}>Status</Typography>
-                      <Typography variant="body1" sx={{ fontWeight: 800, color: statusConfig.color }}>{statusConfig.label}</Typography>
-                   </Box>
-                </Stack>
-              </Box>
-            </GlassCard>
-          </Grid>
+                {/* Insight 1: Next & Upcoming (General Clinic Flow) */}
+                <GlassCard sx={{ p: 4 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <Avatar sx={{ bgcolor: 'rgba(59,130,246,0.1)', color: '#3b82f6', mr: 2, width: 44, height: 44 }}>
+                      <Users size={20} />
+                    </Avatar>
+                    <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem' }}>
+                      Next & Upcoming
+                    </Typography>
+                  </Box>
 
-          {/* Right Column: Live Insights */}
-          <Grid xs={12} md={5} lg={4}>
-            <Stack spacing={3} sx={{ height: '100%' }}>
-              
-              {/* Insight 1: Patients Ahead / Upcoming */}
-              <GlassCard sx={{ p: 4 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <Avatar sx={{ bgcolor: 'rgba(59,130,246,0.1)', color: '#3b82f6', mr: 2, width: 44, height: 44 }}><Users size={20} /></Avatar>
-                  <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem' }}>
-                    {isQueueJoined ? 'Patients Ahead' : 'Next & Upcoming'}
-                  </Typography>
-                </Box>
-                
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 0.5 }}>
-                    Next In Line
-                  </Typography>
-                  
-                  {(() => {
-                    const servingStr = (doc.nowServingQueueNumber && doc.nowServingQueueNumber !== 'None') ? doc.nowServingQueueNumber : 'A-0';
-                    const parts = servingStr.split('-');
-                    const prefix = parts.length > 1 ? parts[0] : 'A';
-                    const currentNum = parts.length > 1 ? parseInt(parts[1]) : 0;
-                    
-                    const nextTicket = doc.patientsInQueue > 0 ? `${prefix}-${currentNum + 1}` : 'None';
-                    
-                    const upcoming = [];
-                    if (doc.patientsInQueue > 1) {
-                      for(let i = 2; i <= Math.min(doc.patientsInQueue, 4); i++) {
-                        upcoming.push(`${prefix}-${currentNum + i}`);
-                      }
-                    }
-                    
-                    return (
-                      <Box sx={{ mt: 1 }}>
-                        <Typography variant="h3" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: '#3b82f6', mb: 2 }}>
-                          {nextTicket}
+                  <Box>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 0.5 }}>
+                      Next In Line
+                    </Typography>
+
+                    <Box sx={{ mt: 1 }}>
+                      <Typography variant="h3" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: '#3b82f6', mb: 2 }}>
+                        {doc.upcomingQueue.length > 0 ? doc.upcomingQueue[0] : 'None'}
+                      </Typography>
+                      {doc.upcomingQueue.length > 1 && (
+                        <>
+                          <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }} />
+                          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 1 }}>
+                            Upcoming
+                          </Typography>
+                          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                            {doc.upcomingQueue.slice(1, 5).map(ticket => (
+                              <Chip key={ticket} label={ticket} size="small" sx={{ fontWeight: 700, bgcolor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)', borderRadius: 2 }} />
+                            ))}
+                            {doc.upcomingQueue.length > 5 && (
+                              <Chip label={`+${doc.upcomingQueue.length - 5} more`} size="small" sx={{ fontWeight: 600, bgcolor: 'transparent', color: 'text.secondary' }} />
+                            )}
+                          </Stack>
+                        </>
+                      )}
+                    </Box>
+                  </Box>
+                </GlassCard>
+
+                {/* Insight 2: My Queue Status / Wait Time */}
+                <GlassCard sx={{ p: 4, flex: 1, display: 'flex', flexDirection: 'column', border: isQueueJoined ? `1px solid ${alpha(theme.palette.primary.main, 0.3)}` : undefined }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <Avatar sx={{ bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', mr: 2, width: 44, height: 44 }}>
+                      {isQueueJoined ? <CheckCircle size={20} /> : <Clock size={20} />}
+                    </Avatar>
+                    <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem' }}>
+                      {isQueueJoined ? 'My Queue Status' : 'Estimated Wait'}
+                    </Typography>
+                  </Box>
+
+                  {isQueueJoined && (
+                    <Box sx={{ mb: 3 }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 0.5 }}>
+                        Your Ticket Number
+                      </Typography>
+                      <Typography variant="h3" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: 'primary.main' }}>
+                        {queueData.queueNumber}
+                      </Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+                        <Chip 
+                          label={statusConfig.label} 
+                          size="small" 
+                          sx={{ fontWeight: 800, bgcolor: statusConfig.bg, color: statusConfig.color, borderRadius: 1.5 }} 
+                        />
+                        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                          {queueData.patientsAhead} patients ahead
                         </Typography>
-                        
-                        {(upcoming.length > 0 || !isQueueJoined) && (
-                          <>
-                            <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }} />
-                            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 1 }}>
-                              Upcoming Tickets
-                            </Typography>
-                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
-                              {upcoming.map(ticket => (
-                                <Chip 
-                                  key={ticket} 
-                                  label={ticket} 
-                                  size="small" 
-                                  sx={{ 
-                                    fontWeight: 700, 
-                                    bgcolor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-                                    color: 'text.primary',
-                                    borderRadius: 2
-                                  }} 
-                                />
-                              ))}
-                              {doc.patientsInQueue > 4 && (
-                                <Chip label={`+${doc.patientsInQueue - 4} more`} size="small" sx={{ fontWeight: 600, bgcolor: 'transparent', color: 'text.secondary' }} />
-                              )}
-                            </Stack>
-                          </>
-                        )}
                       </Box>
-                    );
-                  })()}
-                </Box>
-              </GlassCard>
+                    </Box>
+                  )}
 
-              {/* Insight 2: Wait Time */}
-              <GlassCard sx={{ p: 4, flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <Avatar sx={{ bgcolor: 'rgba(139,92,246,0.1)', color: '#8b5cf6', mr: 2, width: 44, height: 44 }}><Clock size={20} /></Avatar>
-                  <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem' }}>Estimated Wait</Typography>
-                </Box>
-                <Typography variant="h2" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: 'text.primary', mb: 1 }}>
-                  ~{isQueueJoined ? queueData.estimatedWaitMinutes : doc.estimatedWaitMinutes} <span style={{ fontSize: '1.25rem', fontWeight: 600, color: '#94a3b8' }}>mins</span>
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', mb: 4 }}>
-                  This is an automatic estimate and may change dynamically.
-                </Typography>
-                
-                <Box sx={{ bgcolor: alpha(statusConfig.color, 0.1), p: 2, borderRadius: 3, mt: 'auto', border: `1px solid ${alpha(statusConfig.color, 0.2)}` }}>
-                   <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1 }}>Your Status:</Typography>
-                   <Typography variant="h6" sx={{ fontWeight: 800, color: statusConfig.color, display: 'flex', alignItems: 'center', fontFamily: '"Outfit", sans-serif' }}>
-                     {isQueueJoined ? <CheckCircle size={20} style={{ marginRight: 8 }} /> : <Sparkles size={20} style={{ marginRight: 8 }} />}
-                     {statusConfig.label}
-                   </Typography>
-                </Box>
-              </GlassCard>
+                  <Box sx={{ mt: isQueueJoined ? 'auto' : 0 }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 0.5 }}>
+                      Estimated Wait
+                    </Typography>
+                    <Typography variant="h2" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', color: 'text.primary', mb: 1 }}>
+                      ~{isQueueJoined ? queueData.estimatedWaitMinutes : doc.estimatedWaitMinutes} <span style={{ fontSize: '1.25rem', fontWeight: 600, color: '#94a3b8' }}>mins</span>
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+                      This is an automatic estimate and may change dynamically.
+                    </Typography>
+                  </Box>
+                </GlassCard>
 
-              {/* Action */}
-              <Box sx={{ pt: 1 }}>
-                {!isQueueJoined ? (
-                  <Button 
-                    fullWidth variant="contained" 
-                    onClick={handleOpenJoinModal}
-                    sx={{ 
-                      py: 2, fontWeight: 800, borderRadius: 3, fontSize: '1.05rem', 
-                      background: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
-                      boxShadow: '0 8px 20px rgba(59,130,246,0.3)',
-                      '&:hover': { transform: 'translateY(-2px)', background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)' }
-                    }}
-                  >
-                    Join Queue
-                  </Button>
-                ) : (
-                  <Button 
-                    fullWidth variant="text" color="error" 
-                    onClick={handleLeaveQueue}
-                    sx={{ py: 1.5, fontWeight: 700, borderRadius: 3, '&:hover': { bgcolor: 'rgba(239,68,68,0.1)' } }}
-                  >
-                    Cancel / Leave Queue
-                  </Button>
-                )}
-              </Box>
+                {/* Action */}
+                <Box sx={{ pt: 1 }}>
+                  {!isQueueJoined ? (
+                    <Button
+                      fullWidth variant="contained"
+                      onClick={handleOpenJoinModal}
+                      sx={{
+                        py: 2, fontWeight: 800, borderRadius: 3, fontSize: '1.05rem',
+                        background: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
+                        boxShadow: '0 8px 20px rgba(59,130,246,0.3)',
+                        '&:hover': { transform: 'translateY(-2px)', background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)' }
+                      }}
+                    >
+                      Join Queue
+                    </Button>
+                  ) : (
+                    <Button
+                      fullWidth variant="text" color="error"
+                      onClick={handleLeaveQueue}
+                      sx={{ py: 1.5, fontWeight: 700, borderRadius: 3, '&:hover': { bgcolor: 'rgba(239,68,68,0.1)' } }}
+                    >
+                      Cancel / Leave Queue
+                    </Button>
+                  )}
+                </Box>
 
-            </Stack>
+              </Stack>
+            </Grid>
           </Grid>
-        </Grid>
 
-        {/* --- Reason For Visit Modal --- */}
-        <Dialog 
-          open={isModalOpen} 
-          onClose={() => !isJoining && setIsModalOpen(false)}
-          PaperProps={{
-            style: {
-              background: isDarkMode ? 'rgba(15, 23, 42, 0.95)' : '#ffffff',
-              backdropFilter: 'blur(24px)',
-              border: isDarkMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.1)',
-              borderRadius: 24,
-              boxShadow: '0 32px 64px rgba(0,0,0,0.4)',
-              width: '100%',
-              maxWidth: 500
-            }
-          }}
-        >
-          <DialogTitle sx={{ p: 4, pb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: '"Outfit", sans-serif' }}>
-              Confirm Visit
-            </Typography>
-            <IconButton onClick={() => !isJoining && setIsModalOpen(false)} sx={{ color: 'text.secondary' }}>
-              <X size={20} />
-            </IconButton>
-          </DialogTitle>
-          <DialogContent sx={{ px: 4, pb: 4 }}>
-            <Typography variant="body1" sx={{ color: 'text.secondary', mb: 3 }}>
-              Please provide a brief reason for your visit so the doctor can prepare ahead of time.
-            </Typography>
-            <TextField
-              fullWidth
-              multiline
-              rows={3}
-              placeholder="e.g. Regular checkup, persistent cough, etc."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: isDarkMode ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.02)',
-                  borderRadius: 3,
-                  '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: 2 },
-                  '&:hover fieldset': { borderColor: '#3b82f6' }
+          {/* --- Reason For Visit Modal --- */}
+          <Dialog
+            open={isModalOpen}
+            onClose={() => !isJoining && setIsModalOpen(false)}
+            slotProps={{
+              paper: {
+                sx: {
+                  background: isDarkMode ? 'rgba(15, 23, 42, 0.95)' : '#ffffff',
+                  backdropFilter: 'blur(24px)',
+                  border: isDarkMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.1)',
+                  borderRadius: 24,
+                  boxShadow: '0 32px 64px rgba(0,0,0,0.4)',
+                  width: '100%',
+                  maxWidth: 500
                 }
-              }}
-            />
-          </DialogContent>
-          <DialogActions sx={{ p: 4, pt: 0, justifyContent: 'space-between' }}>
-            <Button 
-              onClick={() => setIsModalOpen(false)} 
-              disabled={isJoining}
-              sx={{ color: 'text.secondary', fontWeight: 700, px: 3 }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="contained"
-              onClick={handleConfirmJoin}
-              disabled={isJoining}
-              sx={{ 
-                px: 4, py: 1.5, borderRadius: 3, fontWeight: 800, 
-                bgcolor: '#3b82f6', color: '#fff',
-                '&:hover': { bgcolor: '#2563eb' } 
-              }}
-            >
-              {isJoining ? <CircularProgress size={20} color="inherit" /> : 'Confirm & Join'}
-            </Button>
-          </DialogActions>
-        </Dialog>
+              }
+            }}
+          >
+            <DialogTitle sx={{ p: 4, pb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography component="span" variant="h5" sx={{ fontWeight: 800, fontFamily: '"Outfit", sans-serif' }}>
+                Confirm Visit
+              </Typography>
+              <IconButton onClick={() => !isJoining && setIsModalOpen(false)} sx={{ color: 'text.secondary' }}>
+                <X size={20} />
+              </IconButton>
+            </DialogTitle>
+            <DialogContent sx={{ px: 4, pb: 4 }}>
+              <Typography variant="body1" sx={{ color: 'text.secondary', mb: 3 }}>
+                Please provide a brief reason for your visit so the doctor can prepare ahead of time.
+              </Typography>
+              <TextField
+                fullWidth
+                multiline
+                rows={3}
+                placeholder="e.g. Regular checkup, persistent cough, etc."
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                slotProps={{
+                  input: {
+                    sx: {
+                      bgcolor: isDarkMode ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.02)',
+                      borderRadius: 3,
+                      '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: 2 },
+                      '&:hover fieldset': { borderColor: '#3b82f6' }
+                    }
+                  }
+                }}
+              />
+            </DialogContent>
+            <DialogActions sx={{ p: 4, pt: 0, justifyContent: 'space-between' }}>
+              <Button
+                onClick={() => setIsModalOpen(false)}
+                disabled={isJoining}
+                sx={{ color: 'text.secondary', fontWeight: 700, px: 3 }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                onClick={handleConfirmJoin}
+                disabled={isJoining}
+                sx={{
+                  px: 4, py: 1.5, borderRadius: 3, fontWeight: 800,
+                  bgcolor: '#3b82f6', color: '#fff',
+                  '&:hover': { bgcolor: '#2563eb' }
+                }}
+              >
+                {isJoining ? <CircularProgress size={20} color="inherit" /> : 'Confirm & Join'}
+              </Button>
+            </DialogActions>
+          </Dialog>
 
-      </Box>
-    </Fade>
+        </Box>
+      </Fade>
     );
   };
 

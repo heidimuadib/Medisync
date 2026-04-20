@@ -293,7 +293,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       {step === 'search' && (
         <>
           <DialogTitle sx={{ fontWeight: 800, color: 'text.primary', pb: 0.5, pt: 1 }}>
-            Find Patient
+            <Typography component="span" variant="h6" sx={{ fontWeight: 800 }}>Find Patient</Typography>
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '16px !important' }}>
             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
@@ -400,7 +400,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       {step === 'confirm' && selectedPatient && (
         <>
           <DialogTitle sx={{ fontWeight: 800, color: 'text.primary', pb: 0.5, pt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-            Confirm Patient
+            <Typography component="span" variant="h6" sx={{ fontWeight: 800 }}>Confirm Patient</Typography>
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: '16px !important' }}>
             <Box sx={{ 
@@ -510,7 +510,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       {step === 'form' && (
         <>
           <DialogTitle sx={{ fontWeight: 800, color: 'text.primary', pb: 0.5, pt: 1 }}>
-            Patient Information
+            <Typography component="span" variant="h6" sx={{ fontWeight: 800 }}>Patient Information</Typography>
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '16px !important' }}>
             <Stack direction="row" spacing={2}>
@@ -633,7 +633,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       {step === 'final' && (
         <>
           <DialogTitle sx={{ fontWeight: 800, color: 'text.primary', pb: 0.5, pt: 1 }}>
-            {mode === 'queue' ? 'Queue Details' : 'Appointment Details'}
+            <Typography component="span" variant="h6" sx={{ fontWeight: 800 }}>{mode === 'queue' ? 'Queue Details' : 'Appointment Details'}</Typography>
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '16px !important' }}>
              <Box sx={{ p: 2, bgcolor: subtle(0.04), borderRadius: 2, display: 'flex', alignItems: 'center', gap: 2 }}>

@@ -44,8 +44,6 @@ function getFilterTabs(role: UserRole): { key: FilterTab; label: string }[] {
     case 'PATIENT':
       return [
         { key: 'all' as FilterTab, label: 'All' },
-        { key: 'staff' as FilterTab, label: 'Staff' },
-        { key: 'doctors' as FilterTab, label: 'Doctors' },
       ];
     case 'STAFF':
     case 'DOCTOR':
