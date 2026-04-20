@@ -574,6 +574,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       if ((pidRes.rowCount || 0) > 0) { patientIdVal = pidRes.rows[0].patient_id as string; }
     } catch { }
 
+    const isServing = queueStatus.status === 'SERVING';
     const response = {
       joined: true,
       id: queueStatus.id, // ensure mobile receives the queue entry id
@@ -591,7 +592,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       department,
       peopleAhead,
       nowServing,
-      etaMinutes: peopleAhead * 10,
+      etaMinutes: isServing ? 0 : (peopleAhead + 1) * 10,
       patientId: patientIdVal || queueStatus.patient_id,
       doctor: {
          id: queueStatus.doctor_id,
