@@ -24,6 +24,7 @@ interface Props {
   doctors: Doctor[];
   appointments: any[];
   rescheduleId?: string | null;
+  setBookingStep: (step: number) => void;
 }
 
 export const BookingWizardUI: React.FC<Props> = ({ 
@@ -31,7 +32,8 @@ export const BookingWizardUI: React.FC<Props> = ({
   bookingForm, setBookingForm, isDark,
   previewDoctor, setPreviewDoctor, onBook, doctors = [],
   appointments = [],
-  rescheduleId = null
+  rescheduleId = null,
+  setBookingStep
 }) => {
   const glassStyle = getGlassStyle(isDark);
   const subtle = (o: number) => getSubtle(isDark, o);

@@ -6,9 +6,10 @@ interface StaffQueueHeaderProps {
   onRefresh: () => void;
   onAddWalkIn: () => void;
   subtle: (opacity: number) => string;
+  isLoading?: boolean;
 }
 
-export const StaffQueueHeader: React.FC<StaffQueueHeaderProps> = ({ onRefresh, onAddWalkIn, subtle }) => {
+export const StaffQueueHeader: React.FC<StaffQueueHeaderProps> = ({ onRefresh, onAddWalkIn, subtle, isLoading }) => {
   return (
     <Box sx={{ mb: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
       <Box>
@@ -37,13 +38,15 @@ export const StaffQueueHeader: React.FC<StaffQueueHeaderProps> = ({ onRefresh, o
       <Stack direction="row" spacing={1.5}>
         <Button
           variant="outlined"
-          startIcon={<RefreshCcw size={15} />}
+          startIcon={<RefreshCcw size={15} style={isLoading ? { animation: 'spin 1s linear infinite' } : {}} />}
           onClick={onRefresh}
+          disabled={isLoading}
           sx={{
             borderColor: subtle(0.08),
             color: 'text.secondary',
             backdropFilter: 'blur(10px)',
             transition: 'all 0.25s ease',
+            '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
             '&:hover': {
               borderColor: 'rgba(59,130,246,0.3)',
               bgcolor: 'rgba(59,130,246,0.06)',

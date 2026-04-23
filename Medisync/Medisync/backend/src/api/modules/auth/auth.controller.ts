@@ -127,12 +127,13 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
     } else if (user.role === 'STAFF') {
       const { pool } = await import('../../../config/database.js');
       const { rows } = await pool.query(
-        `SELECT first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, employee_id, department, job_title 
-         FROM staff 
-         WHERE user_id = $1`,
+        `SELECT s.*, d.first_name as doc_first_name, d.last_name as doc_last_name, d.specialization as doc_specialization
+         FROM staff s
+         LEFT JOIN doctors d ON s.assigned_doctor_id = d.user_id
+         WHERE s.user_id = $1`,
         [userId]
       );
-      doctorData = rows[0] || null; // Reusing doctorData structure for generic merge
+      doctorData = rows[0] || null;
     }
 
     const responseData = {
@@ -167,6 +168,9 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         employee_id: doctorData.employee_id,
         department: doctorData.department,
         job_title: doctorData.job_title,
+        doc_first_name: doctorData.doc_first_name,
+        doc_last_name: doctorData.doc_last_name,
+        doc_specialization: doctorData.doc_specialization,
       })
     };
 
@@ -289,56 +293,61 @@ export const completeProfileController = async (req: Request, res: Response) => 
     // Get the complete user data depending on role
     let completeUserDataResult;
     if (updatedUser.role === 'STAFF') {
-       completeUserDataResult = await pool.query(`
-         SELECT u.*, s.first_name, s.middle_name, s.last_name, s.phone_number, s.date_of_birth, s.gender, s.address, s.employee_id, s.department, s.job_title
-         FROM users u 
-         LEFT JOIN staff s ON u.id = s.user_id
-         WHERE u.id = $1
-       `, [userId]);
+      completeUserDataResult = await pool.query(`
+          SELECT u.*, s.first_name, s.middle_name, s.last_name, s.phone_number, s.date_of_birth, s.gender, s.address, s.employee_id, s.department, s.job_title,
+                 d.first_name as doc_first_name, d.last_name as doc_last_name, d.specialization as doc_specialization
+          FROM users u 
+          LEFT JOIN staff s ON u.id = s.user_id
+          LEFT JOIN doctors d ON s.assigned_doctor_id = d.user_id
+          WHERE u.id = $1
+        `, [userId]);
     } else if (updatedUser.role === 'DOCTOR') {
-       completeUserDataResult = await pool.query(`
-         SELECT u.*, d.first_name, d.middle_name, d.last_name, d.phone_number, d.date_of_birth, d.gender, d.address, d.specialization, d.license_number, d.ptr
-         FROM users u 
-         LEFT JOIN doctors d ON u.id = d.user_id
-         WHERE u.id = $1
-       `, [userId]);
+      completeUserDataResult = await pool.query(`
+          SELECT u.*, d.first_name, d.middle_name, d.last_name, d.phone_number, d.date_of_birth, d.gender, d.address, d.specialization, d.license_number, d.ptr
+          FROM users u 
+          LEFT JOIN doctors d ON u.id = d.user_id
+          WHERE u.id = $1
+        `, [userId]);
     } else {
-       completeUserDataResult = await pool.query(`
-         SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
-         FROM users u 
-         LEFT JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
-         WHERE u.id = $1
-         ORDER BY p.created_at ASC
-         LIMIT 1
-       `, [userId]);
+      completeUserDataResult = await pool.query(`
+          SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
+          FROM users u 
+          LEFT JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
+          WHERE u.id = $1
+          ORDER BY p.created_at ASC
+          LIMIT 1
+        `, [userId]);
     }
 
-    const userWithFullData = completeUserDataResult.rows[0];
+  const userWithFullData = completeUserDataResult.rows[0];
 
-    res.json({
-      message: 'Profile completed successfully',
-      user: {
-        id: userWithFullData.id,
-        email: userWithFullData.email,
-        role: userWithFullData.role,
-        profile_picture_url: userWithFullData.profile_picture_url,
-        auth_provider: userWithFullData.auth_provider,
-        profile_completed: userWithFullData.profile_completed,
-        first_name: userWithFullData.first_name,
-        middle_name: userWithFullData.middle_name,
-        last_name: userWithFullData.last_name,
-        phone_number: userWithFullData.phone_number,
-        date_of_birth: userWithFullData.date_of_birth,
-        gender: userWithFullData.gender,
-        address: userWithFullData.address,
-        employee_id: userWithFullData.employee_id,
-        department: userWithFullData.department,
-        job_title: userWithFullData.job_title,
-      }
-    });
-  } catch (error: any) {
-    res.status(500).json({ message: error.message });
-  }
+  res.json({
+    message: 'Profile completed successfully',
+    user: {
+      id: userWithFullData.id,
+      email: userWithFullData.email,
+      role: userWithFullData.role,
+      profile_picture_url: userWithFullData.profile_picture_url,
+      auth_provider: userWithFullData.auth_provider,
+      profile_completed: userWithFullData.profile_completed,
+      first_name: userWithFullData.first_name,
+      middle_name: userWithFullData.middle_name,
+      last_name: userWithFullData.last_name,
+      phone_number: userWithFullData.phone_number,
+      date_of_birth: userWithFullData.date_of_birth,
+      gender: userWithFullData.gender,
+      address: userWithFullData.address,
+      employee_id: userWithFullData.employee_id,
+      department: userWithFullData.department,
+      job_title: userWithFullData.job_title,
+      doc_first_name: userWithFullData.doc_first_name,
+      doc_last_name: userWithFullData.doc_last_name,
+      doc_specialization: userWithFullData.doc_specialization,
+    }
+  });
+} catch (error: any) {
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const changePasswordController = async (req: Request, res: Response) => {

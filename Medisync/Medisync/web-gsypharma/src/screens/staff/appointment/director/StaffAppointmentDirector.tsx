@@ -85,8 +85,13 @@ export const StaffAppointmentDirector: React.FC = () => {
             <Button
               variant="outlined" size="large"
               onClick={fetchAppointments}
-              sx={{ borderColor: subtle(0.1), color: '#fff', borderRadius: 3, px: 2, minWidth: 56 }}>
-              <RefreshCcw size={18} />
+              disabled={loading}
+              sx={{ 
+                borderColor: subtle(0.1), color: '#fff', borderRadius: 3, px: 2, minWidth: 56,
+                '&:hover': { borderColor: subtle(0.2), bgcolor: subtle(0.05) },
+                '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
+              }}>
+              <RefreshCcw size={18} style={loading ? { animation: 'spin 1s linear infinite' } : undefined} />
             </Button>
           </Stack>
         </Stack>

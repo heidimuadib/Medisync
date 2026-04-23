@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Dialog, DialogContent, Box, Typography, Grid, 
-  Chip, Divider, Stack, IconButton, CircularProgress, alpha, useTheme, Table, TableBody, TableCell, TableHead, TableRow
+import {
+  Dialog, DialogContent, Box, Typography, Grid,
+  Stack, IconButton, CircularProgress, alpha, Table, TableBody, TableCell, TableHead, TableRow
 } from '@mui/material';
-import { X, Activity, Thermometer, Droplets, Heart, Wind, TrendingUp, Calendar } from 'lucide-react';
+import { X, Activity, Thermometer, Heart, Wind, TrendingUp, Calendar } from 'lucide-react';
 import api from '../../../../api';
 
 interface VitalsEntry {
@@ -26,7 +26,6 @@ interface Props {
 }
 
 export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, patientName }) => {
-  const theme = useTheme();
   const [loading, setLoading] = useState(false);
   const [vitalsHistory, setVitalsHistory] = useState<VitalsEntry[]>([]);
 
@@ -51,8 +50,8 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
   const latest = vitalsHistory[0] || null;
 
   return (
-    <Dialog 
-      open={open} 
+    <Dialog
+      open={open}
       onClose={onClose}
       maxWidth="md"
       fullWidth
@@ -71,7 +70,7 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
       }}
     >
       <Box sx={{ p: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-        <Stack direction="row" spacing={2} alignItems="center">
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#3b82f6', 0.1), color: '#3b82f6' }}>
             <Activity size={24} />
           </Box>
@@ -100,12 +99,12 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
                 { label: 'Oxygen (SpO2)', value: `${latest.oxygen_saturation}%`, icon: <Wind size={18} />, color: '#10b981' },
                 { label: 'Temperature', value: `${latest.temperature}°C`, icon: <Thermometer size={18} />, color: '#f59e0b' },
               ].map((stat, i) => (
-                <Grid item xs={12} sm={3} key={i}>
-                  <Box sx={{ 
+                <Grid size={{ xs: 12, sm: 3 }} key={i}>
+                  <Box sx={{
                     p: 2.5, borderRadius: 4, bgcolor: alpha(stat.color, 0.05), border: `1px solid ${alpha(stat.color, 0.1)}`,
                     display: 'flex', flexDirection: 'column', gap: 1
                   }}>
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ color: stat.color }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: stat.color }}>
                       {stat.icon}
                       <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1 }}>{stat.label}</Typography>
                     </Stack>

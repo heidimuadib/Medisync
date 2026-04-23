@@ -8,9 +8,11 @@ interface Props {
   isDark: boolean;
   selectedStatus: string | null;
   setSelectedStatus: (status: string | null) => void;
+  viewMode: 'cards' | 'calendar';
 }
 
-export const AppointmentStats: React.FC<Props> = ({ stats, isDark, selectedStatus, setSelectedStatus }) => {
+export const AppointmentStats: React.FC<Props> = ({ stats, isDark, selectedStatus, setSelectedStatus, viewMode }) => {
+  const isCalendar = viewMode === 'calendar';
   const subtle = (o: number) => getSubtle(isDark, o);
 
   const statsList = [
@@ -26,18 +28,20 @@ export const AppointmentStats: React.FC<Props> = ({ stats, isDark, selectedStatu
       {statsList.map((s) => (
         <Box
           key={s.label}
-          onClick={() => setSelectedStatus(s.key)}
+          onClick={() => !isCalendar && setSelectedStatus(s.key)}
           sx={{
-            flex: 1, p: 3, borderRadius: 5, cursor: 'pointer',
+            flex: 1, p: 3, borderRadius: 5, 
+            cursor: isCalendar ? 'default' : 'pointer',
             bgcolor: selectedStatus === s.key ? `${s.color}15` : subtle(0.02),
             border: `1px solid ${selectedStatus === s.key ? s.color : subtle(0.06)}`,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-            '&:hover': { 
+            opacity: isCalendar && selectedStatus && selectedStatus !== s.key ? 0.6 : 1,
+            '&:hover': !isCalendar ? { 
               bgcolor: selectedStatus === s.key ? `${s.color}20` : subtle(0.04),
               transform: 'translateY(-4px)',
               boxShadow: `0 12px 24px ${s.color}15`
-            }
+            } : {}
           }}>
           <Box>
             <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5 }}>

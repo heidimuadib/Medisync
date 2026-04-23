@@ -23,7 +23,9 @@ import {
   Check as CheckIcon,
   DoneAll as DoneAllIcon,
   SentimentSatisfiedAlt as EmojiIcon,
-  Close as CancelIcon
+  Close as CancelIcon,
+  Call as CallIcon,
+  Videocam as VideocamIcon
 } from '@mui/icons-material';
 import type { Conversation, ChatMessage, UserRole } from './types';
 
@@ -43,6 +45,8 @@ interface Props {
   onSendAudio: (blob: Blob) => void;
   onBack: () => void;
   onTyping: (recipientId: string) => void;
+  onCallAudio?: () => void;
+  onCallVideo?: () => void;
   userRole?: UserRole;
 }
 
@@ -87,6 +91,8 @@ export const ChatThread: React.FC<Props> = React.memo(({
   onSendAudio,
   onBack,
   onTyping,
+  onCallAudio,
+  onCallVideo,
   userRole,
 }) => {
   const [text, setText] = useState('');
@@ -227,6 +233,20 @@ export const ChatThread: React.FC<Props> = React.memo(({
             </Box>
           )}
         </Box>
+
+        {/* Call Buttons */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Tooltip title="Voice Call">
+            <IconButton onClick={onCallAudio} color="primary" sx={{ bgcolor: 'rgba(59, 130, 246, 0.08)', '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.15)' } }}>
+              <CallIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Video Call">
+            <IconButton onClick={onCallVideo} color="primary" sx={{ bgcolor: 'rgba(59, 130, 246, 0.08)', '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.15)' } }}>
+              <VideocamIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
       </Box>
 
       {/* Messages Area */}
@@ -325,7 +345,22 @@ export const ChatThread: React.FC<Props> = React.memo(({
                         <Typography variant="caption" noWrap sx={{ fontWeight: 600 }}>{msg.file_name || 'Attachment'}</Typography>
                       </Paper>
                     )}
-                    {msg.content && <Typography variant="body2" sx={{ lineHeight: 1.4, fontSize: '0.92rem' }}>{msg.content}</Typography>}
+                    {msg.call_log ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
+                        {msg.call_log.status === 'missed' ? (
+                          <CallIcon sx={{ fontSize: 16, color: '#ef4444' }} />
+                        ) : msg.call_log.type === 'video' ? (
+                          <VideocamIcon sx={{ fontSize: 16, color: isSent ? '#fff' : 'primary.main' }} />
+                        ) : (
+                          <CallIcon sx={{ fontSize: 16, color: isSent ? '#fff' : 'primary.main' }} />
+                        )}
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                          {msg.content}
+                        </Typography>
+                      </Box>
+                    ) : (
+                      msg.content && <Typography variant="body2" sx={{ lineHeight: 1.4, fontSize: '0.92rem' }}>{msg.content}</Typography>
+                    )}
 
                     {isLastOfGroup && (
                       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, mt: 0.5, opacity: 0.5 }}>

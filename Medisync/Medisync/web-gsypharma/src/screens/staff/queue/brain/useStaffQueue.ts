@@ -27,6 +27,7 @@ export const useStaffQueue = () => {
   const fetchQueue = async () => {
     if (isFatalErrorRef.current) return;
 
+    setLoading(true);
     try {
       const response = await api.get('/staff/queue');
       const rawData = response.data;

@@ -1,34 +1,28 @@
 import React, { useContext, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { 
-  Box, Typography, List, ListItem, ListItemButton, ListItemIcon, 
-  ListItemText, Divider, useTheme, IconButton, Tooltip, Drawer, AppBar, Toolbar, alpha, Stack 
+import {
+  Box, Typography, List, ListItem, ListItemButton, ListItemIcon,
+  ListItemText, Divider, useTheme, IconButton, Drawer, AppBar, Toolbar, Stack, useMediaQuery
 } from '@mui/material';
-import { 
-  LayoutDashboard, Calendar, Users, Activity, User, LogOut, Sun, Moon, 
-  ChevronLeft, ChevronRight, MessageSquare, Menu as MenuIcon 
+import {
+  LayoutDashboard, Calendar, Users, LogOut, Sun, Moon,
+  ChevronLeft, ChevronRight, MessageSquare, Menu as MenuIcon
 } from 'lucide-react';
 import { ColorModeContext } from '../../../ThemeContext';
 import { MessagingFAB } from '../../../modules/messaging';
-
-const navItems = [
-  { path: '/patient/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-  { path: '/patient/queue', label: 'Queue Status', icon: <Users size={20} /> },
-  { path: '/patient/appointments', label: 'Appointments', icon: <Calendar size={20} /> },
-  { path: '/patient/messages', label: 'Messages', icon: <MessageSquare size={20} /> },
-  { path: '/patient/profile', label: 'My Profile', icon: <User size={20} /> },
-];
+import api from '../../../api';
 
 export const PatientLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
+  const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const { toggleColorMode } = useContext(ColorModeContext);
   const isDarkMode = theme.palette.mode === 'dark';
-  
+
   // Desktop Sidebar State
   const [collapsed, setCollapsed] = useState(false);
-  
+
   // Mobile Drawer State
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -40,6 +34,36 @@ export const PatientLayout: React.FC = () => {
     localStorage.removeItem('token');
     navigate('/');
   };
+
+  const [, setUser] = React.useState<any>(JSON.parse(localStorage.getItem('user') || '{}'));
+
+  // Fetch fresh user data on mount
+  React.useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const res = await api.get('/auth/me');
+        if (res.data) {
+          setUser(res.data);
+          localStorage.setItem('user', JSON.stringify(res.data));
+        }
+      } catch (err) {
+        console.error('Failed to sync user in layout', err);
+      }
+    };
+    fetchUser();
+  }, []);
+
+  const navItems = [
+    { path: '/patient/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+    { path: '/patient/queue', label: 'Queue Status', icon: <Users size={20} /> },
+    { path: '/patient/appointments', label: 'Appointments', icon: <Calendar size={20} /> },
+    { path: '/patient/messages', label: 'Messages', icon: <MessageSquare size={20} /> },
+    {
+      path: '/patient/profile',
+      label: 'My Profile',
+      icon: <Users size={20} />
+    },
+  ];
 
   const sidebarWidth = collapsed ? 80 : 270;
 
@@ -54,11 +78,11 @@ export const PatientLayout: React.FC = () => {
       }}
     >
       {/* Header & Toggle (Desktop) */}
-      <Box sx={{ 
-        display: { xs: 'none', lg: 'flex' }, 
-        alignItems: 'center', 
-        justifyContent: collapsed ? 'center' : 'space-between', 
-        mb: 3, pt: 1, height: 44 
+      <Box sx={{
+        display: { xs: 'none', lg: 'flex' },
+        alignItems: 'center',
+        justifyContent: collapsed ? 'center' : 'space-between',
+        mb: 3, pt: 1, height: 44
       }}>
         {!collapsed && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -109,6 +133,11 @@ export const PatientLayout: React.FC = () => {
       {/* Nav */}
       <List component="nav" sx={{ flex: 1, px: 0 }}>
         {navItems.map((item) => {
+          // Hide "Messages" from the sidebar on mobile only (!isDesktop)
+          // Desktop users still need it in the sidebar since we hide the FAB for them.
+          const isMessagesMobile = item.label === 'Messages' && !isDesktop;
+          if (isMessagesMobile) return null;
+
           const isActive = location.pathname.startsWith(item.path);
           return (
             <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
@@ -122,7 +151,7 @@ export const PatientLayout: React.FC = () => {
                   px: collapsed ? 1.5 : 2,
                   py: 1.25,
                   color: isActive ? 'primary.main' : 'text.secondary',
-                  bgcolor: isActive ? (isDarkMode ? 'rgba(59,130,246,0.1)' : 'rgba(59,130,246,0.08)') : 'transparent',
+                  bgcolor: isActive ? (isDarkMode ? 'rgba(54, 91, 239, 0.1)' : 'rgba(59, 130, 246, 0.08)') : 'transparent',
                 }}
               >
                 <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
@@ -216,8 +245,8 @@ export const PatientLayout: React.FC = () => {
         ModalProps={{ keepMounted: true }}
         sx={{
           display: { xs: 'block', lg: 'none' },
-          '& .MuiDrawer-paper': { 
-            boxSizing: 'border-box', 
+          '& .MuiDrawer-paper': {
+            boxSizing: 'border-box',
             width: 280,
             bgcolor: isDarkMode ? '#030711' : '#fff',
             borderRight: 'none',
@@ -271,8 +300,8 @@ export const PatientLayout: React.FC = () => {
         <Box sx={{ flex: 1, width: '100%', position: 'relative', zIndex: 1, boxSizing: 'border-box' }}>
           <Outlet />
         </Box>
-        {/* Patient FAB — visible on all screens for quick Messenger-style access */}
-        <MessagingFAB userRole="PATIENT" hideOnDesktop={false} />
+        {/* Patient FAB — HIDDEN on desktop to clean up UI, remains on mobile as a floating window */}
+        <MessagingFAB userRole="PATIENT" hideOnDesktop={true} />
       </Box>
     </Box>
   );

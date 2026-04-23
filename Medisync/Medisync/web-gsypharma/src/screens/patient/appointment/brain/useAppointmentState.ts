@@ -55,6 +55,13 @@ export const useAppointmentState = () => {
     }
   }, [filterMonth, filterYear]);
 
+  // Reset selectedStatus when switching to calendar view to show 'All'
+  useEffect(() => {
+    if (viewMode === 'calendar') {
+      setSelectedStatus(null);
+    }
+  }, [viewMode]);
+
   const fetchAppointments = async () => {
     setLoading(true);
     try {

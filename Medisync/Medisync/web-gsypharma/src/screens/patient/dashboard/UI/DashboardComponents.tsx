@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography, Stack, Button, Avatar, IconButton, Popover, List, ListItem, ListItemAvatar, ListItemText, Divider, Badge, Grid } from '@mui/material';
 import { Clock, Calendar, Bell, User, Ticket, Mail } from 'lucide-react';
 import { getGlassStyle, getSubtle } from '../../appointment/UI/glassStyles';
+import { useNavigate } from 'react-router-dom';
 
 export const WelcomeHero: React.FC<{
   user: any,
@@ -12,6 +13,7 @@ export const WelcomeHero: React.FC<{
   notifications?: any[]
 }> = ({ user, greeting, currentDate, isDark, onNotificationsClick, notifications = [] }) => {
   const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(null);
+  const navigate = useNavigate();
   const subtle = (o: number) => getSubtle(isDark, o);
   const glassStyle = getGlassStyle(isDark);
 
@@ -25,13 +27,20 @@ export const WelcomeHero: React.FC<{
   };
 
   const open = Boolean(anchorEl);
+  
+  // Use first name and last name for better initials
+  const initials = user?.firstName && user?.lastName 
+    ? `${user.firstName[0]}${user.lastName[0]}`
+    : user?.firstName 
+      ? user.firstName[0] 
+      : (user?.first_name ? user.first_name[0] : 'U');
 
   return (
     <Box sx={{ mb: 4 }}>
       <Stack sx={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h3" sx={{ fontWeight: 900, letterSpacing: -1, mb: 0.5 }}>
-            {greeting}, {user?.firstName}
+            {greeting}, {user?.firstName || user?.first_name}
           </Typography>
           <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
             {currentDate}
@@ -129,9 +138,18 @@ export const WelcomeHero: React.FC<{
 
           <Avatar
             src={user?.profilePictureUrl || user?.profile_picture_url}
-            sx={{ bgcolor: 'primary.main', width: 44, height: 44, fontWeight: 800 }}
+            onClick={() => navigate('/patient/profile')}
+            sx={{ 
+              bgcolor: 'primary.main', 
+              width: 44, 
+              height: 44, 
+              fontWeight: 800, 
+              cursor: 'pointer',
+              transition: 'transform 0.2s',
+              '&:hover': { transform: 'scale(1.1)', boxShadow: '0 0 15px rgba(59,130,246,0.5)' }
+            }}
           >
-            {user?.firstName ? user.firstName[0] : 'U'}
+            {initials}
           </Avatar>
         </Stack>
       </Stack>

@@ -49,6 +49,11 @@ export interface ChatMessage {
   sent_by_doctor_id?: string | null;
   sender_name?: string;
   sender_profile_picture?: string | null;
+  call_log?: {
+    type: 'audio' | 'video';
+    status: 'ended' | 'missed' | 'rejected';
+    duration?: number;
+  };
 }
 
 export type FilterTab = 'all' | 'patients' | 'staff' | 'doctors';

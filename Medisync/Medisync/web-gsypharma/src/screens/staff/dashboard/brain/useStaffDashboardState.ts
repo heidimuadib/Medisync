@@ -1,18 +1,19 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import api from '../../../../api';
 
 export interface Patient {
   id: string;
   name: string;
   ticketNumber: string;
   waitTime: string;
-  status: 'SERVING' | 'WAITING' | 'NEXT' | 'COMPLETED';
+  status: 'SERVING' | 'WAITING' | 'NEXT' | 'COMPLETED' | 'ARRIVED' | 'CALLING' | 'DONE' | 'SKIPPED' | 'CANCELLED';
 }
 
 export interface DashboardAppointment {
   id: string;
   patientName: string;
   time: string;
-  status: 'PENDING' | 'APPROVED' | 'CANCELLED';
+  status: 'PENDING' | 'APPROVED' | 'CANCELLED' | 'COMPLETED';
   doctor: string;
 }
 
@@ -25,25 +26,61 @@ export interface ActivityLog {
 
 export const useStaffDashboardState = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [queue, setQueue] = useState<Patient[]>([
-    { id: '1', name: 'Maria Santos', ticketNumber: 'A-102', waitTime: '12m', status: 'SERVING' },
-    { id: '2', name: 'James Doe', ticketNumber: 'A-103', waitTime: '8m', status: 'NEXT' },
-    { id: '3', name: 'Juan Dela Cruz', ticketNumber: 'B-045', waitTime: '15m', status: 'WAITING' },
-    { id: '4', name: 'Sarah Lee', ticketNumber: 'B-046', waitTime: '20m', status: 'WAITING' },
-    { id: '5', name: 'Robert Tan', ticketNumber: 'A-104', waitTime: '25m', status: 'WAITING' },
-  ]);
+  const [queue, setQueue] = useState<Patient[]>([]);
+  const [appointments, setAppointments] = useState<DashboardAppointment[]>([]);
+  const [activities, setActivities] = useState<ActivityLog[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [appointments, setAppointments] = useState<DashboardAppointment[]>([
-    { id: '101', patientName: 'Antonio Luna', time: '10:30 AM', status: 'PENDING', doctor: 'Dr. Rizal' },
-    { id: '102', patientName: 'Emilio Aguinaldo', time: '11:00 AM', status: 'APPROVED', doctor: 'Dr. Mabini' },
-    { id: '103', patientName: 'Melchora Aquino', time: '01:30 PM', status: 'PENDING', doctor: 'Dr. Rizal' },
-  ]);
+  const fetchData = useCallback(async () => {
+    try {
+      const [queueRes, apptRes] = await Promise.all([
+        api.get('/staff/queue'),
+        api.get('/staff/appointments')
+      ]);
 
-  const [activities, setActivities] = useState<ActivityLog[]>([
-    { id: 'a1', message: 'Patient A-102 moved to Serving', time: '2m ago', type: 'QUEUE' },
-    { id: 'a2', message: 'New appointment request: Melchora Aquino', time: '5m ago', type: 'APPT' },
-    { id: 'a3', message: 'Dr. Rizal started session with Maria Santos', time: '10m ago', type: 'SYSTEM' },
-  ]);
+      // Map Queue Data
+      const todayQueue = Array.isArray(queueRes.data) ? queueRes.data : (queueRes.data.queueEntries || []);
+      const mappedQueue: Patient[] = todayQueue.map((q: any) => ({
+        id: q.id,
+        name: `${q.patient_first_name} ${q.patient_last_name}`,
+        ticketNumber: q.queue_number,
+        waitTime: 'TBD', // Logic could be added here
+        status: q.status
+      }));
+      setQueue(mappedQueue);
+
+      // Map Appointment Data
+      const todayAppts = Array.isArray(apptRes.data) ? apptRes.data : (apptRes.data.appointments || []);
+      const mappedAppts: DashboardAppointment[] = todayAppts.map((a: any) => ({
+        id: a.id,
+        patientName: `${a.primary_user_first_name || a.patient_first_name} ${a.primary_user_last_name || a.patient_last_name}`,
+        time: new Date(a.appointment_date || a.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        status: a.status,
+        doctor: `Dr. ${a.doctor_last_name}`
+      }));
+      setAppointments(mappedAppts);
+
+      // Generate mock activities based on real data for now
+      if (activities.length === 0 && todayQueue.length > 0) {
+        setActivities([
+          { id: '1', message: `Systems operations stable`, time: 'Live', type: 'SYSTEM' },
+          { id: '2', message: `New queue activity detected`, time: 'Recently', type: 'QUEUE' }
+        ]);
+      }
+
+    } catch (err) {
+      console.error('Failed to fetch dashboard data', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [activities.length]);
+
+  // Initial fetch and Polling
+  useEffect(() => {
+    fetchData();
+    const poll = setInterval(fetchData, 10000); // Polling every 10s for "live" feel
+    return () => clearInterval(poll);
+  }, [fetchData]);
 
   // Update time every second
   useEffect(() => {
@@ -52,31 +89,41 @@ export const useStaffDashboardState = () => {
   }, []);
 
   const stats = useMemo(() => ({
-    totalQueue: 24,
-    waiting: queue.filter(p => p.status === 'WAITING' || p.status === 'NEXT').length,
+    totalQueue: queue.length,
+    waiting: queue.filter(p => !['COMPLETED', 'DONE', 'SERVING'].includes(p.status)).length,
     serving: queue.filter(p => p.status === 'SERVING').length,
-    completed: 42,
-    todayAppts: 18
-  }), [queue]);
+    completed: queue.filter(p => p.status === 'DONE' || p.status === 'COMPLETED').length,
+    todayAppts: appointments.length
+  }), [queue, appointments]);
 
-  const handleCallNext = () => {
-    // Mock logic: Move NEXT to SERVING
-    const nextPatient = queue.find(p => p.status === 'NEXT');
+  const handleCallNext = async () => {
+    const nextPatient = queue.find(p => p.status === 'WAITING' || p.status === 'ARRIVED');
     if (nextPatient) {
-      setQueue(prev => prev.map(p => {
-        if (p.id === nextPatient.id) return { ...p, status: 'SERVING' };
-        if (p.status === 'SERVING') return { ...p, status: 'COMPLETED' };
-        return p;
-      }));
+      try {
+        await api.post(`/staff/queue/${nextPatient.id}/call`);
+        fetchData();
+      } catch (err) {
+        console.error('Failed to call patient', err);
+      }
     }
   };
 
-  const handleApproveAppt = (id: string) => {
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'APPROVED' } : a));
+  const handleApproveAppt = async (id: string) => {
+    try {
+      await api.patch(`/staff/appointments/${id}`, { status: 'APPROVED' });
+      fetchData();
+    } catch (err) {
+      console.error('Failed to approve appointment', err);
+    }
   };
 
-  const handleCancelAppt = (id: string) => {
-    setAppointments(prev => prev.filter(a => a.id !== id));
+  const handleCancelAppt = async (id: string) => {
+    try {
+      await api.patch(`/staff/appointments/${id}`, { status: 'CANCELLED' });
+      fetchData();
+    } catch (err) {
+      console.error('Failed to cancel appointment', err);
+    }
   };
 
   return {
@@ -85,6 +132,7 @@ export const useStaffDashboardState = () => {
     queue,
     appointments,
     activities,
+    loading,
     handleCallNext,
     handleApproveAppt,
     handleCancelAppt

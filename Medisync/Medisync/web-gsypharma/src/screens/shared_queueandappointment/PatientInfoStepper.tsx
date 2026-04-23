@@ -222,6 +222,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           primary_dob: finalDob,
           primary_address: form.address || undefined,
           doctorUserId: form.doctorId,
+          doctorId: form.doctorId,
           target: 'SELF',
           reasonForVisit: form.reason || 'General Consultation',
           existing_patient_id: selectedPatient?.id || undefined
@@ -250,11 +251,11 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       }, 1500);
       return; // Skip the finally block to keep button disabled while toasting
     } catch (err: any) {
-      console.error(`${mode} creation failed:`, err);
+      console.error(`${mode} creation failed (Full Info):`, err.response?.data || err);
       if (err.response?.data?.code === 'ALREADY_IN_QUEUE') {
         showToast('⚠️ This patient is already joined in today\'s queue.', 'warning');
       } else {
-        showToast(err.response?.data?.message || `Failed to create ${mode}.`, 'error');
+        showToast(`Error: ${err.response?.data?.message || err.response?.data?.error || `Failed to create ${mode}.`}`, 'error');
       }
       setIsSubmitting(false);
     }

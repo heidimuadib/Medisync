@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Chip, Stack, IconButton, styled, alpha, useTheme } from '@mui/material';
+import { Box, Typography, Chip, Stack, IconButton, styled, alpha } from '@mui/material';
 import { Clock, Mic, ChevronRight } from 'lucide-react';
 import type { DoctorQueueEntry } from '../brain/doctorQueueTypes';
 
@@ -40,7 +40,6 @@ interface Props {
 }
 
 export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) => {
-  const theme = useTheme();
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -56,23 +55,23 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
   return (
     <GlassCard>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Stack direction="row" spacing={2} alignItems="center">
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 900, letterSpacing: 3 }}>
             NEXT IN LINE
           </Typography>
-          <Chip 
-            label={`${patients.length} Count`} 
-            size="small" 
-            sx={{ bgcolor: alpha('#3b82f6', 0.1), color: '#3b82f6', fontWeight: 900, fontSize: '0.7rem', height: 20 }} 
+          <Chip
+            label={`${patients.length} Count`}
+            size="small"
+            sx={{ bgcolor: alpha('#3b82f6', 0.1), color: '#3b82f6', fontWeight: 900, fontSize: '0.7rem', height: 20 }}
           />
         </Stack>
       </Box>
-      
-      <Box 
-        sx={{ 
-          display: 'flex', 
-          gap: 2, 
-          overflowX: 'auto', 
+
+      <Box
+        sx={{
+          display: 'flex',
+          gap: 2,
+          overflowX: 'auto',
           pb: 2,
           px: 1,
           '&::-webkit-scrollbar': { height: 6 },
@@ -81,13 +80,13 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
         }}
       >
         {patients.length > 0 ? patients.map((entry) => (
-          <PatientCard 
-            key={entry.id} 
+          <PatientCard
+            key={entry.id}
             onClick={() => onSelectPatient(entry)}
           >
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <Box sx={{ 
-                width: 48, height: 48, borderRadius: 3, 
+              <Box sx={{
+                width: 48, height: 48, borderRadius: 3,
                 bgcolor: alpha(getStatusColor(entry.status || ''), 0.1),
                 color: getStatusColor(entry.status || ''),
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -96,8 +95,8 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
               }}>
                 {entry.queue_number}
               </Box>
-              <IconButton 
-                size="small" 
+              <IconButton
+                size="small"
                 sx={{ color: alpha('#fff', 0.2), '&:hover': { color: '#3b82f6' } }}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -110,7 +109,7 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
               <Typography variant="h6" noWrap sx={{ fontWeight: 900, color: '#fff', fontSize: '1.1rem', mb: 0.5 }}>
                 {entry.patient_name}
               </Typography>
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.75rem', fontWeight: 700 }}>
                   <Clock size={12} /> {entry.check_in_time ? new Date(entry.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '---'}
                 </Typography>
@@ -122,9 +121,9 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
             </Box>
 
             <Box sx={{ mt: 'auto', display: 'flex', justifyContent: 'flex-end' }}>
-              <Box sx={{ 
-                display: 'flex', alignItems: 'center', gap: 0.5, 
-                color: alpha('#3b82f6', 0.6), fontSize: '0.7rem', fontWeight: 700 
+              <Box sx={{
+                display: 'flex', alignItems: 'center', gap: 0.5,
+                color: alpha('#3b82f6', 0.6), fontSize: '0.7rem', fontWeight: 700
               }}>
                 View Profile <ChevronRight size={12} />
               </Box>

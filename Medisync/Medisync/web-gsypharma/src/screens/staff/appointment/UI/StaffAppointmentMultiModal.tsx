@@ -47,7 +47,7 @@ export const StaffAppointmentMultiModal: React.FC<Props> = ({
       }}
     >
       <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${subtle(0.05)}` }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <Calendar size={20} color="#3b82f6" />
           <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif' }}>
             {MONTH_NAMES[month]} {day}, {year}
@@ -81,7 +81,7 @@ export const StaffAppointmentMultiModal: React.FC<Props> = ({
                   '&:hover': { bgcolor: alpha(sc.color, 0.05), transform: 'translateX(6px)', borderColor: sc.color } 
                 }}
               >
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                   <Avatar sx={{ 
                     width: 48, height: 48, 
                     bgcolor: alpha(sc.color, 0.1), color: sc.color, 

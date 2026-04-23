@@ -26,7 +26,6 @@ import {
   Clock,
   Stethoscope,
   Users,
-  Building,
   ArrowLeft,
   X,
   Search
@@ -181,10 +180,10 @@ export const PatientQueueScreen: React.FC = () => {
               patientsInQueue: upcomingCount,
               estimatedWaitMinutes: upcomingCount * 10,
               nowServingQueueNumber: resp.data.nowServing || 'None',
-              upcomingQueue: resp.data.queue 
+              upcomingQueue: resp.data.queue
                 ? resp.data.queue
-                    .filter((q: any) => q.status !== 'SERVING' && q.status !== 'SKIPPED')
-                    .map((q: any) => `MS-${q.queueNumber}`) 
+                  .filter((q: any) => q.status !== 'SERVING' && q.status !== 'SKIPPED')
+                  .map((q: any) => `MS-${q.queueNumber}`)
                 : [],
             };
           }
@@ -466,8 +465,6 @@ export const PatientQueueScreen: React.FC = () => {
                     </Typography>
                     <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, mb: 4, display: 'flex', alignItems: 'center' }}>
                       <Stethoscope size={14} style={{ marginRight: 6, opacity: 0.7 }} /> {doc.specialization}
-                      <Box component="span" sx={{ mx: 1.5, opacity: 0.3 }}>|</Box>
-                      <Building size={14} style={{ marginRight: 6, opacity: 0.7 }} /> {doc.roomInfo}
                     </Typography>
 
                     {/* Stats Box */}
@@ -678,10 +675,10 @@ export const PatientQueueScreen: React.FC = () => {
                         {queueData.queueNumber}
                       </Typography>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
-                        <Chip 
-                          label={statusConfig.label} 
-                          size="small" 
-                          sx={{ fontWeight: 800, bgcolor: statusConfig.bg, color: statusConfig.color, borderRadius: 1.5 }} 
+                        <Chip
+                          label={statusConfig.label}
+                          size="small"
+                          sx={{ fontWeight: 800, bgcolor: statusConfig.bg, color: statusConfig.color, borderRadius: 1.5 }}
                         />
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                           {queueData.patientsAhead} patients ahead

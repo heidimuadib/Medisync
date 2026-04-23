@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import {
   Box, useTheme, useMediaQuery, Drawer, IconButton,
   Typography, Alert, Snackbar, Slide, AppBar, Toolbar,
-  Divider
+  Button, alpha,
+  Stack
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import CloseIcon from '@mui/icons-material/Close';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import { useVitalsState, type VitalsPatient } from '../brain/useVitalsState';
 import PatientListPanel from '../UI/PatientListPanel';
 import VitalsInputPanel from '../UI/VitalsInputPanel';
@@ -40,6 +43,8 @@ const VitalsDirector: React.FC = () => {
     handleInputChange, handleSave, handleClear,
     history, historyFilter, setHistoryFilter,
   } = useVitalsState();
+
+  const [showInput, setShowInput] = useState(true);
 
   const handlePatientSelect = (patient: VitalsPatient) => {
     handleSelectPatient(patient);
@@ -90,9 +95,18 @@ const VitalsDirector: React.FC = () => {
               Vitals Entry
             </Typography>
             {selectedPatient && (
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
-                {selectedPatient?.name?.split(' ')[0]}
-              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+                  {selectedPatient?.name?.split(' ')[0]}
+                </Typography>
+                <IconButton
+                  size="small"
+                  onClick={() => setShowInput(!showInput)}
+                  sx={{ color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) }}
+                >
+                  {showInput ? <KeyboardArrowUpIcon fontSize="small" /> : <KeyboardArrowDownIcon fontSize="small" />}
+                </IconButton>
+              </Stack>
             )}
           </Toolbar>
         </AppBar>
@@ -176,28 +190,55 @@ const VitalsDirector: React.FC = () => {
                 </Typography>
               </Box>
 
+              <Box sx={{ flex: 1 }} />
+
+              {selectedPatient && (
+                <Button
+                  size="small"
+                  onClick={() => setShowInput(!showInput)}
+                  startIcon={showInput ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+                  sx={{
+                    fontWeight: 800,
+                    borderRadius: 2,
+                    textTransform: 'none',
+                    color: showInput ? 'text.secondary' : 'primary.main',
+                    bgcolor: showInput ? 'transparent' : alpha(theme.palette.primary.main, 0.1),
+                    '&:hover': {
+                      bgcolor: showInput ? alpha(theme.palette.divider, 0.05) : alpha(theme.palette.primary.main, 0.15)
+                    }
+                  }}
+                >
+                  {showInput ? 'Hide Form' : 'Show Form'}
+                </Button>
+              )}
             </Box>
           )}
 
           {/* Single scrollable area for Input + History */}
-          <Box sx={{ 
-            flex: 1, 
-            overflowY: 'auto', 
-            '&::-webkit-scrollbar': { width: 4 }, 
-            '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 } 
+          <Box sx={{
+            flex: 1,
+            overflowY: 'auto',
+            '&::-webkit-scrollbar': { width: 4 },
+            '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 }
           }}>
-            <VitalsInputPanel
-              patient={selectedPatient}
-              form={vitalsForm}
-              bmi={bmi}
-              bmiStatus={bmiStatus}
-              onChange={handleInputChange}
-              onSave={handleSave}
-              onClear={handleClear}
-              saving={saving}
-              isDark={isDark}
-            />
-            <Divider sx={{ borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }} />
+            {showInput && (
+              <Box sx={{
+                borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+                bgcolor: isDark ? 'rgba(255,255,255,0.01)' : 'rgba(0,0,0,0.01)'
+              }}>
+                <VitalsInputPanel
+                  patient={selectedPatient}
+                  form={vitalsForm}
+                  bmi={bmi}
+                  bmiStatus={bmiStatus}
+                  onChange={handleInputChange}
+                  onSave={handleSave}
+                  onClear={handleClear}
+                  saving={saving}
+                  isDark={isDark}
+                />
+              </Box>
+            )}
             <VitalsHistoryPanel
               history={history}
               loading={historyLoading}

@@ -18,6 +18,7 @@ import { StaffQueueScreen } from "./screens/staff/queue/StaffQueueScreen";
 import { StaffVitalsScreen } from "./screens/staff/vitals/StaffVitalsScreen";
 import { StaffProfileScreen } from "./screens/staff/profile/StaffProfileScreen";
 import { QueueDisplayPage } from "./modules/queueing/pages/QueueDisplayPage";
+import { PatientProfileScreen } from "./screens/patient/profile/PatientProfileScreen";
 import { MessagingPage } from "./modules/messaging";
 import "./index.css";
 
@@ -70,13 +71,7 @@ function App() {
           />
           <Route
             path="profile"
-            element={
-              <Box sx={{ p: 4 }}>
-                <Typography variant="h4" color="white">
-                  Profile Coming Soon
-                </Typography>
-              </Box>
-            }
+            element={<PatientProfileScreen />}
           />
         </Route>
 

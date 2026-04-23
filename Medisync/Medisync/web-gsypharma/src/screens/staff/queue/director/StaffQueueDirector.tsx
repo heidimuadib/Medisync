@@ -67,6 +67,7 @@ export const StaffQueueDirector: React.FC = () => {
         onRefresh={brain.fetchQueue} 
         onAddWalkIn={brain.handleWalkInOpen} 
         subtle={subtle} 
+        isLoading={brain.loading}
       />
 
       <StaffQueueStats 

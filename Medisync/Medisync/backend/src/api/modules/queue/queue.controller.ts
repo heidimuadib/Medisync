@@ -1094,11 +1094,15 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
     const finalEmail = patientEmail && patientEmail.trim() ? patientEmail.trim() : null;
 
-    if (!reasonForVisit || !doctorId || !target) {
+    const finalDoctorId = doctorId || doctorUserId;
+
+    if (!finalDoctorId || !target) {
       return res.status(400).json({
-        message: 'Missing required fields: reasonForVisit, doctorId, target'
+        message: 'Missing required fields: doctorId/doctorUserId, target'
       });
     }
+
+    const finalReason = reasonForVisit && reasonForVisit.trim() ? reasonForVisit.trim() : 'General Consultation';
 
     let patientUserId: string | null = null;
     let patientId: string | null = null;
@@ -1359,7 +1363,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
        JOIN users u ON d.user_id = u.id 
        WHERE (d.user_id = $1 OR d.id = $1) 
        AND u.is_active = true`,
-      [doctorId]
+      [finalDoctorId]
     );
     if (doctorRes.rowCount === 0) {
       return res.status(404).json({ message: 'Doctor not found or is currently deactivated' });
@@ -1444,7 +1448,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         patientId,
         actualDoctorId,
         'walk-in',
-        reasonForVisit,
+        finalReason,
         undefined,
         'ARRIVED'
       );
@@ -1467,7 +1471,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         socketService.broadcastPatientJoinedQueue({
           queueId: queueEntry.id,
           patientId: patientUserId || '',
-          doctorId: doctorId,
+          doctorId: finalDoctorId,
           queueNumber: queueEntry.queue_number,
           patientName: queueEntry.patient_name || `${primary_first_name} ${primary_last_name}`,
           doctorName: doctorName,
@@ -1479,20 +1483,20 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         const io = (global as any).io;
         if (io) {
           // Targeted emission for doctor room and staff
-          io.to(`queue:doctor:${doctorId}`).to('staff:all').emit('queue:update', { doctorId, action: 'patient_added', queueId: queueEntry.id });
-          io.to('staff:all').emit('queue:patient_joined', { patientUserId, doctorId, queueEntry });
+          io.to(`queue:doctor:${finalDoctorId}`).to('staff:all').emit('queue:update', { doctorId: finalDoctorId, action: 'patient_added', queueId: queueEntry.id });
+          io.to('staff:all').emit('queue:patient_joined', { patientUserId, doctorId: finalDoctorId, queueEntry });
           
           // Emit to patient's personal room if they have a user account
           if (patientUserId) {
             io.to(`queue:patient:${patientUserId}`).emit('queue:patient_added', {
               queueEntry,
-              doctorId,
+              doctorId: finalDoctorId,
               message: 'You have been added to the queue'
             });
           }
           
           // Staff only view
-          io.to('staff:all').emit('queue:global_update', { doctorId, action: 'patient_added' });
+          io.to('staff:all').emit('queue:global_update', { doctorId: finalDoctorId, action: 'patient_added' });
         }
       } catch (socketError) {
         console.error('Non-blocking socket emission failed:', socketError);

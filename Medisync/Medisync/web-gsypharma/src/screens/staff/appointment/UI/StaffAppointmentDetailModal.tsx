@@ -1,9 +1,9 @@
 import React from 'react';
-import { 
-  Dialog, DialogContent, Box, Typography, Avatar, Grid, 
-  Chip, Divider, Stack, Button, IconButton, alpha, useTheme
+import {
+  Dialog, DialogContent, Box, Typography, Avatar,
+  Chip, Stack, Button, IconButton, alpha, useTheme
 } from '@mui/material';
-import { X, Calendar, Clock, Stethoscope, Mail, Phone, MapPin, FileText, CheckCircle, XCircle } from 'lucide-react';
+import { X, Calendar, Stethoscope, Mail, Phone, FileText, CheckCircle, XCircle } from 'lucide-react';
 import type { Appointment } from '../brain/appointmentTypes';
 import { STATUS_CONFIG } from './StaffAppointmentStyles';
 
@@ -28,8 +28,8 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
   const isPending = appointment.status?.toUpperCase() === 'PENDING';
 
   return (
-    <Dialog 
-      open={open} 
+    <Dialog
+      open={open}
       onClose={onClose}
       maxWidth="sm"
       fullWidth
@@ -47,7 +47,7 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
       }}
     >
       <Box sx={{ height: 6, bgcolor: sc.color }} />
-      
+
       <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${subtle(0.05)}` }}>
         <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif' }}>
           Appointment Details
@@ -61,8 +61,8 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
         <Stack spacing={4}>
           {/* Patient Profile */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-            <Avatar sx={{ 
-              width: 70, height: 70, 
+            <Avatar sx={{
+              width: 70, height: 70,
               bgcolor: alpha(sc.color, 0.1), color: sc.color,
               fontWeight: 900, fontSize: '1.2rem',
               border: `1.5px solid ${alpha(sc.color, 0.2)}`
@@ -73,8 +73,8 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
               <Typography variant="h6" sx={{ fontWeight: 900, mb: 0.5 }}>
                 {appointment.patient_first_name} {appointment.patient_last_name}
               </Typography>
-              <Chip 
-                label={sc.label} 
+              <Chip
+                label={sc.label}
                 size="small"
                 sx={{ bgcolor: sc.bg, color: sc.color, fontWeight: 900, fontSize: '0.65rem', letterSpacing: 1 }}
               />
@@ -87,7 +87,7 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
               <Stack spacing={2}>
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>DATE & TIME</Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                     <Calendar size={18} color="#8b5cf6" />
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>
                       {new Date(appointment.appointment_date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
@@ -96,7 +96,7 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
                 </Box>
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>CLINICIAN</Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                     <Stethoscope size={18} color="#3b82f6" />
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>Dr. {appointment.doctor_first_name} {appointment.doctor_last_name}</Typography>
                   </Stack>
@@ -109,11 +109,11 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>CONTACT INFO</Typography>
                   <Stack spacing={1}>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                       <Phone size={14} color="#64748b" />
                       <Typography variant="caption" sx={{ fontWeight: 600 }}>{appointment.patient_phone || 'N/A'}</Typography>
                     </Stack>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                       <Mail size={14} color="#64748b" />
                       <Typography variant="caption" sx={{ fontWeight: 600 }}>{appointment.patient_email || appointment.patient_email_direct || 'N/A'}</Typography>
                     </Stack>

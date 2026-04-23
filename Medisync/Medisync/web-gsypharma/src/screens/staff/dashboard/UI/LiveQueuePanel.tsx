@@ -15,8 +15,9 @@ export const LiveQueuePanel: React.FC<Props> = ({ queue, onCallNext, isDark }) =
   const subtle = (o: number) => getSubtle(isDark, o);
 
   const serving = queue.filter(p => p.status === 'SERVING');
-  const next = queue.find(p => p.status === 'NEXT');
-  const waitingCount = queue.filter(p => p.status === 'WAITING').length;
+  // Next is the first one that is NOT SERVING or COMPLETED
+  const next = queue.find(p => ['CALLING', 'ARRIVED', 'WAITING'].includes(p.status) && p.status !== 'SERVING');
+  const waitingCount = queue.filter(p => ['WAITING', 'ARRIVED', 'CALLING'].includes(p.status)).length;
 
   return (
     <Box sx={{ 

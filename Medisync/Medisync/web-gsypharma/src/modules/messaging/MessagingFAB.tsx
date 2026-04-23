@@ -1,24 +1,25 @@
 import React, { useState, useCallback } from 'react';
-import { 
-  Box, 
-  Fab, 
-  Badge, 
-  IconButton, 
-  Typography, 
-  Slide, 
+import {
+  Box,
+  Fab,
+  Badge,
+  IconButton,
+  Typography,
+  Slide,
   Paper,
   useTheme,
-  useMediaQuery 
+  useMediaQuery
 } from '@mui/material';
-import { 
-  Chat as ChatIcon, 
-  Close as CloseIcon, 
-  ArrowBack as ArrowBackIcon 
+import {
+  Chat as ChatIcon,
+  Close as CloseIcon,
+  ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
 import { useMessaging } from './useMessaging';
 import { ConversationList } from './ConversationList';
 import { ChatThread } from './ChatThread';
 import type { UserRole } from './types';
+import { CallOverlay } from './CallOverlay';
 
 /**
  * MessagingFAB — Floating Action Button + Full-Screen Overlay using MUI
@@ -57,6 +58,17 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
     sendAudio,
     sendFile,
     emitTyping,
+    localStream,
+    remoteStream,
+    isCalling,
+    isRinging,
+    callType,
+    initiateCall,
+    answerCall,
+    endCall,
+    incomingOffer,
+    toggleMute,
+    toggleVideo,
   } = useMessaging({ userRole, isOpen });
 
   const handleOpen = useCallback(() => {
@@ -97,8 +109,8 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
           boxShadow: '0 8px 28px rgba(59, 130, 246, 0.4)',
         }}
       >
-        <Badge 
-          badgeContent={totalUnread > 99 ? '99+' : totalUnread} 
+        <Badge
+          badgeContent={totalUnread > 99 ? '99+' : totalUnread}
           color="error"
           sx={{ '& .MuiBadge-badge': { fontWeight: 900 } }}
         >
@@ -109,17 +121,25 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
       {/* Overlay */}
       <Slide direction="up" in={isOpen} mountOnEnter unmountOnExit>
         <Paper
-          elevation={0}
+          elevation={24}
           sx={{
             position: 'fixed',
-            inset: 0,
+            bottom: { xs: 90, sm: 100 },
+            right: { xs: 20, sm: 30 },
+            width: { xs: 'calc(100% - 40px)', sm: 400 },
+            height: { xs: 'calc(100% - 140px)', sm: 600 },
+            maxHeight: '85vh',
             zIndex: theme.zIndex.modal + 1,
             display: 'flex',
             flexDirection: 'column',
             bgcolor: 'background.paper',
-            background: 'rgba(12, 19, 45, 0.7)',
+            background: isDesktop ? 'rgba(12, 19, 45, 0.7)' : 'rgba(12, 19, 45, 0.95)',
             backdropFilter: 'blur(32px)',
             WebkitBackdropFilter: 'blur(32px)',
+            borderRadius: 6,
+            overflow: 'hidden',
+            boxShadow: '0 20px 80px rgba(0,0,0,0.5)',
+            border: '1px solid rgba(255,255,255,0.1)'
           }}
         >
           {/* Header */}
@@ -168,12 +188,30 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
                 onSendFile={sendFile}
                 onBack={handleBackToList}
                 onTyping={emitTyping}
+                onCallAudio={() => initiateCall('audio')}
+                onCallVideo={() => initiateCall('video')}
                 userRole={userRole}
               />
             )}
           </Box>
         </Paper>
       </Slide>
+
+      {/* Call Overlay */}
+      <CallOverlay
+        isCalling={isCalling}
+        isRinging={isRinging}
+        callType={callType}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        partnerName={activeConversation?.name || (isRinging && incomingOffer ? 'Incoming Call' : 'Unknown')}
+        partnerAvatar={activeConversation?.profile_picture_url}
+        onAnswer={answerCall}
+        onReject={endCall}
+        onEndCall={endCall}
+        onToggleMute={toggleMute}
+        onToggleVideo={toggleVideo}
+      />
     </>
   );
 };
