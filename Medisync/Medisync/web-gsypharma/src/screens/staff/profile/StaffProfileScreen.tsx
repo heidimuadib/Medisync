@@ -158,6 +158,10 @@ export const StaffProfileScreen: React.FC = () => {
     setPasswordLoading(true);
     try {
       // Backend expects camelCase: currentPassword, newPassword
+      await api.post('/auth/change-password', {
+        currentPassword: passwordData.oldPassword,
+        newPassword: passwordData.newPassword
+      });
 
       showToast('Password changed successfully!', 'success');
       setShowPasswordDialog(false);
