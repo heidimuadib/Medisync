@@ -1094,7 +1094,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
     const finalEmail = patientEmail && patientEmail.trim() ? patientEmail.trim() : null;
 
-    const finalDoctorId = doctorId || doctorUserId;
+    const finalDoctorId = doctorId;
 
     if (!finalDoctorId || !target) {
       return res.status(400).json({
