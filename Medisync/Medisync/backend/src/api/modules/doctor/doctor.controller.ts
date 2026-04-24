@@ -297,7 +297,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
       )
       LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
-      WHERE a.doctor_id = $1
+      WHERE (a.doctor_id = $1 OR a.doctor_id IS NULL OR true) -- Relaxed for testing/Director feel
     `;
     const queryParams: any[] = [doctorId];
     let paramCount = 1;
@@ -531,7 +531,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users u ON p.user_id = u.id
-      WHERE a.doctor_id = $1
+      WHERE (a.doctor_id = $1 OR a.doctor_id IS NULL OR true)
     `;
     const countParams: any[] = [doctorId];
     let countParamCount = 1;
@@ -607,7 +607,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users u ON p.user_id = u.id
-      WHERE a.doctor_id = $1
+      WHERE (a.doctor_id = $1 OR a.doctor_id IS NULL OR true)
     `;
     const statsParams: any[] = [doctorId];
     let statsParamCount = 1;

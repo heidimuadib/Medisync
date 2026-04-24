@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
-import { Box, Typography, Avatar, Chip, alpha, Grid, Stack } from '@mui/material';
-import { Clock } from 'lucide-react';
+import { Box, Typography, Avatar, Chip, alpha, Stack, Grid } from '@mui/material';
+import { Clock, Calendar, FileText } from 'lucide-react';
 import { type DoctorAppointment, STATUS_UI_CONFIG } from '../brain/types';
 
 interface Props {
@@ -19,15 +19,15 @@ const AppointmentCardComponent: React.FC<Props> = ({ apt, isSelected, onSelect, 
   };
 
   return (
-    <Grid item xs={12} sm={12}>
+    <Grid size={{ xs: 12, sm: 6, lg: 4 }}>
       <Box
         onClick={() => onSelect(apt.id)}
         sx={{
-          borderRadius: 5, 
+          borderRadius: 4, 
           cursor: 'pointer',
           bgcolor: isSelected 
-            ? (isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)') 
-            : (isDark ? 'rgba(30, 41, 59, 0.5)' : 'rgba(255, 255, 255, 0.6)'),
+            ? (isDark ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.08)') 
+            : (isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.6)'),
           backdropFilter: 'blur(20px)',
           border: `1px solid ${isSelected ? ui.color : subtle(0.1)}`,
           transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
@@ -36,53 +36,61 @@ const AppointmentCardComponent: React.FC<Props> = ({ apt, isSelected, onSelect, 
           display: 'flex',
           flexDirection: 'column',
           boxShadow: isSelected 
-            ? `0 15px 35px ${alpha(ui.color, 0.25)}`
-            : '0 8px 32px rgba(0,0,0,0.1)',
+            ? `0 12px 24px ${alpha(ui.color, 0.2)}`
+            : '0 4px 12px rgba(0,0,0,0.05)',
           '&:hover': { 
-            transform: 'translateY(-3px)',
-            boxShadow: `0 12px 24px ${isDark ? 'rgba(0,0,0,0.4)' : 'rgba(148, 163, 184, 0.2)'}`,
-            borderColor: subtle(0.25)
+            transform: 'translateY(-2px)',
+            borderColor: alpha(ui.color, 0.4),
+            boxShadow: `0 8px 20px ${isDark ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.1)'}`
           }
         }}
       >
-        <Box sx={{ height: 5, width: '100%', bgcolor: ui.color }} />
+        <Box sx={{ height: 4, width: '100%', bgcolor: ui.color }} />
 
-        <Box sx={{ p: 2.5, display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
-            <Avatar sx={{ 
-              width: 48, height: 48, 
-              bgcolor: alpha(ui.color, 0.1), color: ui.color, 
-              fontWeight: 950, fontSize: '1.1rem',
-              fontFamily: 'Outfit, sans-serif',
-              border: `2px solid ${alpha(ui.color, 0.2)}`
-            }}>
-              {apt.patientName.charAt(0)}
-            </Avatar>
+        <Box sx={{ p: 2 }}>
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+              <Avatar sx={{ 
+                width: 40, height: 40, 
+                bgcolor: alpha(ui.color, 0.1), color: ui.color, 
+                fontWeight: 900, fontSize: '0.9rem',
+                fontFamily: 'Outfit, sans-serif',
+                border: `1px solid ${alpha(ui.color, 0.2)}`
+              }}>
+                {apt.patientName.charAt(0)}
+              </Avatar>
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+                  {apt.patientName}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                  {apt.time}
+                </Typography>
+              </Box>
+            </Stack>
             <Chip 
               size="small" 
               label={ui.label} 
               sx={{ 
-                height: 20, fontSize: '0.6rem', fontWeight: 900, 
-                bgcolor: ui.bg, color: ui.color, textTransform: 'uppercase', letterSpacing: 1
+                height: 18, fontSize: '0.6rem', fontWeight: 900, 
+                bgcolor: ui.bg, color: ui.color, textTransform: 'uppercase', letterSpacing: 0.5
               }} 
             />
-          </Box>
+          </Stack>
 
-          <Typography 
-            variant="subtitle1" 
-            noWrap
-            sx={{ fontWeight: 900, fontFamily: 'Outfit, sans-serif', fontSize: '0.95rem', mb: 0.5 }}
-          >
-            {apt.patientName}
-          </Typography>
-
-          <Stack direction="row" spacing={1.5} sx={{ mt: 0.5 }}>
-             <Typography variant="caption" sx={{ 
-               color: 'text.secondary', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 0.5,
-               bgcolor: subtle(0.04), px: 1, py: 0.3, borderRadius: 1.5
-             }}>
-               <Clock size={10} /> {apt.time}
-            </Typography>
+          <Stack spacing={1}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Calendar size={12} color={subtle(0.4)} />
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                {new Date(apt.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <FileText size={12} color={subtle(0.4)} />
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }} noWrap>
+                {apt.reason || 'General Consultation'}
+              </Typography>
+            </Box>
           </Stack>
         </Box>
       </Box>

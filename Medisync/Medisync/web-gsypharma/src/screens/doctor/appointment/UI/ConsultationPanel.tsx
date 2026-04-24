@@ -120,7 +120,7 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
 
           {/* Core Info Grid - Staff Style */}
           <Grid container spacing={4}>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Stack spacing={3}>
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1, letterSpacing: 1.5, opacity: 0.6 }}>DATE & TIME</Typography>
@@ -140,7 +140,7 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
               </Stack>
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Stack spacing={3}>
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1, letterSpacing: 1.5, opacity: 0.6 }}>CONTACT INFO</Typography>
@@ -184,7 +184,7 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
 
           {/* Patient History / Critical Allergies */}
           <Grid container spacing={3}>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
                <Box sx={{ p: 3, borderRadius: 5, bgcolor: subtle(0.03), border: `1px solid ${subtle(0.05)}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 0.5, letterSpacing: 1, opacity: 0.6 }}>LAST CLINICAL VISIT</Typography>

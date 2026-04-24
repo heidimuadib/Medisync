@@ -2,11 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, Box, Typography, Stack, IconButton, Divider, alpha, Button, Avatar, Chip, Grid } from '@mui/material';
 import { 
-  X, Calendar as CalendarIcon, Users, ArrowRight, ArrowLeft, 
-  Phone, Mail, FileText, Play, CheckCircle 
+  X, Calendar as CalendarIcon, Users, ArrowRight, ArrowLeft
 } from 'lucide-react';
 import { type DoctorAppointment, STATUS_UI_CONFIG } from '../brain/types';
 import { getSubtle } from './glassStyles';
+import { ConsultationPanel } from './ConsultationPanel';
 
 interface Props {
   open: boolean;
@@ -36,7 +36,6 @@ export const DoctorAppointmentMultiModal: React.FC<Props> = ({
     if (!open) {
       setSelectedAptId(null);
     } else if (appointments.length === 1) {
-      // Largo Logic: If only 1 appointment, jump straight to details
       setSelectedAptId(appointments[0].id);
     }
   }, [open, appointments]);
@@ -163,126 +162,14 @@ export const DoctorAppointmentMultiModal: React.FC<Props> = ({
 
   const renderDetailView = () => {
     if (!selectedApt) return null;
-    const patient = selectedApt.patientInfo;
-    const ui = STATUS_UI_CONFIG[selectedApt.status] || { color: '#94a3b8', bg: 'rgba(148,163,184,0.12)', label: selectedApt.status };
-
     return (
-      <Box sx={{ 
-        p: 3, 
-        flex: 1, 
-        overflowY: 'auto',
-        '&::-webkit-scrollbar': { width: 5 },
-        '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
-        '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.12), borderRadius: 10 }
-      }}>
-        <Stack spacing={4}>
-           {/* Patient Hero */}
-           <Stack direction="row" spacing={3} sx={{ alignItems: 'center' }}>
-             <Avatar sx={{ 
-               width: 70, height: 70, 
-               bgcolor: alpha(ui.color, 0.1), color: ui.color,
-               fontWeight: 900, fontSize: '1.4rem', border: `2px solid ${alpha(ui.color, 0.2)}`
-             }}>
-               {patient.name.charAt(0)}
-             </Avatar>
-             <Box>
-               <Chip 
-                 label={ui.label} 
-                 size="small"
-                 sx={{ bgcolor: ui.bg, color: ui.color, fontWeight: 900, fontSize: '0.6rem', mb: 1 }}
-               />
-               <Typography variant="h5" sx={{ fontWeight: 950, fontFamily: 'Outfit, sans-serif' }}>{patient.name}</Typography>
-             </Box>
-           </Stack>
-
-           <Grid container spacing={3}>
-             <Grid xs={6}>
-               <Stack spacing={2.5}>
-                 <Box>
-                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 0.5, letterSpacing: 1 }}>TIME & DATE</Typography>
-                   <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                     <CalendarIcon size={14} color="#8b5cf6" />
-                     <Typography variant="body2" sx={{ fontWeight: 800 }}>{selectedApt.time} • {selectedApt.date}</Typography>
-                   </Stack>
-                 </Box>
-                 <Box>
-                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 0.5, letterSpacing: 1 }}>OVERVIEW</Typography>
-                   <Typography variant="body2" sx={{ fontWeight: 800, color: 'primary.main' }}>
-                     {patient.age}Y • {patient.gender} • {patient.bloodType}
-                   </Typography>
-                 </Box>
-               </Stack>
-             </Grid>
-             <Grid xs={6}>
-               <Box>
-                 <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 1, letterSpacing: 1 }}>CONTACT</Typography>
-                 <Stack spacing={1}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <Phone size={14} color={subtle(0.4)} />
-                      <Typography variant="caption" sx={{ fontWeight: 700 }}>{patient.phone}</Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <Mail size={14} color={subtle(0.4)} />
-                      <Typography variant="caption" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>{patient.email}</Typography>
-                    </Stack>
-                 </Stack>
-               </Box>
-             </Grid>
-           </Grid>
-
-           <Box sx={{ p: 2.5, borderRadius: 4, bgcolor: subtle(0.04), border: `1px solid ${subtle(0.08)}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1, letterSpacing: 1 }}>REASON FOR VISIT</Typography>
-              <Stack direction="row" spacing={1.5}>
-                <FileText size={18} color={ui.color} />
-                <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.6 }}>{selectedApt.reason}</Typography>
-              </Stack>
-           </Box>
-
-           <Divider sx={{ borderStyle: 'dashed' }} />
-
-           <Stack direction="row" spacing={2}>
-              {selectedApt.status === 'READY' || selectedApt.status === 'APPROVED' ? (
-                <Button 
-                  fullWidth variant="contained" 
-                  startIcon={<Play size={18} fill="currentColor" />}
-                  onClick={() => onStartSession(selectedApt.id)}
-                  sx={{ 
-                    py: 1.5, borderRadius: 3, fontWeight: 900, bgcolor: 'primary.main',
-                    fontFamily: 'Outfit, sans-serif'
-                  }}
-                >
-                  START SESSION
-                </Button>
-              ) : selectedApt.status === 'IN_PROGRESS' || selectedApt.status === 'SERVING' ? (
-                <Button 
-                  fullWidth variant="contained" 
-                  startIcon={<CheckCircle size={18} fill="currentColor" />}
-                  onClick={() => onEndSession(selectedApt.id)}
-                  sx={{ 
-                    py: 1.5, borderRadius: 3, fontWeight: 900, bgcolor: '#10b981',
-                    fontFamily: 'Outfit, sans-serif'
-                  }}
-                >
-                  COMPLETE
-                </Button>
-              ) : null}
-              <Button 
-                fullWidth 
-                variant="outlined" 
-                startIcon={<FileText size={18} />}
-                sx={{ 
-                  py: 1.5, borderRadius: 3, fontWeight: 900, fontFamily: 'Outfit, sans-serif',
-                  color: 'primary.main', borderColor: alpha(subtle(1), 0.2)
-                }}
-                onClick={() => {
-                  navigate(`/doctor/records?id=${patient.id}`);
-                  onClose();
-                }}
-              >
-                VIEW MEDICAL RECORDS
-              </Button>
-           </Stack>
-        </Stack>
+      <Box sx={{ flex: 1, overflow: 'hidden' }}>
+        <ConsultationPanel 
+          appointment={selectedApt}
+          onStart={onStartSession}
+          onEnd={onEndSession}
+          isDark={isDark}
+        />
       </Box>
     );
   };
@@ -295,7 +182,7 @@ export const DoctorAppointmentMultiModal: React.FC<Props> = ({
     >
       <Box sx={{ 
         width: '100%', 
-        maxWidth: 550, 
+        maxWidth: selectedApt ? 1000 : 550, 
         height: '85vh',
         bgcolor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.98)',
         backdropFilter: 'blur(30px)',
@@ -306,18 +193,14 @@ export const DoctorAppointmentMultiModal: React.FC<Props> = ({
         flexDirection: 'column',
         outline: 'none',
         overflow: 'hidden',
-        position: 'relative'
+        position: 'relative',
+        transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)'
       }}>
-        {/* Multi-step Header */}
         {renderHeader()}
-
-        {/* Dynamic Content */}
         {selectedApt ? renderDetailView() : renderListView()}
-
-        {/* Footer info */}
-        <Box sx={{ p: 3, pt: 1, textAlign: 'center' }}>
+        <Box sx={{ p: 2, textAlign: 'center' }}>
            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, opacity: 0.5 }}>
-             GSY Pharma Medical Suite • Calendar Detail View
+             GSY Pharma Medical Suite • Console Workflow
            </Typography>
         </Box>
       </Box>

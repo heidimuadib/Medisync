@@ -119,7 +119,7 @@ export const useDoctorAppointmentState = () => {
     const todaysAppts = appointments.filter(a => a.date === localDateStr);
 
     return {
-      total: todaysAppts.length, 
+      total: appointments.length, 
       upcoming: appointments.filter(a => ['APPROVED', 'PENDING', 'SCHEDULED', 'RESCHEDULED'].includes(a.status)).length,
       completed: appointments.filter(a => a.status === 'COMPLETED').length,
     };
