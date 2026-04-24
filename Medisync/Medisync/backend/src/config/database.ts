@@ -26,6 +26,12 @@ pool.on('connect', (client) => {
   client.query(`SET timezone = '${QUEUE_TZ}'`).catch((err: any) => {
     console.error('Failed to set timezone on connection:', err.message);
   });
+  
+  // Self-healing migration: Ensure room_number exists in doctors table
+  client.query(`ALTER TABLE doctors ADD COLUMN IF NOT EXISTS room_number TEXT`).catch((err: any) => {
+    console.warn('Migration: room_number check failed (might already exist or permission error):', err.message);
+  });
+
   console.log('Connected to the database');
 });
 
