@@ -673,7 +673,9 @@ export const getPatientVitalsHistoryForStaff = async (req: Request, res: Respons
       return res.status(400).json({ message: 'patientId is required' });
     }
 
-    const getVitals = async (id: string) => {
+    const getVitals = async (ids: string[]) => {
+      if (ids.length === 0) return { rowCount: 0, rows: [] };
+      const placeholders = ids.map((_, i) => `$${i + 1}`).join(',');
       return await pool.query(
         `SELECT 
            pv.id, pv.patient_id, pv.recorded_by_user_id, pv.weight_kg, pv.height_cm,
@@ -685,42 +687,55 @@ export const getPatientVitalsHistoryForStaff = async (req: Request, res: Respons
          FROM patient_vitals pv
          LEFT JOIN users u ON pv.recorded_by_user_id = u.id
          LEFT JOIN staff s ON u.id = s.user_id
-         WHERE pv.patient_id = $1
+         WHERE pv.patient_id IN (${placeholders})
          ORDER BY pv.recorded_at DESC NULLS LAST, pv.created_at DESC`,
-        [id]
+        ids
       );
     };
 
-    let result = await getVitals(patientId);
+    let result = await getVitals([patientId]);
 
     if (result.rowCount === 0) {
-      // Fallback logic
+      // Aggressive fallback logic to find any alias records for this person
       try {
         const infoRes = await pool.query(
-          `SELECT user_id, email, relationship_to_user FROM patients WHERE id = $1 LIMIT 1`,
+          `SELECT user_id, email, first_name, last_name, date_of_birth FROM patients WHERE id = $1 LIMIT 1`,
           [patientId]
         );
 
         if ((infoRes.rowCount || 0) > 0) {
-          const { user_id, email } = infoRes.rows[0];
-          let altPatientId: string | null = null;
+          const { user_id, email, first_name, last_name, date_of_birth } = infoRes.rows[0];
+          
+          let aliasQuery = `SELECT id FROM patients WHERE id != $1 AND (`;
+          const aliasParams: any[] = [patientId];
+          let conditions = [];
 
           if (user_id) {
-            const altRes = await pool.query(
-              `SELECT id FROM patients WHERE user_id = $1 ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC LIMIT 1`,
-              [user_id]
-            );
-            if ((altRes.rowCount || 0) > 0) altPatientId = altRes.rows[0].id;
-          } else if (email) {
-            const altRes = await pool.query(
-              `SELECT id FROM patients WHERE email = $1 ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC LIMIT 1`,
-              [email]
-            );
-            if ((altRes.rowCount || 0) > 0) altPatientId = altRes.rows[0].id;
+            aliasParams.push(user_id);
+            conditions.push(`user_id = $${aliasParams.length}`);
+          }
+          if (email) {
+            aliasParams.push(email);
+            conditions.push(`email = $${aliasParams.length}`);
+          }
+          if (first_name && last_name) {
+            aliasParams.push(first_name, last_name);
+            let nameCond = `(first_name = $${aliasParams.length - 1} AND last_name = $${aliasParams.length})`;
+            if (date_of_birth) {
+              aliasParams.push(date_of_birth);
+              nameCond += ` AND date_of_birth = $${aliasParams.length}`;
+            }
+            conditions.push(nameCond);
           }
 
-          if (altPatientId && altPatientId !== patientId) {
-            result = await getVitals(altPatientId);
+          if (conditions.length > 0) {
+            aliasQuery += conditions.join(' OR ') + `)`;
+            const aliasRes = await pool.query(aliasQuery, aliasParams);
+            
+            if (aliasRes.rowCount && aliasRes.rowCount > 0) {
+              const aliasIds = aliasRes.rows.map(r => r.id);
+              result = await getVitals(aliasIds);
+            }
           }
         }
       } catch (fallbackErr) {
