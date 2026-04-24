@@ -33,9 +33,10 @@ export const useStaffDashboardState = () => {
 
   const fetchData = useCallback(async () => {
     try {
+      const today = new Date().toISOString().split('T')[0];
       const [queueRes, apptRes] = await Promise.all([
         api.get('/staff/queue'),
-        api.get('/staff/appointments')
+        api.get(`/staff/appointments?dateFrom=${today}&dateTo=${today}`)
       ]);
 
       // Map Queue Data

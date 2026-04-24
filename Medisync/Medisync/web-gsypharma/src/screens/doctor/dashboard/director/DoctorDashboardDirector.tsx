@@ -22,14 +22,17 @@ export const DoctorDashboardDirector: React.FC = () => {
 
   return (
     <Box sx={{ 
-      p: { xs: 2, md: 4 }, 
-      maxWidth: 1400, 
-      mx: 'auto', 
+      p: { xs: 1.5, md: 2 }, 
+      width: '100%',
+      maxWidth: '100%',
       minHeight: '100vh', 
-      display: 'flex', 
-      flexDirection: 'column',
+      display: 'block', 
       position: 'relative',
-      overflowX: 'hidden'
+      overflowY: 'auto',
+      overflowX: 'hidden',
+      msOverflowStyle: 'none',
+      scrollbarWidth: 'none',
+      '&::-webkit-scrollbar': { display: 'none' }
     }}>
       {/* Ambient background glows for professional clinical aesthetic */}
       {isDark && (
@@ -65,6 +68,7 @@ export const DoctorDashboardDirector: React.FC = () => {
                <NowServingPanel 
                  consultation={state.currentConsultation} 
                  onEnd={state.handleEndConsultation} 
+                 onCallNext={state.handleCallNext}
                  isDark={isDark} 
                />
             </Box>
@@ -94,7 +98,11 @@ export const DoctorDashboardDirector: React.FC = () => {
             
             {/* Next in Line */}
             <Box sx={{ flex: 1 }}>
-              <PendingQueuePanel queue={state.pendingQueue} isDark={isDark} />
+               <PendingQueuePanel 
+                queue={state.pendingQueue} 
+                onStart={state.handleStartConsultation}
+                isDark={isDark} 
+               />
             </Box>
 
             {/* Live Activity Stream */}

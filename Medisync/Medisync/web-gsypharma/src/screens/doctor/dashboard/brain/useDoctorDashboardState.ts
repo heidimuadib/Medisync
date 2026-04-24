@@ -1,72 +1,177 @@
 import { useState, useMemo, useEffect } from 'react';
-
-// Mock Data
-const MOCK_DOCTOR = {
-  firstName: 'Sarah',
-  lastName: 'Jenkins',
-  title: 'Dr.',
-  specialization: 'Cardiologist',
-};
-
-const MOCK_STATS = {
-  totalAppointments: 12,
-  waitingPatients: 4,
-  inProgress: 1,
-  completed: 5,
-};
-
-const MOCK_CURRENT_CONSULTATION = {
-  active: true,
-  queueNumber: 'A-021',
-  patientName: 'Emma Watson',
-  age: 32,
-  gender: 'Female',
-  reason: 'Follow-up on ECG results',
-  status: 'SERVING',
-  startTime: '09:45 AM',
-  duration: '15 mins',
-};
-
-const MOCK_TODAYS_APPOINTMENTS = [
-  { id: 1, time: '10:30 AM', patientName: 'Michael Chen', reason: 'Routine Checkup', status: 'WAITING' },
-  { id: 2, time: '11:00 AM', patientName: 'James Miller', reason: 'Blood pressure review', status: 'UPCOMING' },
-  { id: 3, time: '11:30 AM', patientName: 'Olivia Davis', reason: 'Prescription refill', status: 'UPCOMING' },
-];
-
-const MOCK_PENDING_QUEUE = [
-  { queueNumber: 'A-022', patientName: 'Lucas Brown', waitTime: '10 mins', status: 'WAITING' },
-  { queueNumber: 'A-023', patientName: 'Sophia Wilson', waitTime: '25 mins', status: 'WAITING' },
-];
-
-const MOCK_RECENT_ACTIVITY = [
-  { id: 1, label: 'Emma Watson checked in via Kiosk', time: '09:40 AM', type: 'checkin' },
-  { id: 2, label: 'Vitals recorded for Lucas Brown', time: '09:35 AM', type: 'vitals' },
-  { id: 3, label: 'Completed consultation: Robert Taylor', time: '09:15 AM', type: 'completion' },
-];
+import api from '../../../../api';
 
 export const useDoctorDashboardState = () => {
   const [greeting, setGreeting] = useState('Good morning');
+  const [doctor, setDoctor] = useState({
+    firstName: '',
+    lastName: '',
+    title: 'Dr.',
+    specialization: 'General Practice',
+  });
   
+  const [stats, setStats] = useState({
+    totalAppointments: 0,
+    waitingPatients: 0,
+    inProgress: 0,
+    completed: 0,
+  });
+
+  const [currentConsultation, setCurrentConsultation] = useState({
+    active: false,
+    queueNumber: '',
+    patientName: '',
+    age: 0,
+    gender: '',
+    reason: '',
+    status: '',
+    startTime: '',
+    duration: '0 mins',
+    id: null
+  });
+
+  const [appointments, setAppointments] = useState([]);
+  const [pendingQueue, setPendingQueue] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Initialize doctor info from localStorage
   useEffect(() => {
+    const userData = localStorage.getItem('user');
+    if (userData) {
+      const user = JSON.parse(userData);
+      setDoctor({
+        firstName: user.first_name || '',
+        lastName: user.last_name || '',
+        title: 'Dr.',
+        specialization: user.specialization || 'Clinical'
+      });
+    }
+
     const hour = new Date().getHours();
     if (hour < 12) setGreeting('Good morning');
     else if (hour < 18) setGreeting('Good afternoon');
     else setGreeting('Good evening');
   }, []);
 
+  const fetchData = async () => {
+    try {
+      // 1. Fetch Stats
+      const statsRes = await api.get('/doctor/appointments/stats');
+      setStats({
+        totalAppointments: statsRes.data.todayCount || 0,
+        waitingPatients: statsRes.data.pending || 0,
+        inProgress: statsRes.data.approved || 0,
+        completed: statsRes.data.completed || 0,
+      });
+
+      // 2. Fetch Today's Appointments
+      const apptsRes = await api.get('/doctor/appointments/today');
+      const mappedAppts = (apptsRes.data.appointments || []).map((a: any) => ({
+        id: a.id,
+        time: a.appointmentTime || 'TBD',
+        patientName: `${a.patient.firstName} ${a.patient.lastName}`,
+        reason: a.reasonForVisit,
+        status: a.status
+      }));
+      setAppointments(mappedAppts);
+
+      // 3. Fetch Queue
+      const queueRes = await api.get('/doctor/queue');
+      const serving = queueRes.data.find((q: any) => q.status === 'SERVING');
+      const waiting = queueRes.data.filter((q: any) => q.status !== 'SERVING' && q.status !== 'DONE');
+
+      if (serving) {
+        // Calculate duration
+        const start = new Date(serving.consultation_start_time);
+        const now = new Date();
+        const diff = Math.floor((now.getTime() - start.getTime()) / 60000);
+
+        setCurrentConsultation({
+          active: true,
+          id: serving.id,
+          queueNumber: serving.queue_number,
+          patientName: serving.patient_name,
+          age: serving.patient?.dateOfBirth ? (new Date().getFullYear() - new Date(serving.patient.dateOfBirth).getFullYear()) : 0,
+          gender: serving.patient?.gender || 'N/A',
+          reason: serving.reason_for_visit,
+          status: 'SERVING',
+          startTime: new Date(serving.consultation_start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          duration: `${diff} mins`
+        });
+      } else {
+        setCurrentConsultation(prev => ({ ...prev, active: false }));
+      }
+
+      setPendingQueue(waiting.map((w: any) => ({
+        id: w.id,
+        queueNumber: w.queue_number,
+        patientName: w.patient_name,
+        waitTime: 'TBD',
+        status: w.status
+      })));
+
+      // 4. Generate Activity (Dynamic logs based on data)
+      const logs = [];
+      if (serving) logs.push({ id: `serv-${serving.id}`, label: `Now serving: ${serving.patient_name}`, time: 'Live', type: 'checkin' });
+      mappedAppts.filter(a => a.status === 'APPROVED').forEach(a => {
+        logs.push({ id: `app-${a.id}`, label: `Confirmed: ${a.patientName}`, time: a.time, type: 'vitals' });
+      });
+      setActivity(logs.slice(0, 5));
+
+    } catch (error) {
+      console.error('Error fetching doctor dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 10000); // Poll every 10s
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleStartConsultation = async (queueId: string) => {
+    try {
+      await api.post(`/doctor/queue/${queueId}/start-serving`);
+      fetchData();
+    } catch (err) {
+      console.error('Failed to start consultation:', err);
+    }
+  };
+
+  const handleEndConsultation = async () => {
+    if (!currentConsultation.id) return;
+    try {
+      await api.post(`/doctor/queue/${currentConsultation.id}/mark-done`);
+      fetchData();
+    } catch (err) {
+      console.error('Failed to end consultation:', err);
+    }
+  };
+
+  const handleCallNext = async () => {
+    if (pendingQueue.length === 0) return;
+    const nextPatient = pendingQueue[0];
+    await handleStartConsultation(nextPatient.id);
+  };
+
   return {
-    doctor: MOCK_DOCTOR,
+    doctor,
     greeting,
     currentDate: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
-    stats: MOCK_STATS,
-    currentConsultation: MOCK_CURRENT_CONSULTATION,
-    appointments: MOCK_TODAYS_APPOINTMENTS,
-    pendingQueue: MOCK_PENDING_QUEUE,
-    activity: MOCK_RECENT_ACTIVITY,
+    stats,
+    currentConsultation,
+    appointments,
+    pendingQueue,
+    activity,
+    loading,
     
     // Handlers
-    handleStartConsultation: () => console.log('Start consultation'),
-    handleEndConsultation: () => console.log('End consultation'),
+    handleStartConsultation,
+    handleCallNext,
+    handleEndConsultation,
     handleOpenRecord: (patientName: string) => console.log('Open record:', patientName),
     handleViewAllAppointments: () => console.log('View all appointments'),
   };

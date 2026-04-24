@@ -57,7 +57,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       )
       LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
       JOIN doctors d ON a.doctor_id = d.id
-      WHERE DATE(a.appointment_date) = CURRENT_DATE
+      WHERE 1=1
     `;
 
     const queryParams: any[] = [];
@@ -77,14 +77,8 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         paramCount++;
         query += ` AND d.user_id = $${paramCount}`;
         queryParams.push(staffAssignedDoctorUserId);
-      } else {
-        // General staff (unassigned) - show appointments for doctors with NO assigned staff
-        query += ` AND NOT EXISTS (
-          SELECT 1 FROM staff s
-          WHERE s.assigned_doctor_id = d.user_id
-          AND s.assigned_doctor_id IS NOT NULL
-        )`;
       }
+      // If NOT assigned to a specific doctor, show all (don't add extra filters)
     }
 
     if (status) {

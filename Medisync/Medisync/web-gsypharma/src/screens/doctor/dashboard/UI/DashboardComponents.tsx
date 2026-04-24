@@ -5,7 +5,7 @@ import { getDoctorGlassStyle, getSubtle } from '../../appointment/UI/glassStyles
 
 export const DoctorHero: React.FC<{ doctor: any, greeting: string, currentDate: string, isDark: boolean }> = ({ doctor, greeting, currentDate, isDark }) => {
   return (
-    <Box sx={{ mb: 4 }}>
+    <Box sx={{ mb: 4, flexShrink: 0 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h3" sx={{ fontWeight: 900, letterSpacing: -1, mb: 0.5 }}>
@@ -36,7 +36,15 @@ export const DoctorSummaryCards: React.FC<{ stats: any, isDark: boolean }> = ({ 
   ];
 
   return (
-    <Stack direction="row" spacing={2} sx={{ mb: 4, overflowX: 'auto', pb: 1, '&::-webkit-scrollbar': { height: 4 } }}>
+    <Stack direction="row" spacing={2} sx={{ 
+      mb: 4, 
+      flexShrink: 0,
+      overflowX: 'auto', 
+      pb: 1, 
+      msOverflowStyle: 'none',
+      scrollbarWidth: 'none',
+      '&::-webkit-scrollbar': { display: 'none' } 
+    }}>
       {cards.map((c, i) => (
         <Box key={i} sx={{ 
           ...glassStyle, p: 2.5, minWidth: 160, flex: 1, 
@@ -61,7 +69,7 @@ export const DoctorSummaryCards: React.FC<{ stats: any, isDark: boolean }> = ({ 
   );
 };
 
-export const NowServingPanel: React.FC<{ consultation: any, onEnd: () => void, isDark: boolean }> = ({ consultation, onEnd, isDark }) => {
+export const NowServingPanel: React.FC<{ consultation: any, onEnd: () => void, onCallNext: () => void, isDark: boolean }> = ({ consultation, onEnd, onCallNext, isDark }) => {
   const glassStyle = getDoctorGlassStyle(isDark);
   const subtle = (o: number) => getSubtle(isDark, o);
 
@@ -73,7 +81,14 @@ export const NowServingPanel: React.FC<{ consultation: any, onEnd: () => void, i
         </Box>
         <Typography variant="h6" sx={{ fontWeight: 800 }}>Ready for the next patient</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3 }}>Call the next patient from the queue to start consulting.</Typography>
-        <Button variant="contained" size="large" sx={{ borderRadius: 3, fontWeight: 800 }}>Call Next Patient</Button>
+        <Button 
+          variant="contained" 
+          size="large" 
+          onClick={onCallNext}
+          sx={{ borderRadius: 3, fontWeight: 800 }}
+        >
+          Call Next Patient
+        </Button>
       </Box>
     );
   }
@@ -133,7 +148,14 @@ export const TodaysAppointmentsPanel: React.FC<{ appointments: any[], isDark: bo
         <Button size="small" endIcon={<ChevronRight size={16} />} sx={{ fontWeight: 700, textTransform: 'none' }}>View All</Button>
       </Stack>
       
-      <Stack spacing={2}>
+      <Stack spacing={2} sx={{ 
+        maxHeight: 400, 
+        overflowY: 'auto',
+        pr: 0.5,
+        msOverflowStyle: 'none',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' }
+      }}>
         {appointments.map((apt) => (
           <Box key={apt.id} sx={{ p: 2, borderRadius: 3, bgcolor: subtle(0.02), border: `1px solid ${subtle(0.05)}`, display: 'flex', alignItems: 'center', gap: 2 }}>
             <Box sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: 'rgba(59,130,246,0.1)', color: '#3b82f6', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
@@ -151,14 +173,21 @@ export const TodaysAppointmentsPanel: React.FC<{ appointments: any[], isDark: bo
   );
 };
 
-export const PendingQueuePanel: React.FC<{ queue: any[], isDark: boolean }> = ({ queue, isDark }) => {
+export const PendingQueuePanel: React.FC<{ queue: any[], onStart: (id: string) => void, isDark: boolean }> = ({ queue, onStart, isDark }) => {
   const glassStyle = getDoctorGlassStyle(isDark);
   const subtle = (o: number) => getSubtle(isDark, o);
 
   return (
     <Box sx={{ ...glassStyle, p: 4, height: '100%' }}>
       <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>Next in Queue</Typography>
-      <Stack spacing={2}>
+      <Stack spacing={2} sx={{ 
+        flex: 1, 
+        overflowY: 'auto',
+        pr: 0.5,
+        msOverflowStyle: 'none',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' }
+      }}>
         {queue.length > 0 ? queue.map((p, i) => (
           <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 3, border: `1px solid ${subtle(0.05)}`, cursor: 'pointer', '&:hover': { bgcolor: subtle(0.03) } }}>
             <Avatar sx={{ bgcolor: subtle(0.05), color: 'text.primary', fontWeight: 800, width: 36, height: 36 }}>{p.patientName[0]}</Avatar>
@@ -166,7 +195,13 @@ export const PendingQueuePanel: React.FC<{ queue: any[], isDark: boolean }> = ({
               <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{p.patientName}</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Wait: {p.waitTime} • {p.queueNumber}</Typography>
             </Box>
-            <IconButton size="small" sx={{ bgcolor: 'rgba(16,185,129,0.1)', color: '#10b981' }}><Play size={16} /></IconButton>
+            <IconButton 
+              size="small" 
+              onClick={() => onStart(p.id)}
+              sx={{ bgcolor: 'rgba(16,185,129,0.1)', color: '#10b981' }}
+            >
+              <Play size={16} />
+            </IconButton>
           </Box>
         )) : (
           <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic', textAlign: 'center', py: 2 }}>Queue is empty.</Typography>
@@ -189,7 +224,7 @@ export const ClinicalToolsMenu: React.FC<{ isDark: boolean }> = ({ isDark }) => 
   return (
     <Grid container spacing={2}>
       {tools.map((t, i) => (
-        <Grid xs={6} key={i}>
+        <Grid size={{ xs: 6 }} key={i}>
           <Box sx={{ ...glassStyle, p: 2, display: 'flex', alignItems: 'center', gap: 1.5, cursor: 'pointer', '&:hover': { transform: 'translateY(-2px)' } }}>
             <Box sx={{ p: 1, borderRadius: 2, bgcolor: `${t.color}15`, color: t.color, display: 'flex' }}>
               <t.icon size={18} />
@@ -209,7 +244,14 @@ export const DoctorRecentActivity: React.FC<{ activities: any[], isDark: boolean
   return (
     <Box sx={{ ...glassStyle, p: 4, height: '100%' }}>
       <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>Live Activity Stream</Typography>
-      <Stack spacing={2.5}>
+      <Stack spacing={2.5} sx={{ 
+        flex: 1, 
+        overflowY: 'auto',
+        pr: 0.5,
+        msOverflowStyle: 'none',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' }
+      }}>
         {activities.map((act) => (
           <Stack key={act.id} direction="row" spacing={2} sx={{ alignItems: 'flex-start' }}>
             <Box sx={{ mt: 0.5, width: 8, height: 8, borderRadius: '50%', bgcolor: act.type === 'vitals' ? '#3b82f6' : act.type === 'completion' ? '#10b981' : '#8b5cf6' }} />
