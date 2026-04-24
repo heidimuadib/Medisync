@@ -1,9 +1,9 @@
 import React from 'react';
 import {
-  Box, TextField, InputAdornment, MenuItem, TableContainer, Table,
+  Box, TextField, TableContainer, Table,
   TableHead, TableRow, TableCell, TableBody, Chip, Stack, Button, IconButton, CircularProgress
 } from '@mui/material';
-import { Search, SkipForward, Trash2, Mic, RotateCcw } from 'lucide-react';
+import { SkipForward, Trash2, Mic, RotateCcw } from 'lucide-react';
 import type { QueueEntry } from '../brain/queueTypes';
 import { getStatusStyle } from '../brain/queueTypes';
 
@@ -24,7 +24,7 @@ interface StaffQueueTableProps {
 }
 
 export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
-  queue, filteredQueue, search, setSearch, statusFilter, setStatusFilter,
+  filteredQueue, search, setSearch, statusFilter, setStatusFilter,
   selectedEntryId, setSelectedEntryId, handleAction, actionLoadingId, glassCard, subtle, isDark
 }) => {
   return (
@@ -205,11 +205,20 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                               </>
                             )}
                             {entry.status === 'CALLING' && (
-                              <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
+                              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                                <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
+                                <Button
+                                  size="small" variant="outlined" color="secondary"
+                                  onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'call'); }}
+                                  startIcon={<RotateCcw size={12} />}
+                                  sx={{ fontSize: '0.65rem', py: 0.2, borderRadius: 2, minWidth: 'auto', px: 1 }}>
+                                  Recall
+                                </Button>
+                              </Stack>
                             )}
                             {entry.status === 'SKIPPED' && (
                               <>
-                                 <Button
+                                <Button
                                   size="small" variant="outlined" color="secondary"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'rejoin'); }}
                                   startIcon={<RotateCcw size={12} />}
@@ -226,16 +235,16 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                               </>
                             )}
                             {(entry.status === 'DONE' || entry.status === 'SERVING') && (
-                              <Chip 
-                                label={entry.status === 'DONE' ? 'Completed' : 'In Consultation'} 
-                                size="small" 
-                                sx={{ 
-                                  fontWeight: 700, 
+                              <Chip
+                                label={entry.status === 'DONE' ? 'Completed' : 'In Consultation'}
+                                size="small"
+                                sx={{
+                                  fontWeight: 700,
                                   fontSize: '0.65rem',
                                   bgcolor: entry.status === 'DONE' ? 'rgba(16,185,129,0.1)' : 'rgba(59,130,246,0.1)',
                                   color: entry.status === 'DONE' ? '#10b981' : '#3b82f6',
                                   border: '1px solid rgba(16,185,129,0.2)'
-                                }} 
+                                }}
                               />
                             )}
                           </>

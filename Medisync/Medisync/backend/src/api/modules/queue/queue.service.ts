@@ -262,6 +262,7 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
   
     // Appointment is already confirmed to be APPROVED and for today from the query
     // No need to check again
+    // No need to check again
 
   // Check if already in queue for this appointment & date
   const exists = await pool.query(
@@ -414,7 +415,7 @@ export const getClinicWideQueue = async () => {
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
        JOIN doctors d ON q.doctor_id = d.id
-       WHERE q.queue_date = CURRENT_DATE 
+       WHERE (q.queue_date = CURRENT_DATE OR (q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING') AND q.queue_date >= CURRENT_DATE - INTERVAL '1 day'))
          AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
        ORDER BY q.queue_number ASC`
     );
@@ -450,7 +451,7 @@ export const getClinicWideQueue = async () => {
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
        JOIN doctors d ON q.doctor_id = d.id
-       WHERE q.queue_date = CURRENT_DATE 
+       WHERE (q.queue_date = CURRENT_DATE OR (q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING') AND q.queue_date >= CURRENT_DATE - INTERVAL '1 day'))
          AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
        ORDER BY q.queue_number ASC`
     );
