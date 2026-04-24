@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import api from '../../../../api';
 
 export const useDoctorDashboardState = () => {
@@ -9,7 +9,7 @@ export const useDoctorDashboardState = () => {
     title: 'Dr.',
     specialization: 'General Practice',
   });
-  
+
   const [stats, setStats] = useState({
     totalAppointments: 0,
     waitingPatients: 0,
@@ -58,7 +58,6 @@ export const useDoctorDashboardState = () => {
     try {
       // 1. Fetch Stats
       const statsRes = await api.get('/doctor/appointments/stats');
-      console.log('📊 Doctor Stats API Response:', statsRes.data);
       setStats({
         totalAppointments: statsRes.data.todayCount || 0,
         waitingPatients: statsRes.data.pending || 0,
@@ -168,7 +167,7 @@ export const useDoctorDashboardState = () => {
     pendingQueue,
     activity,
     loading,
-    
+
     // Handlers
     handleStartConsultation,
     handleCallNext,

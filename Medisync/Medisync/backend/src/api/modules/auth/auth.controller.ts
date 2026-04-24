@@ -183,14 +183,14 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
 
 export const googleAuthController = async (req: Request, res: Response) => {
   try {
-    const { idToken, patientInfo } = req.body;
+    const { idToken, accessToken, patientInfo } = req.body;
 
-    if (!idToken) {
-      return res.status(400).json({ message: 'Google ID token is required' });
+    if (!idToken && !accessToken) {
+      return res.status(400).json({ message: 'Google ID token or Access token is required' });
     }
 
-    // Verify Google token
-    const googleUserInfo = await verifyGoogleToken(idToken);
+    // Verify Google token (ID token or Access token)
+    const googleUserInfo = await verifyGoogleToken(idToken || accessToken);
 
     // Handle Google authentication with patient info
     const result = await handleGoogleAuth(googleUserInfo, patientInfo);

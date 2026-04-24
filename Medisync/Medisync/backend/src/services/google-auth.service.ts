@@ -14,11 +14,11 @@ export interface GoogleUserInfo {
   verified_email: boolean;
 }
 
-export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo> => {
+export const verifyGoogleToken = async (token: string): Promise<GoogleUserInfo> => {
   try {
     // Handle Expo tokens (when using Expo Google Sign-In)
-    if (idToken.startsWith('expo_token_')) {
-      const timestamp = idToken.replace('expo_token_', '');
+    if (token.startsWith('expo_token_')) {
+      const timestamp = token.replace('expo_token_', '');
       return {
         id: 'expo_google_user_' + timestamp,
         email: `user${timestamp}@gmail.com`,
@@ -30,41 +30,45 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
       };
     }
 
-    // Real Google token verification using Google's tokeninfo endpoint
-    const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
-
-    if (!response.ok) {
-      throw new Error('Invalid Google token');
-    }
-
-    const tokenInfo: any = await response.json();
-
-    // Verify the token is valid and not expired
-    if (!tokenInfo.email || !tokenInfo.email_verified) {
-      throw new Error('Invalid or unverified Google token');
-    }
-
-    // 🔥 SECURITY: Verify that the audience (aud) matches one of our client IDs
-    // This prevents tokens from other apps being used to log in to our backend.
-    const validAudiences = [config.googleClientId, config.googleClientIdWeb].filter(id => !!id);
+    // Determine if it's an ID token (JWT) or an Access token
+    // ID tokens have 3 parts separated by dots
+    const isIdToken = token.split('.').length === 3;
     
-    if (validAudiences.length > 0 && !validAudiences.includes(tokenInfo.aud)) {
-      console.error('🔍 Google OAuth Audience mismatch:', {
-        tokenAudience: tokenInfo.aud,
-        expectedWeb: config.googleClientIdWeb,
-        expectedNative: config.googleClientId
+    let tokenInfo: any;
+    
+    if (isIdToken) {
+      // Real Google token verification using Google's tokeninfo endpoint for ID tokens
+      const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${token}`);
+      if (!response.ok) throw new Error('Invalid Google ID token');
+      tokenInfo = await response.json();
+      
+      // 🔥 SECURITY: Verify that the audience (aud) matches one of our client IDs
+      const validAudiences = [config.googleClientId, config.googleClientIdWeb].filter(id => !!id);
+      if (validAudiences.length > 0 && !validAudiences.includes(tokenInfo.aud)) {
+        throw new Error('Token was not issued for this application');
+      }
+    } else {
+      // Verification for Access tokens using Google's userinfo endpoint
+      const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${token}` }
       });
-      throw new Error('Token was not issued for this application');
+      if (!response.ok) throw new Error('Invalid Google access token');
+      tokenInfo = await response.json();
+    }
+
+    // Verify required fields are present
+    if (!tokenInfo.email) {
+      throw new Error('Email not found in Google profile');
     }
 
     return {
       id: tokenInfo.sub,
       email: tokenInfo.email,
-      name: tokenInfo.name,
+      name: tokenInfo.name || `${tokenInfo.given_name} ${tokenInfo.family_name}`,
       given_name: tokenInfo.given_name,
       family_name: tokenInfo.family_name,
       picture: tokenInfo.picture,
-      verified_email: tokenInfo.email_verified === 'true' || tokenInfo.email_verified === true,
+      verified_email: tokenInfo.email_verified === 'true' || tokenInfo.email_verified === true || !!tokenInfo.email,
     };
   } catch (error: any) {
     console.error('Google token verification error:', error.message);

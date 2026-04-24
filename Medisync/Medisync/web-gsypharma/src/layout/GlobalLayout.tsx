@@ -1,15 +1,17 @@
-﻿import React from 'react';
+import React from 'react';
 import { Navbar } from '../components/Navbar';
 import './GlobalLayout.css';
 
 interface GlobalLayoutProps {
   children: React.ReactNode;
+  onLoginClick?: () => void;
+  onRegisterClick?: () => void;
 }
 
-export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children }) => {
+export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginClick, onRegisterClick }) => {
   return (
     <div className="layout-root">
-      <Navbar />
+      <Navbar onLoginClick={onLoginClick} onRegisterClick={onRegisterClick} />
       <main className="layout-main">
         {children}
       </main>
@@ -23,9 +25,9 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children }) => {
           <div className="footer-links">
             <div className="footer-col">
               <h4>Portals</h4>
-              <a href="/login">Patient Login</a>
-              <a href="/login">Doctor Portal</a>
-              <a href="/login">Staff Dashboard</a>
+              <a href="#" onClick={(e) => { e.preventDefault(); onLoginClick?.(); }}>Patient Login</a>
+              <a href="#" onClick={(e) => { e.preventDefault(); onLoginClick?.(); }}>Doctor Portal</a>
+              <a href="#" onClick={(e) => { e.preventDefault(); onLoginClick?.(); }}>Staff Dashboard</a>
             </div>
           </div>
         </div>
