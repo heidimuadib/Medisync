@@ -674,7 +674,8 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
         COUNT(CASE WHEN status = 'CANCELLED' AND was_approved = TRUE THEN 1 END) as cancelled,
         COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) as no_show,
         COUNT(CASE WHEN appointment_date = CURRENT_DATE THEN 1 END) as today_count,
-        COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
+        COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count,
+        (SELECT COUNT(*) FROM queue WHERE doctor_id = $1 AND status = 'DONE' AND queue_date = CURRENT_DATE) as queue_done
       FROM appointments 
       WHERE doctor_id = $1
       AND (status IN ('PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (status = 'CANCELLED' AND was_approved = TRUE))
@@ -690,6 +691,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
       noShow: parseInt(stats.no_show),
       todayCount: parseInt(stats.today_count),
       thisWeekCount: parseInt(stats.this_week_count),
+      queueDone: parseInt(stats.queue_done || 0),
     });
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch appointment statistics', error: error.message });

@@ -197,7 +197,7 @@ const PatientListItem: React.FC<PatientListItemProps> = React.memo(({ patient, i
             </Typography>
           }
           secondary={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
               <Typography variant="caption" sx={{ fontWeight: 700, opacity: 0.6 }}>ID:</Typography>
               <Typography variant="caption" sx={{ fontWeight: 900, color: 'primary.main', fontSize: '0.65rem' }}>{patient.id.substring(0, 8)}...</Typography>
             </Box>

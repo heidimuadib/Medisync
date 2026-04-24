@@ -1,9 +1,9 @@
 import React from 'react';
 import { Box, Typography, Stack, Button, IconButton, Chip, Avatar, Grid } from '@mui/material';
-import { Play, CheckCircle, Clock, Users, Calendar, Activity, FileText, ChevronRight, MessageSquare, ClipboardList, Stethoscope } from 'lucide-react';
+import { Play, CheckCircle, Clock, Users, Calendar, Activity, ChevronRight, MessageSquare, ClipboardList, Stethoscope } from 'lucide-react';
 import { getDoctorGlassStyle, getSubtle } from '../../appointment/UI/glassStyles';
 
-export const DoctorHero: React.FC<{ doctor: any, greeting: string, currentDate: string, isDark: boolean }> = ({ doctor, greeting, currentDate, isDark }) => {
+export const DoctorHero: React.FC<{ doctor: any, greeting: string, currentDate: string, isDark: boolean }> = ({ doctor, greeting, currentDate }) => {
   return (
     <Box sx={{ mb: 4, flexShrink: 0 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
@@ -15,11 +15,6 @@ export const DoctorHero: React.FC<{ doctor: any, greeting: string, currentDate: 
             {currentDate} • {doctor.specialization} Unit
           </Typography>
         </Box>
-        <Box>
-           <Button variant="contained" startIcon={<FileText size={18} />} sx={{ borderRadius: 3, fontWeight: 700, bgcolor: 'primary.main', px: 3 }}>
-             Quick Note
-           </Button>
-        </Box>
       </Stack>
     </Box>
   );
@@ -27,27 +22,27 @@ export const DoctorHero: React.FC<{ doctor: any, greeting: string, currentDate: 
 
 export const DoctorSummaryCards: React.FC<{ stats: any, isDark: boolean }> = ({ stats, isDark }) => {
   const glassStyle = getDoctorGlassStyle(isDark);
-  
+
   const cards = [
-    { label: 'Total Today', value: stats.totalAppointments, icon: Calendar, color: '#3b82f6' },
-    { label: 'Waiting', value: stats.waitingPatients, icon: Users, color: '#f59e0b' },
-    { label: 'In Progress', value: stats.inProgress, icon: Activity, color: '#8b5cf6' },
-    { label: 'Completed', value: stats.completed, icon: CheckCircle, color: '#10b981' },
+    { label: 'Waiting', value: stats.waitingPatients, icon: Users, color: '#f59e0b', category: 'Queue' },
+    { label: 'Done', value: stats.queueDone, icon: Activity, color: '#8b5cf6', category: 'Queue' },
+    { label: 'Total Today', value: stats.totalAppointments, icon: Calendar, color: '#3b82f6', category: 'Appointment' },
+    { label: 'Completed', value: stats.completed, icon: CheckCircle, color: '#10b981', category: 'Appointment' },
   ];
 
   return (
-    <Stack direction="row" spacing={2} sx={{ 
-      mb: 4, 
+    <Stack direction="row" spacing={2} sx={{
+      mb: 4,
       flexShrink: 0,
-      overflowX: 'auto', 
-      pb: 1, 
+      overflowX: 'auto',
+      pb: 1,
       msOverflowStyle: 'none',
       scrollbarWidth: 'none',
-      '&::-webkit-scrollbar': { display: 'none' } 
+      '&::-webkit-scrollbar': { display: 'none' }
     }}>
       {cards.map((c, i) => (
-        <Box key={i} sx={{ 
-          ...glassStyle, p: 2.5, minWidth: 160, flex: 1, 
+        <Box key={i} sx={{
+          ...glassStyle, p: 2.5, minWidth: 160, flex: 1,
           display: 'flex', flexDirection: 'column', gap: 1.5,
           position: 'relative', overflow: 'hidden'
         }}>
@@ -58,9 +53,14 @@ export const DoctorSummaryCards: React.FC<{ stats: any, isDark: boolean }> = ({ 
             <Box sx={{ p: 1, borderRadius: 2, bgcolor: `${c.color}15`, color: c.color, display: 'flex' }}>
               <c.icon size={18} />
             </Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1 }}>
-              {c.label}
-            </Typography>
+            <Box>
+              <Typography variant="caption" sx={{ color: c.color, fontWeight: 900, fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: 1.5, display: 'block', mb: -0.5, opacity: 0.8 }}>
+                {c.category}
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1 }}>
+                {c.label}
+              </Typography>
+            </Box>
           </Box>
           <Typography variant="h4" sx={{ fontWeight: 900 }}>{c.value}</Typography>
         </Box>
@@ -81,9 +81,9 @@ export const NowServingPanel: React.FC<{ consultation: any, onEnd: () => void, o
         </Box>
         <Typography variant="h6" sx={{ fontWeight: 800 }}>Ready for the next patient</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3 }}>Call the next patient from the queue to start consulting.</Typography>
-        <Button 
-          variant="contained" 
-          size="large" 
+        <Button
+          variant="contained"
+          size="large"
           onClick={onCallNext}
           sx={{ borderRadius: 3, fontWeight: 800 }}
         >
@@ -94,15 +94,15 @@ export const NowServingPanel: React.FC<{ consultation: any, onEnd: () => void, o
   }
 
   return (
-    <Box sx={{ 
+    <Box sx={{
       ...glassStyle, p: 0, overflow: 'hidden', position: 'relative',
       border: `1px solid ${isDark ? 'rgba(239,68,68,0.3)' : 'rgba(239,68,68,0.5)'}`,
       boxShadow: isDark ? '0 12px 40px rgba(239,68,68,0.15)' : 'none'
     }}>
-      <Box sx={{ 
-        position: 'absolute', top: -50, right: -50, width: 250, height: 250, 
+      <Box sx={{
+        position: 'absolute', top: -50, right: -50, width: 250, height: 250,
         background: 'radial-gradient(circle, rgba(239,68,68,0.15) 0%, transparent 70%)',
-        filter: 'blur(30px)', pointerEvents: 'none' 
+        filter: 'blur(30px)', pointerEvents: 'none'
       }} />
       <Box sx={{ p: 4, position: 'relative', zIndex: 1 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
@@ -137,7 +137,7 @@ export const NowServingPanel: React.FC<{ consultation: any, onEnd: () => void, o
   );
 };
 
-export const TodaysAppointmentsPanel: React.FC<{ appointments: any[], isDark: boolean }> = ({ appointments, isDark }) => {
+export const TodaysAppointmentsPanel: React.FC<{ appointments: any[], isDark: boolean, onViewAll?: () => void }> = ({ appointments, isDark, onViewAll }) => {
   const glassStyle = getDoctorGlassStyle(isDark);
   const subtle = (o: number) => getSubtle(isDark, o);
 
@@ -145,11 +145,11 @@ export const TodaysAppointmentsPanel: React.FC<{ appointments: any[], isDark: bo
     <Box sx={{ ...glassStyle, p: 4 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h6" sx={{ fontWeight: 800 }}>Today's Appts</Typography>
-        <Button size="small" endIcon={<ChevronRight size={16} />} sx={{ fontWeight: 700, textTransform: 'none' }}>View All</Button>
+        <Button size="small" onClick={onViewAll} endIcon={<ChevronRight size={16} />} sx={{ fontWeight: 700, textTransform: 'none' }}>View All</Button>
       </Stack>
-      
-      <Stack spacing={2} sx={{ 
-        maxHeight: 400, 
+
+      <Stack spacing={2} sx={{
+        maxHeight: 400,
         overflowY: 'auto',
         pr: 0.5,
         msOverflowStyle: 'none',
@@ -180,8 +180,8 @@ export const PendingQueuePanel: React.FC<{ queue: any[], onStart: (id: string) =
   return (
     <Box sx={{ ...glassStyle, p: 4, height: '100%' }}>
       <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>Next in Queue</Typography>
-      <Stack spacing={2} sx={{ 
-        flex: 1, 
+      <Stack spacing={2} sx={{
+        flex: 1,
         overflowY: 'auto',
         pr: 0.5,
         msOverflowStyle: 'none',
@@ -195,8 +195,8 @@ export const PendingQueuePanel: React.FC<{ queue: any[], onStart: (id: string) =
               <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{p.patientName}</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Wait: {p.waitTime} • {p.queueNumber}</Typography>
             </Box>
-            <IconButton 
-              size="small" 
+            <IconButton
+              size="small"
               onClick={() => onStart(p.id)}
               sx={{ bgcolor: 'rgba(16,185,129,0.1)', color: '#10b981' }}
             >
@@ -211,21 +211,24 @@ export const PendingQueuePanel: React.FC<{ queue: any[], onStart: (id: string) =
   );
 };
 
-export const ClinicalToolsMenu: React.FC<{ isDark: boolean }> = ({ isDark }) => {
+export const ClinicalToolsMenu: React.FC<{ isDark: boolean, onNavigate: (path: string) => void }> = ({ isDark, onNavigate }) => {
   const glassStyle = getDoctorGlassStyle(isDark);
-  
+
   const tools = [
-    { label: 'Patient Records', icon: ClipboardList, color: '#3b82f6' },
-    { label: 'Messages', icon: MessageSquare, color: '#10b981' },
-    { label: 'Schedule', icon: Calendar, color: '#f59e0b' },
-    { label: 'Queue Ops', icon: Users, color: '#8b5cf6' },
+    { label: 'Patient Records', icon: ClipboardList, color: '#3b82f6', path: '/doctor/records' },
+    { label: 'Messages', icon: MessageSquare, color: '#10b981', path: '/doctor/messages' },
+    { label: 'Schedule', icon: Calendar, color: '#f59e0b', path: '/doctor/appointments' },
+    { label: 'Queue Ops', icon: Users, color: '#8b5cf6', path: '/doctor/queue' },
   ];
 
   return (
     <Grid container spacing={2}>
       {tools.map((t, i) => (
-        <Grid size={{ xs: 6 }} key={i}>
-          <Box sx={{ ...glassStyle, p: 2, display: 'flex', alignItems: 'center', gap: 1.5, cursor: 'pointer', '&:hover': { transform: 'translateY(-2px)' } }}>
+        <Grid size={{ xs: 6, sm: 3 }} key={i}>
+          <Box
+            onClick={() => onNavigate(t.path)}
+            sx={{ ...glassStyle, p: 2, display: 'flex', alignItems: 'center', gap: 1.5, cursor: 'pointer', '&:hover': { transform: 'translateY(-2px)', bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)' } }}
+          >
             <Box sx={{ p: 1, borderRadius: 2, bgcolor: `${t.color}15`, color: t.color, display: 'flex' }}>
               <t.icon size={18} />
             </Box>
@@ -239,13 +242,12 @@ export const ClinicalToolsMenu: React.FC<{ isDark: boolean }> = ({ isDark }) => 
 
 export const DoctorRecentActivity: React.FC<{ activities: any[], isDark: boolean }> = ({ activities, isDark }) => {
   const glassStyle = getDoctorGlassStyle(isDark);
-  const subtle = (o: number) => getSubtle(isDark, o);
 
   return (
     <Box sx={{ ...glassStyle, p: 4, height: '100%' }}>
       <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>Live Activity Stream</Typography>
-      <Stack spacing={2.5} sx={{ 
-        flex: 1, 
+      <Stack spacing={2.5} sx={{
+        flex: 1,
         overflowY: 'auto',
         pr: 0.5,
         msOverflowStyle: 'none',

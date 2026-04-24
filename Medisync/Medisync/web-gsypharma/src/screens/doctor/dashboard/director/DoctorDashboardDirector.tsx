@@ -1,5 +1,5 @@
-import React from 'react';
-import { Box, Grid, Typography, Stack, useTheme } from '@mui/material';
+import { Box, Grid, Typography, Stack, useTheme, Button } from '@mui/material';
+import { useNavigate } from 'react-router-dom';
 
 // Brain
 import { useDoctorDashboardState } from '../brain/useDoctorDashboardState';
@@ -17,6 +17,7 @@ import {
 
 export const DoctorDashboardDirector: React.FC = () => {
   const theme = useTheme();
+  const navigate = useNavigate();
   const isDark = theme.palette.mode === 'dark';
   const state = useDoctorDashboardState();
 
@@ -78,36 +79,33 @@ export const DoctorDashboardDirector: React.FC = () => {
                <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
                  CLINICAL SHORTCUTS
                </Typography>
-               <ClinicalToolsMenu isDark={isDark} />
-            </Box>
-
-            {/* Today's Appointments */}
-            <Box>
-               <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-                 APPOINTMENT SCHEDULE
-               </Typography>
-               <TodaysAppointmentsPanel appointments={state.appointments} isDark={isDark} />
+               <ClinicalToolsMenu isDark={isDark} onNavigate={(path) => navigate(path)} />
             </Box>
 
           </Stack>
         </Grid>
 
-        {/* Right Column (Upcoming & Context) */}
+        {/* Right Column (Focus on Queue) */}
         <Grid size={{ xs: 12, lg: 4 }}>
-          <Stack spacing={4} sx={{ height: '100%' }}>
+          <Stack spacing={4}>
             
-            {/* Next in Line */}
-            <Box sx={{ flex: 1 }}>
-               <PendingQueuePanel 
-                queue={state.pendingQueue} 
-                onStart={state.handleStartConsultation}
-                isDark={isDark} 
-               />
-            </Box>
+            {/* Next in Line - Simplified */}
+            <PendingQueuePanel 
+              queue={state.pendingQueue} 
+              onStart={state.handleStartConsultation}
+              isDark={isDark} 
+            />
 
-            {/* Live Activity Stream */}
-            <Box sx={{ flex: 1.5 }}>
-              <DoctorRecentActivity activities={state.activity} isDark={isDark} />
+            {/* Today's Appointments moved to sidebar */}
+            <Box>
+               <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
+                 APPOINTMENT SCHEDULE
+               </Typography>
+               <TodaysAppointmentsPanel 
+                 appointments={state.appointments} 
+                 isDark={isDark} 
+                 onViewAll={() => navigate('/doctor/appointments')}
+               />
             </Box>
 
           </Stack>

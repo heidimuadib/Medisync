@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import {
   Dialog, DialogContent, Box, Typography, Grid,
-  Stack, IconButton, CircularProgress, alpha, Table, TableBody, TableCell, TableHead, TableRow
+  Stack, IconButton, CircularProgress, alpha
 } from '@mui/material';
-import { X, Activity, Thermometer, Heart, Wind, TrendingUp, Calendar } from 'lucide-react';
+import { X, Activity, Calendar, User } from 'lucide-react';
 import api from '../../../../api';
 
 interface VitalsEntry {
   id: string;
-  blood_pressure: string;
-  heart_rate: string;
-  temperature: string;
-  oxygen_saturation: string;
-  weight: string;
-  height: string;
+  systolic_bp: number | null;
+  diastolic_bp: number | null;
+  heart_rate_bpm: number | null;
+  respiratory_rate_bpm: number | null;
+  temperature_c: number | null;
+  oxygen_saturation_pct: number | null;
+  weight_kg: number | null;
+  height_cm: number | null;
   recorded_at: string;
   notes?: string;
 }
@@ -39,7 +41,7 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
     setLoading(true);
     try {
       const response = await api.get(`/doctor/patients/${patientId}/vitals`);
-      setVitalsHistory(response.data || []);
+      setVitalsHistory(response.data.vitals || []);
     } catch (err) {
       console.error('Failed to fetch vitals history:', err);
     } finally {
@@ -75,7 +77,7 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
             <Activity size={24} />
           </Box>
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 900 }}>Clinical Vitals History</Typography>
+            <Typography variant="h6" sx={{ fontWeight: 900 }}>Latest Clinical Vitals</Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>{patientName}</Typography>
           </Box>
         </Stack>
@@ -91,58 +93,49 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
           </Box>
         ) : vitalsHistory.length > 0 ? (
           <Stack spacing={4}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderLeft: '4px solid #10b981', pl: 2 }}>
+              <Box>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: '#10b981' }}>
+                  {new Date(latest.recorded_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })},{' '}
+                  {new Date(latest.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <User size={12} /> Recorded by Staff
+                </Typography>
+              </Box>
+            </Box>
+
             {/* LATEST SUMMARY BOXES */}
             <Grid container spacing={2}>
               {[
-                { label: 'Blood Pressure', value: latest.blood_pressure, icon: <TrendingUp size={18} />, color: '#ef4444' },
-                { label: 'Heart Rate', value: `${latest.heart_rate} BPM`, icon: <Heart size={18} />, color: '#3b82f6' },
-                { label: 'Oxygen (SpO2)', value: `${latest.oxygen_saturation}%`, icon: <Wind size={18} />, color: '#10b981' },
-                { label: 'Temperature', value: `${latest.temperature}°C`, icon: <Thermometer size={18} />, color: '#f59e0b' },
+                { label: 'BLOOD PRESSURE', value: latest.systolic_bp ? `${latest.systolic_bp}/${latest.diastolic_bp || 'null'}` : '-', color: '#ef4444' },
+                { label: 'HEART RATE', value: latest.heart_rate_bpm ? latest.heart_rate_bpm.toString() : '-', color: '#f97316' },
+                { label: 'TEMPERATURE', value: latest.temperature_c ? `${latest.temperature_c}°C` : '-', color: '#f59e0b' },
+                { label: 'SPO₂', value: latest.oxygen_saturation_pct ? `${latest.oxygen_saturation_pct}%` : '-', color: '#06b6d4' },
+                { label: 'RESP. RATE', value: latest.respiratory_rate_bpm ? latest.respiratory_rate_bpm.toString() : '-', color: '#10b981' },
+                { label: 'WEIGHT', value: latest.weight_kg ? `${latest.weight_kg}kg` : '-', color: '#3b82f6' },
+                { label: 'HEIGHT', value: latest.height_cm ? `${latest.height_cm}cm` : '-', color: '#6366f1' },
+                { label: 'BMI', value: latest.weight_kg && latest.height_cm ? (latest.weight_kg / Math.pow(latest.height_cm / 100, 2)).toFixed(1) : '-', color: '#8b5cf6' },
               ].map((stat, i) => (
                 <Grid size={{ xs: 12, sm: 3 }} key={i}>
                   <Box sx={{
-                    p: 2.5, borderRadius: 4, bgcolor: alpha(stat.color, 0.05), border: `1px solid ${alpha(stat.color, 0.1)}`,
+                    p: 2.5, borderRadius: 3, bgcolor: alpha('#fff', 0.03), border: `1px solid rgba(255,255,255,0.05)`,
                     display: 'flex', flexDirection: 'column', gap: 1
                   }}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: stat.color }}>
-                      {stat.icon}
-                      <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1 }}>{stat.label}</Typography>
-                    </Stack>
-                    <Typography variant="h5" sx={{ fontWeight: 900 }}>{stat.value}</Typography>
+                    <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, lineHeight: 1 }}>{stat.label}</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 900, color: stat.color }}>{stat.value}</Typography>
                   </Box>
                 </Grid>
               ))}
             </Grid>
 
-            {/* HISTORY TABLE */}
-            <Box>
-              <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 900, mb: 2, display: 'block' }}>RECORD HISTORY</Typography>
-              <Box sx={{ borderRadius: 4, border: '1px solid rgba(255,255,255,0.05)', overflow: 'hidden' }}>
-                <Table size="small">
-                  <TableHead sx={{ bgcolor: alpha('#fff', 0.02) }}>
-                    <TableRow>
-                      <TableCell sx={{ color: 'text.secondary', fontWeight: 800, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>DATE & TIME</TableCell>
-                      <TableCell sx={{ color: 'text.secondary', fontWeight: 800, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>BP</TableCell>
-                      <TableCell sx={{ color: 'text.secondary', fontWeight: 800, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>HR</TableCell>
-                      <TableCell sx={{ color: 'text.secondary', fontWeight: 800, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>TEMP</TableCell>
-                      <TableCell sx={{ color: 'text.secondary', fontWeight: 800, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>SpO2</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {vitalsHistory.map((v) => (
-                      <TableRow key={v.id} sx={{ '&:hover': { bgcolor: alpha('#fff', 0.01) } }}>
-                        <TableCell sx={{ color: '#fff', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          {new Date(v.recorded_at).toLocaleDateString()} {new Date(v.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </TableCell>
-                        <TableCell sx={{ color: '#ef4444', fontWeight: 700, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>{v.blood_pressure}</TableCell>
-                        <TableCell sx={{ color: '#3b82f6', fontWeight: 700, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>{v.heart_rate}</TableCell>
-                        <TableCell sx={{ color: '#f59e0b', fontWeight: 700, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>{v.temperature}</TableCell>
-                        <TableCell sx={{ color: '#10b981', fontWeight: 700, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>{v.oxygen_saturation}%</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Box>
+            {/* NOTES BOX */}
+            <Box sx={{
+              p: 2.5, borderRadius: 3, bgcolor: alpha('#fff', 0.03), border: `1px solid rgba(255,255,255,0.05)`,
+              borderLeft: `4px solid #8b5cf6`, display: 'flex', flexDirection: 'column', gap: 1
+            }}>
+              <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, lineHeight: 1 }}>NOTES</Typography>
+              <Typography variant="body1" sx={{ fontWeight: 700, color: '#fff' }}>{latest.notes || 'none'}</Typography>
             </Box>
           </Stack>
         ) : (

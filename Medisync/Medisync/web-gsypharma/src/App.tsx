@@ -11,6 +11,7 @@ import { DoctorQueueScreen } from "./screens/doctor/DoctorQueueScreen";
 import DoctorAppointmentScreen from "./screens/doctor/appointment/DoctorAppointmentScreen";
 import { DoctorLayout } from "./screens/doctor/DoctorLayout";
 import { DoctorRecordsScreen } from "./screens/doctor/records/DoctorRecordsScreen";
+import { DoctorProfileScreen } from "./screens/doctor/profile/DoctorProfileScreen";
 import { StaffLayout } from "./screens/staff/StaffLayout";
 import { StaffDashboardScreen } from "./screens/staff/dashboard/StaffDashboardScreen";
 import { StaffAppointmentScreen } from "./screens/staff/appointment/StaffAppointmentScreen";
@@ -89,13 +90,7 @@ function App() {
           <Route path="messages" element={<MessagingPage userRole="DOCTOR" />} />
           <Route
             path="profile"
-            element={
-              <Box sx={{ p: 4 }}>
-                <Typography variant="h4" color="white">
-                  Profile Coming Soon
-                </Typography>
-              </Box>
-            }
+            element={<DoctorProfileScreen />}
           />
         </Route>
 

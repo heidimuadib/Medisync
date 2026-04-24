@@ -13,7 +13,7 @@ export const useDoctorDashboardState = () => {
   const [stats, setStats] = useState({
     totalAppointments: 0,
     waitingPatients: 0,
-    inProgress: 0,
+    queueDone: 0,
     completed: 0,
   });
 
@@ -58,10 +58,11 @@ export const useDoctorDashboardState = () => {
     try {
       // 1. Fetch Stats
       const statsRes = await api.get('/doctor/appointments/stats');
+      console.log('📊 Doctor Stats API Response:', statsRes.data);
       setStats({
         totalAppointments: statsRes.data.todayCount || 0,
         waitingPatients: statsRes.data.pending || 0,
-        inProgress: statsRes.data.approved || 0,
+        queueDone: statsRes.data.queueDone || 0,
         completed: statsRes.data.completed || 0,
       });
 

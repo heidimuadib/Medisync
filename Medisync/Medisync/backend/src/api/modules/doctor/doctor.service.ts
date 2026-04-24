@@ -181,7 +181,6 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
     )
     LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
-    LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
     WHERE (d.user_id = $1 OR true)
     AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))
     ORDER BY a.appointment_date ASC`,
@@ -375,7 +374,6 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       OR
       (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
     )
-    LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
     LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
     WHERE (d.user_id = $1 OR true)
       AND a.status IN ('APPROVED', 'IN_PROGRESS')
