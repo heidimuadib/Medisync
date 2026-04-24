@@ -673,37 +673,62 @@ export const getPatientVitalsHistoryForStaff = async (req: Request, res: Respons
       return res.status(400).json({ message: 'patientId is required' });
     }
 
-    const result = await pool.query(
-      `SELECT 
-         pv.id,
-         pv.patient_id,
-         pv.recorded_by_user_id,
-         pv.weight_kg,
-         pv.height_cm,
-         pv.systolic_bp,
-         pv.diastolic_bp,
-         pv.temperature_c,
-         pv.heart_rate_bpm,
-         pv.respiratory_rate_bpm,
-         pv.oxygen_saturation_pct,
-         pv.pain_scale,
-         pv.blood_glucose,
-         pv.notes,
-         pv.recorded_at,
-         pv.created_at,
-         pv.updated_at,
-         s.first_name AS recorded_by_first_name,
-         s.last_name AS recorded_by_last_name,
-         u.role AS recorded_by_role
-       FROM patient_vitals pv
-       LEFT JOIN users u ON pv.recorded_by_user_id = u.id
-       LEFT JOIN staff s ON u.id = s.user_id
-       WHERE pv.patient_id = $1
-       ORDER BY pv.recorded_at DESC NULLS LAST, pv.created_at DESC`,
-      [patientId]
-    );
+    const getVitals = async (id: string) => {
+      return await pool.query(
+        `SELECT 
+           pv.id, pv.patient_id, pv.recorded_by_user_id, pv.weight_kg, pv.height_cm,
+           pv.systolic_bp, pv.diastolic_bp, pv.temperature_c, pv.heart_rate_bpm,
+           pv.respiratory_rate_bpm, pv.oxygen_saturation_pct, pv.pain_scale,
+           pv.blood_glucose, pv.notes, pv.recorded_at, pv.created_at, pv.updated_at,
+           s.first_name AS recorded_by_first_name, s.last_name AS recorded_by_last_name,
+           u.role AS recorded_by_role
+         FROM patient_vitals pv
+         LEFT JOIN users u ON pv.recorded_by_user_id = u.id
+         LEFT JOIN staff s ON u.id = s.user_id
+         WHERE pv.patient_id = $1
+         ORDER BY pv.recorded_at DESC NULLS LAST, pv.created_at DESC`,
+        [id]
+      );
+    };
 
-    return res.json({ vitals: result.rows });
+    let result = await getVitals(patientId);
+
+    if (result.rowCount === 0) {
+      // Fallback logic
+      try {
+        const infoRes = await pool.query(
+          `SELECT user_id, email, relationship_to_user FROM patients WHERE id = $1 LIMIT 1`,
+          [patientId]
+        );
+
+        if ((infoRes.rowCount || 0) > 0) {
+          const { user_id, email } = infoRes.rows[0];
+          let altPatientId: string | null = null;
+
+          if (user_id) {
+            const altRes = await pool.query(
+              `SELECT id FROM patients WHERE user_id = $1 ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC LIMIT 1`,
+              [user_id]
+            );
+            if ((altRes.rowCount || 0) > 0) altPatientId = altRes.rows[0].id;
+          } else if (email) {
+            const altRes = await pool.query(
+              `SELECT id FROM patients WHERE email = $1 ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC LIMIT 1`,
+              [email]
+            );
+            if ((altRes.rowCount || 0) > 0) altPatientId = altRes.rows[0].id;
+          }
+
+          if (altPatientId && altPatientId !== patientId) {
+            result = await getVitals(altPatientId);
+          }
+        }
+      } catch (fallbackErr) {
+        console.error('Fallback error:', fallbackErr);
+      }
+    }
+
+    return res.json({ vitals: result.rows || [] });
   } catch (error: any) {
     console.error('Error fetching patient vitals history:', error);
     return res.status(500).json({ message: 'Failed to fetch patient vitals history', error: error.message });
