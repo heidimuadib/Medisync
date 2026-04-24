@@ -18,18 +18,29 @@ export const AppointmentPanel: React.FC<Props> = ({ appointments, onApprove, onC
   return (
     <Box sx={{ 
       background: isDark ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.65)',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
+      backdropFilter: 'blur(24px)',
+      WebkitBackdropFilter: 'blur(24px)',
       border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
-      borderRadius: 5,
-      p: 3, height: '100%', display: 'flex', flexDirection: 'column' 
+      borderRadius: 6,
+      p: 3, 
+      height: { lg: 'calc(100vh - 380px)' }, 
+      display: 'flex', 
+      flexDirection: 'column',
+      boxShadow: isDark ? '0 20px 40px rgba(0,0,0,0.3)' : '0 20px 40px rgba(148, 163, 184, 0.08)',
+      overflow: 'hidden'
     }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h6" sx={{ fontWeight: 900, letterSpacing: -0.5 }}>Appointments</Typography>
-        <Button size="small" variant="text" sx={{ fontWeight: 800, fontSize: '0.75rem' }}>VIEW ALL</Button>
+        <Typography variant="subtitle1" sx={{ fontWeight: 950, letterSpacing: -0.5 }}>Appointments</Typography>
+        <Button size="small" variant="text" sx={{ fontWeight: 900, fontSize: '0.65rem', color: 'primary.main', bgcolor: alpha('#3b82f6', 0.05), px: 1.5, borderRadius: 2, height: 22 }}>VIEW ALL</Button>
       </Stack>
 
-      <Stack spacing={2} sx={{ flex: 1, overflowY: 'auto', pr: 1, '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: 2 } }}>
+      <Stack spacing={1.5} sx={{ 
+        flex: 1, 
+        overflowY: 'auto', 
+        pr: 1, 
+        '&::-webkit-scrollbar': { width: 4 }, 
+        '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: 10 },
+      }}>
         {appointments.map(appt => (
           <Box key={appt.id} sx={{ 
             p: 2, borderRadius: 3, bgcolor: subtle(0.02), border: `1px solid ${subtle(0.04)}`,
@@ -94,10 +105,15 @@ export const AppointmentPanel: React.FC<Props> = ({ appointments, onApprove, onC
       <Button 
         fullWidth 
         variant="outlined" 
-        startIcon={<Calendar size={18} />}
-        sx={{ mt: 3, py: 1.2, borderRadius: 2.5, fontWeight: 800, borderColor: subtle(0.1), color: 'text.primary' }}
+        startIcon={<Calendar size={20} />}
+        sx={{ 
+          mt: 4, py: 1.8, borderRadius: 4, fontWeight: 950, 
+          borderColor: isDark ? alpha('#fff', 0.1) : alpha('#000', 0.1),
+          color: 'text.primary',
+          '&:hover': { bgcolor: subtle(0.05), borderColor: 'primary.main' }
+        }}
       >
-        Schedule Appointment
+        SCHEDULE NEW
       </Button>
     </Box>
   );

@@ -151,15 +151,23 @@ export const DoctorAppointmentDirector: React.FC = () => {
         isDark={isDark} 
       />
 
-       {viewMode === 'queue' ? (
-        <Grid container spacing={3} sx={{ flex: 1, mt: 1, ml: 0, width: '100%' }}>
-          {/* Left: List */}
-          <Grid xs={12} lg={5} sx={{ display: 'flex', flexDirection: 'column', height: { lg: 'calc(100vh - 320px)' } }}>
-             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, px: 0.5 }}>
-               <Typography variant="caption" sx={{ fontWeight: 950, color: 'text.secondary', letterSpacing: 1.5, textTransform: 'uppercase' }}>{getListTitle()}</Typography>
-               <ListFilter size={14} style={{ opacity: 0.4 }} />
+      {viewMode === 'queue' ? (
+        <Grid container spacing={4} sx={{ flex: 1, mt: 1, width: '100%', m: 0 }}>
+          {/* Left: List Section */}
+          <Grid item xs={12} lg={4.2} sx={{ 
+            display: 'flex', 
+            flexDirection: 'column', 
+            height: { lg: 'calc(100vh - 340px)' },
+          }}>
+             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, px: 1 }}>
+               <Typography variant="caption" sx={{ fontWeight: 950, color: 'text.secondary', letterSpacing: 2, textTransform: 'uppercase', opacity: 0.7 }}>
+                 {getListTitle()}
+               </Typography>
+               <Box sx={{ p: 0.5, borderRadius: 1.5, bgcolor: subtle(0.05), color: 'text.secondary' }}>
+                 <ListFilter size={14} />
+               </Box>
              </Stack>
-             <Box sx={{ flex: 1, minHeight: 400, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+             <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 <AppointmentList 
                   appointments={appointments} 
                   selectedId={selectedId} 
@@ -169,8 +177,12 @@ export const DoctorAppointmentDirector: React.FC = () => {
              </Box>
           </Grid>
 
-          {/* Right: Control Center */}
-          <Grid xs={12} lg={7} sx={{ height: { lg: 'calc(100vh - 320px)' } }}>
+          {/* Right: Permanent Control Center (Fixed Position) */}
+          <Grid item xs={12} lg={7.8} sx={{ 
+            height: { lg: 'calc(100vh - 340px)' },
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
              <ConsultationPanel 
                appointment={selectedAppointment} 
                onStart={handleStartConsultation} 

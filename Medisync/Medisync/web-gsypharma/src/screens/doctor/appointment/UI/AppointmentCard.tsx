@@ -19,7 +19,7 @@ const AppointmentCardComponent: React.FC<Props> = ({ apt, isSelected, onSelect, 
   };
 
   return (
-    <Grid xs={12} sm={12}>
+    <Grid item xs={12} sm={12}>
       <Box
         onClick={() => onSelect(apt.id)}
         sx={{

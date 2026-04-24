@@ -27,19 +27,28 @@ export const StaffDashboardDirector: React.FC = () => {
   } = useStaffDashboardState();
 
   return (
-    <Box sx={{ p: { xs: 1, lg: 4 }, width: '100%', height: 'auto', boxSizing: 'border-box' }}>
+    <Box sx={{ 
+      p: { xs: 2, lg: 5 }, 
+      width: '100%', 
+      minHeight: '100vh',
+      boxSizing: 'border-box',
+      position: 'relative',
+      background: isDark 
+        ? 'radial-gradient(at 0% 0%, rgba(30,58,138,0.1) 0%, transparent 50%), radial-gradient(at 100% 0%, rgba(16,185,129,0.05) 0%, transparent 50%)'
+        : 'radial-gradient(at 0% 0%, rgba(59,130,246,0.05) 0%, transparent 50%), radial-gradient(at 100% 0%, rgba(16,185,129,0.03) 0%, transparent 50%)'
+    }}>
       {/* 1. Header */}
       <OperationalHeader currentTime={currentTime} isDark={isDark} />
 
       {/* 2. Top Metric Row */}
-      <Box sx={{ mb: 4 }}>
+      <Box sx={{ mb: 6 }}>
         <MetricCards stats={stats} isDark={isDark} />
       </Box>
 
       {/* 3. Main Operational Grid */}
-      <Grid container spacing={3} sx={{ ml: 0, width: '100%' }}>
+      <Grid container spacing={4}>
         {/* Left: Live Queue Operations */}
-        <Grid xs={12} lg={4}>
+        <Grid item xs={12} lg={4}>
           <LiveQueuePanel 
             queue={queue} 
             onCallNext={handleCallNext} 
@@ -48,7 +57,7 @@ export const StaffDashboardDirector: React.FC = () => {
         </Grid>
 
         {/* Center: Appointment Moderation */}
-        <Grid xs={12} md={6} lg={4}>
+        <Grid item xs={12} md={6} lg={4}>
            <AppointmentPanel 
             appointments={appointments} 
             onApprove={handleApproveAppt} 
@@ -58,21 +67,21 @@ export const StaffDashboardDirector: React.FC = () => {
         </Grid>
 
         {/* Right: Activity & Comms */}
-        <Grid xs={12} md={6} lg={4}>
+        <Grid item xs={12} md={6} lg={4}>
            <ActivityFeed activities={activities} isDark={isDark} />
         </Grid>
       </Grid>
 
-      {/* Ambient background glows specific to staff console */}
+      {/* Ambient background glows */}
       <Box sx={{ 
-        position: 'fixed', top: '20%', right: '10%', width: 500, height: 500, 
-        background: 'radial-gradient(circle, rgba(16,185,129,0.03) 0%, transparent 70%)',
-        pointerEvents: 'none', zIndex: -1, filter: 'blur(100px)' 
+        position: 'fixed', top: '15%', right: '-5%', width: 600, height: 600, 
+        background: 'radial-gradient(circle, rgba(59,130,246,0.08) 0%, transparent 70%)',
+        pointerEvents: 'none', zIndex: -1, filter: 'blur(80px)' 
       }} />
       <Box sx={{ 
-        position: 'fixed', bottom: '10%', left: '10%', width: 400, height: 400, 
-        background: 'radial-gradient(circle, rgba(59,130,246,0.03) 0%, transparent 70%)',
-        pointerEvents: 'none', zIndex: -1, filter: 'blur(100px)' 
+        position: 'fixed', bottom: '-5%', left: '-5%', width: 500, height: 500, 
+        background: 'radial-gradient(circle, rgba(16,185,129,0.08) 0%, transparent 70%)',
+        pointerEvents: 'none', zIndex: -1, filter: 'blur(80px)' 
       }} />
     </Box>
   );

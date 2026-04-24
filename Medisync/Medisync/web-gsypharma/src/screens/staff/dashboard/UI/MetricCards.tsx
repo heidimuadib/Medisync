@@ -27,40 +27,63 @@ export const MetricCards: React.FC<Props> = ({ stats, isDark }) => {
   ];
 
   return (
-    <Grid container spacing={3}>
+    <Box sx={{ 
+      display: 'grid',
+      gridTemplateColumns: {
+        xs: '1fr',
+        sm: 'repeat(2, 1fr)',
+        md: 'repeat(3, 1fr)',
+        lg: 'repeat(5, 1fr)'
+      },
+      gap: 3
+    }}>
       {metrics.map((m, i) => (
-        <Grid xs={12} sm={6} md={2.4} key={i}>
-          <Box sx={{ 
-            background: isDark ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.65)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
-            borderRadius: 5,
-            boxShadow: isDark 
-              ? '0 8px 32px rgba(0,0,0,0.3)' 
-              : '0 8px 32px rgba(148, 163, 184, 0.08)',
-            p: 3, height: '100%',
-            transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-            '&:hover': { transform: 'translateY(-4px)', boxShadow: isDark ? '0 12px 40px rgba(0,0,0,0.6)' : '0 12px 40px rgba(0,0,0,0.08)' }
-          }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-              <Box sx={{ 
-                p: 1.2, borderRadius: 2.5, 
-                bgcolor: alpha(m.color, 0.1), color: m.color,
-                display: 'flex', alignItems: 'center', justifyContent: 'center'
-              }}>
-                <m.icon size={22} />
-              </Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
-                {m.sub}
-              </Typography>
-            </Stack>
-            <Typography variant="h3" sx={{ fontWeight: 900, mb: 0.5 }}>{m.value}</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>{m.label}</Typography>
-          </Box>
-        </Grid>
+        <Box key={i} sx={{ 
+          background: isDark ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.65)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
+          borderRadius: 6,
+          p: 3,
+          position: 'relative',
+          overflow: 'hidden',
+          transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+          cursor: 'default',
+          '&:hover': { 
+            transform: 'translateY(-6px)', 
+            boxShadow: isDark ? '0 20px 40px rgba(0,0,0,0.5)' : '0 20px 40px rgba(148, 163, 184, 0.15)',
+            borderColor: alpha(m.color, 0.3)
+          },
+          '&::before': {
+            content: '""',
+            position: 'absolute', top: 0, left: 0, width: '100%', height: '4px',
+            background: `linear-gradient(90deg, transparent, ${m.color}, transparent)`,
+            opacity: 0, transition: 'opacity 0.3s'
+          },
+          '&:hover::before': { opacity: 1 }
+        }}>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
+            <Box sx={{ 
+              p: 1.5, borderRadius: 3, 
+              bgcolor: alpha(m.color, 0.1), color: m.color,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              boxShadow: `0 8px 16px ${alpha(m.color, 0.15)}`
+            }}>
+              <m.icon size={20} />
+            </Box>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, textTransform: 'uppercase', letterSpacing: 1.5, opacity: 0.7 }}>
+              {m.sub}
+            </Typography>
+          </Stack>
+          <Typography variant="h3" sx={{ fontWeight: 950, mb: 0.5, letterSpacing: -1, color: 'text.primary' }}>
+            {m.value}
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 700, opacity: 0.8 }}>
+            {m.label}
+          </Typography>
+        </Box>
       ))}
-    </Grid>
+    </Box>
   );
 };
 

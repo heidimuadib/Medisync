@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Stack, Typography, Avatar, Chip, Button, Divider, alpha } from '@mui/material';
-import Grid from '@mui/material/Grid';
+import { Box, Stack, Typography, Avatar, Chip, Button, Divider, alpha, useTheme, Grid } from '@mui/material';
 import { Play, CheckCircle, FileText, User, Calendar, Phone, Mail } from 'lucide-react';
 import { type DoctorAppointment, STATUS_UI_CONFIG } from '../brain/types';
 import { getDoctorGlassStyle, getSubtle } from './glassStyles';
@@ -14,6 +13,7 @@ interface Props {
 }
 
 export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd, isDark }) => {
+  const theme = useTheme();
   const glassStyle = getDoctorGlassStyle(isDark);
   const subtle = (o: number) => getSubtle(isDark, o);
   const navigate = useNavigate();
@@ -21,19 +21,43 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
   if (!appointment) return (
     <Box sx={{ 
       ...glassStyle, 
-      p: 6, 
+      p: 8, 
       textAlign: 'center', 
       height: '100%', 
       display: 'flex', 
       flexDirection: 'column',
       alignItems: 'center', 
       justifyContent: 'center',
-      gap: 3
+      gap: 4,
+      position: 'relative',
+      overflow: 'hidden'
     }}>
-      <Box sx={{ p: 3, borderRadius: '50%', bgcolor: subtle(0.04), color: 'primary.main' }}>
-        <User size={60} strokeWidth={1} />
+      {/* Background decoration for fixed feel */}
+      <Box sx={{ 
+        position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+        width: '120%', height: '120%', 
+        background: 'radial-gradient(circle, rgba(59,130,246,0.03) 0%, transparent 70%)',
+        zIndex: 0, pointerEvents: 'none'
+      }} />
+
+      <Box sx={{ 
+        p: 4, borderRadius: '50%', 
+        bgcolor: alpha(theme.palette.primary.main, 0.05), 
+        color: 'primary.main',
+        border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}`,
+        boxShadow: `0 0 40px ${alpha(theme.palette.primary.main, 0.05)}`,
+        zIndex: 1
+      }}>
+        <User size={80} strokeWidth={0.5} style={{ opacity: 0.5 }} />
       </Box>
-      <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'Outfit, sans-serif' }}>Select a patient from the queue</Typography>
+      <Box sx={{ zIndex: 1 }}>
+        <Typography variant="h5" sx={{ fontWeight: 950, fontFamily: 'Outfit, sans-serif', mb: 1, letterSpacing: -0.5 }}>
+          Command Center Ready
+        </Typography>
+        <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 700, opacity: 0.6 }}>
+          Select an appointment from the queue to start consultation
+        </Typography>
+      </Box>
     </Box>
   );
 
@@ -96,36 +120,42 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
 
           {/* Core Info Grid - Staff Style */}
           <Grid container spacing={4}>
-            <Grid xs={12} sm={6}>
+            <Grid item xs={12} sm={6}>
               <Stack spacing={3}>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 1, letterSpacing: 1 }}>DATE & TIME</Typography>
-                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                    <Calendar size={18} color="#8b5cf6" />
-                    <Typography variant="body1" sx={{ fontWeight: 800 }}>{appointment.time} • Today</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1, letterSpacing: 1.5, opacity: 0.6 }}>DATE & TIME</Typography>
+                  <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                    <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha('#8b5cf6', 0.1), color: '#8b5cf6' }}>
+                      <Calendar size={18} />
+                    </Box>
+                    <Typography variant="body1" sx={{ fontWeight: 850 }}>{appointment.time} • Today</Typography>
                   </Stack>
                 </Box>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 1, letterSpacing: 1 }}>PATIENT OVERVIEW</Typography>
-                  <Typography variant="body1" sx={{ fontWeight: 800, color: 'primary.main' }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1, letterSpacing: 1.5, opacity: 0.6 }}>PATIENT OVERVIEW</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 900, color: 'primary.main', letterSpacing: -0.5 }}>
                     {patient.age}Y • {patient.gender} • {patient.bloodType}
                   </Typography>
                 </Box>
               </Stack>
             </Grid>
 
-            <Grid xs={12} sm={6}>
+            <Grid item xs={12} sm={6}>
               <Stack spacing={3}>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 1, letterSpacing: 1 }}>CONTACT INFO</Typography>
-                  <Stack spacing={1.5}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1, letterSpacing: 1.5, opacity: 0.6 }}>CONTACT INFO</Typography>
+                  <Stack spacing={2}>
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Phone size={16} color={subtle(0.4)} />
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{patient.phone || 'N/A'}</Typography>
+                      <Box sx={{ p: 0.8, borderRadius: 1.2, bgcolor: subtle(0.05), color: 'text.secondary' }}>
+                        <Phone size={16} />
+                      </Box>
+                      <Typography variant="body2" sx={{ fontWeight: 800 }}>{patient.phone || 'N/A'}</Typography>
                     </Stack>
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Mail size={16} color={subtle(0.4)} />
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{patient.email || 'N/A'}</Typography>
+                      <Box sx={{ p: 0.8, borderRadius: 1.2, bgcolor: subtle(0.05), color: 'text.secondary' }}>
+                        <Mail size={16} />
+                      </Box>
+                      <Typography variant="body2" sx={{ fontWeight: 800 }}>{patient.email || 'N/A'}</Typography>
                     </Stack>
                   </Stack>
                 </Box>
@@ -134,11 +164,19 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
           </Grid>
 
           {/* Clinical Reason - Staff Style Box */}
-          <Box sx={{ p: 3, borderRadius: 5, bgcolor: subtle(0.04), border: `1px solid ${subtle(0.08)}` }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 1.5, letterSpacing: 1 }}>REASON FOR VISIT</Typography>
-            <Stack direction="row" spacing={2}>
-              <FileText size={20} color={ui.color} />
-              <Typography variant="body1" sx={{ fontWeight: 700, lineHeight: 1.6 }}>
+          <Box sx={{ 
+            p: 3.5, 
+            borderRadius: 6, 
+            bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', 
+            border: `1px solid ${subtle(0.06)}`,
+            boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)'
+          }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 950, display: 'block', mb: 2, letterSpacing: 1.5, opacity: 0.6 }}>REASON FOR VISIT</Typography>
+            <Stack direction="row" spacing={2.5} sx={{ alignItems: 'flex-start' }}>
+              <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(ui.color, 0.1), color: ui.color }}>
+                <FileText size={20} />
+              </Box>
+              <Typography variant="body1" sx={{ fontWeight: 700, lineHeight: 1.7, color: 'text.primary' }}>
                 {appointment.reason}
               </Typography>
             </Stack>
@@ -146,10 +184,13 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
 
           {/* Patient History / Critical Allergies */}
           <Grid container spacing={3}>
-            <Grid xs={12}>
-               <Box sx={{ p: 2.5, borderRadius: 4, bgcolor: subtle(0.02), border: `1px solid ${subtle(0.05)}` }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>LAST VISIT</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 900 }}>{patient.lastVisit}</Typography>
+            <Grid item xs={12}>
+               <Box sx={{ p: 3, borderRadius: 5, bgcolor: subtle(0.03), border: `1px solid ${subtle(0.05)}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Box>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 0.5, letterSpacing: 1, opacity: 0.6 }}>LAST CLINICAL VISIT</Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 950 }}>{patient.lastVisit}</Typography>
+                </Box>
+                <Button size="small" variant="text" sx={{ fontWeight: 900, color: 'primary.main' }}>HISTORY</Button>
               </Box>
             </Grid>
           </Grid>

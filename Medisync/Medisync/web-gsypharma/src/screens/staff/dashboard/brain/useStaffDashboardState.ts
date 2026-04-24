@@ -60,20 +60,32 @@ export const useStaffDashboardState = () => {
       }));
       setAppointments(mappedAppts);
 
-      // Generate mock activities based on real data for now
-      if (activities.length === 0 && todayQueue.length > 0) {
-        setActivities([
-          { id: '1', message: `Systems operations stable`, time: 'Live', type: 'SYSTEM' },
-          { id: '2', message: `New queue activity detected`, time: 'Recently', type: 'QUEUE' }
-        ]);
+      // Dynamic Activity Logs from real data
+      const newActivities: ActivityLog[] = [
+        { id: 'sys-1', message: `Systems operations stable`, time: 'Live', type: 'SYSTEM' }
+      ];
+
+      if (todayQueue.length > 0) {
+        const servingCount = todayQueue.filter((q: any) => q.status === 'SERVING').length;
+        if (servingCount > 0) {
+          newActivities.push({ id: 'q-1', message: `${servingCount} patient(s) currently being served`, time: 'Live', type: 'QUEUE' });
+        } else {
+          newActivities.push({ id: 'q-2', message: `New queue activity detected`, time: 'Recently', type: 'QUEUE' });
+        }
       }
 
+      const pendingAppts = todayAppts.filter((a: any) => a.status === 'PENDING').length;
+      if (pendingAppts > 0) {
+        newActivities.push({ id: 'a-1', message: `${pendingAppts} appointment(s) awaiting approval`, time: 'Recently', type: 'APPT' });
+      }
+
+      setActivities(newActivities);
     } catch (err) {
       console.error('Failed to fetch dashboard data', err);
     } finally {
       setLoading(false);
     }
-  }, [activities.length]);
+  }, []);
 
   // Initial fetch and Polling
   useEffect(() => {

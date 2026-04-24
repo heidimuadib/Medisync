@@ -9,7 +9,7 @@ import {
   Mail, Phone, Edit2,
   User as UserIcon, Lock,
   CheckCircle2, ShieldCheck,
-  LogOut, Stethoscope, Briefcase
+  LogOut, Stethoscope
 } from 'lucide-react';
 import api from '../../../api';
 
@@ -367,18 +367,7 @@ export const StaffProfileScreen: React.FC = () => {
               </Stack>
             </Box>
 
-            {/* 4. Employment Details Section */}
-            <Box sx={{ ...glass, p: 4 }}>
-              <SectionHeader title="Employment" icon={Briefcase} color="#f59e0b" />
-              <Stack spacing={3}>
-                <InfoRow label="Employee ID" value={user.employee_id || MOCK_PROFILE.employeeId} />
-                <Divider sx={{ opacity: 0.5 }} />
-                <InfoRow
-                  label="Primary Branch"
-                  value={user.branch || MOCK_PROFILE.branch}
-                />
-              </Stack>
-            </Box>
+
             <Box sx={{ ...glass, p: 4, position: 'relative', overflow: 'hidden' }}>
               <Box sx={{
                 position: 'absolute', top: -20, right: -20, width: 100, height: 100,

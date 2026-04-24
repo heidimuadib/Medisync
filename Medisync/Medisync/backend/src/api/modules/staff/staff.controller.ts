@@ -57,7 +57,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       )
       LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
       JOIN doctors d ON a.doctor_id = d.id
-      WHERE 1=1
+      WHERE DATE(a.appointment_date) = CURRENT_DATE
     `;
 
     const queryParams: any[] = [];
@@ -757,7 +757,7 @@ export const getAllQueueData = async (req: Request, res: Response) => {
       LEFT JOIN patients p ON q.patient_id = p.id
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON q.doctor_id = d.id
-      WHERE 1=1
+      WHERE DATE(q.created_at) = CURRENT_DATE
     `;
 
     const queryParams: any[] = [];

@@ -2,15 +2,15 @@ import { alpha } from '@mui/material';
 
 export const getGlassStyle = (isDark: boolean) => ({
   background: isDark 
-    ? 'rgba(17, 24, 39, 0.7)' 
-    : 'rgba(255, 255, 255, 0.7)',
-  backdropFilter: 'blur(16px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.4)'}`,
-  borderRadius: 4,
+    ? 'rgba(15, 23, 42, 0.65)' 
+    : 'rgba(255, 255, 255, 0.75)',
+  backdropFilter: 'blur(24px) saturate(200%)',
+  WebkitBackdropFilter: 'blur(24px) saturate(200%)',
+  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(148, 163, 184, 0.2)'}`,
+  borderRadius: 6,
   boxShadow: isDark 
-    ? '0 8px 32px 0 rgba(0, 0, 0, 0.4)'
-    : '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+    ? '0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.05)'
+    : '0 12px 40px rgba(148, 163, 184, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
 });
 
 export const getSubtle = (isDark: boolean, opacity: number) => 
