@@ -26,6 +26,7 @@ import {
 } from '../modules/doctor/doctor.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 import { medicalRecordUpload } from '../middleware/upload.middleware.js';
+import { getPatientVitalsHistoryForStaff } from '../modules/staff/staff.controller.js';
 
 const router = Router();
 
@@ -57,6 +58,7 @@ router.get('/patients/:patientId/medical-records', protect, getPatientMedicalRec
 router.get('/patients/:patientId/appointments', protect, getPatientAppointments);
 router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.array('attachments', 10), addPatientMedicalRecord);
 router.put('/patients/:patientId/medical-records/:recordId', protect, medicalRecordUpload.array('attachments', 10), updatePatientMedicalRecord);
+router.get('/patients/:patientId/vitals', protect, getPatientVitalsHistoryForStaff);
 
 // ICD Search
 router.get('/icd/search', protect, searchICDCodes);

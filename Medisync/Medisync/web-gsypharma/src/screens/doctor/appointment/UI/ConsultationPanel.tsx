@@ -82,7 +82,7 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
       <Box sx={{ height: 6, width: '100%', bgcolor: ui.color }} />
 
       <Box sx={{ 
-        p: 4, 
+        p: 2.5, 
         flex: 1, 
         display: 'flex', 
         flexDirection: 'column',
@@ -91,23 +91,23 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
         '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
         '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.12), borderRadius: 10 }
       }}>
-        <Stack spacing={4}>
+        <Stack spacing={3}>
           
           {/* Patient Hero - Staff Style */}
           <Stack direction="row" spacing={3} sx={{ alignItems: 'center' }}>
             <Avatar sx={{ 
-              width: 80, 
-              height: 80, 
+              width: 60, 
+              height: 60, 
               bgcolor: alpha(ui.color, 0.1), 
               color: ui.color,
-              fontWeight: 900, fontSize: '1.5rem',
+              fontWeight: 900, fontSize: '1.2rem',
               fontFamily: 'Outfit, sans-serif',
               border: `2px solid ${alpha(ui.color, 0.2)}`
             }}>
               {patient.name.charAt(0)}
             </Avatar>
             <Box>
-              <Typography variant="h4" sx={{ fontWeight: 950, fontFamily: 'Outfit, sans-serif', letterSpacing: -1, mb: 0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 950, fontFamily: 'Outfit, sans-serif', letterSpacing: -0.5, mb: 0 }}>
                 {patient.name}
               </Typography>
               <Chip 
@@ -128,7 +128,9 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
                     <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha('#8b5cf6', 0.1), color: '#8b5cf6' }}>
                       <Calendar size={18} />
                     </Box>
-                    <Typography variant="body1" sx={{ fontWeight: 850 }}>{appointment.time} • Today</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 850 }}>
+                      {appointment.time} • {new Date(appointment.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </Typography>
                   </Stack>
                 </Box>
                 <Box>
@@ -182,71 +184,66 @@ export const ConsultationPanel: React.FC<Props> = ({ appointment, onStart, onEnd
             </Stack>
           </Box>
 
-          {/* Patient History / Critical Allergies */}
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-               <Box sx={{ p: 3, borderRadius: 5, bgcolor: subtle(0.03), border: `1px solid ${subtle(0.05)}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 900, display: 'block', mb: 0.5, letterSpacing: 1, opacity: 0.6 }}>LAST CLINICAL VISIT</Typography>
-                  <Typography variant="body1" sx={{ fontWeight: 950 }}>{patient.lastVisit}</Typography>
-                </Box>
-                <Button size="small" variant="text" sx={{ fontWeight: 900, color: 'primary.main' }}>HISTORY</Button>
+          {/* Consultation Actions - Only show for today's appointments */}
+          {(() => {
+            const today = new Date();
+            const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            const isToday = appointment.date === todayStr;
+            if (!isToday) return null;
+            return (
+              <Box sx={{ mt: 'auto', pt: 4 }}>
+                <Divider sx={{ mb: 4, borderStyle: 'dashed' }} />
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                  {appointment.status === 'READY' || appointment.status === 'APPROVED' ? (
+                     <Button 
+                      fullWidth variant="contained" 
+                      startIcon={<Play size={20} fill="currentColor" />} 
+                      onClick={() => onStart(appointment.id)}
+                      sx={{ 
+                        py: 2, borderRadius: 4, fontWeight: 900, bgcolor: 'primary.main',
+                        fontFamily: 'Outfit, sans-serif',
+                        boxShadow: '0 8px 32px rgba(59,130,246,0.3)',
+                        '&:hover': { bgcolor: 'primary.dark', transform: 'translateY(-2px)' }
+                      }}
+                     >
+                       START CLINICAL SESSION
+                     </Button>
+                  ) : appointment.status === 'IN_PROGRESS' || appointment.status === 'SERVING' ? (
+                    <Button 
+                      fullWidth variant="contained" 
+                      startIcon={<CheckCircle size={20} fill="currentColor" />} 
+                      onClick={() => onEnd(appointment.id)}
+                      sx={{ 
+                        py: 2, borderRadius: 4, fontWeight: 900, bgcolor: '#10b981',
+                        fontFamily: 'Outfit, sans-serif',
+                        boxShadow: '0 8px 32px rgba(16,185,129,0.3)',
+                        '&:hover': { bgcolor: '#059669' }
+                      }}
+                     >
+                       COMPLETE CONSULTATION
+                     </Button>
+                  ) : (
+                    <Button 
+                      fullWidth variant="outlined" 
+                      disabled 
+                      sx={{ py: 2, borderRadius: 4, fontWeight: 900, fontFamily: 'Outfit, sans-serif' }}
+                    >
+                      CONSULTATION {appointment.status}
+                    </Button>
+                  )}
+                  
+                  <Button 
+                    variant="outlined" 
+                    startIcon={<FileText size={20} />}
+                    onClick={() => navigate(`/doctor/records?id=${appointment.patientId}`)}
+                    sx={{ py: 2, px: { xs: 2, sm: 5 }, borderRadius: 4, fontWeight: 800, color: 'text.primary', borderColor: subtle(0.2), width: { xs: '100%', sm: 'auto' } }}
+                  >
+                    Records
+                  </Button>
+                </Stack>
               </Box>
-            </Grid>
-          </Grid>
-
-          {/* Consultation Actions */}
-          <Box sx={{ mt: 'auto', pt: 4 }}>
-            <Divider sx={{ mb: 4, borderStyle: 'dashed' }} />
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              {appointment.status === 'READY' || appointment.status === 'APPROVED' ? (
-                 <Button 
-                  fullWidth variant="contained" 
-                  startIcon={<Play size={20} fill="currentColor" />} 
-                  onClick={() => onStart(appointment.id)}
-                  sx={{ 
-                    py: 2, borderRadius: 4, fontWeight: 900, bgcolor: 'primary.main',
-                    fontFamily: 'Outfit, sans-serif',
-                    boxShadow: '0 8px 32px rgba(59,130,246,0.3)',
-                    '&:hover': { bgcolor: 'primary.dark', transform: 'translateY(-2px)' }
-                  }}
-                 >
-                   START CLINICAL SESSION
-                 </Button>
-              ) : appointment.status === 'IN_PROGRESS' || appointment.status === 'SERVING' ? (
-                <Button 
-                  fullWidth variant="contained" 
-                  startIcon={<CheckCircle size={20} fill="currentColor" />} 
-                  onClick={() => onEnd(appointment.id)}
-                  sx={{ 
-                    py: 2, borderRadius: 4, fontWeight: 900, bgcolor: '#10b981',
-                    fontFamily: 'Outfit, sans-serif',
-                    boxShadow: '0 8px 32px rgba(16,185,129,0.3)',
-                    '&:hover': { bgcolor: '#059669' }
-                  }}
-                 >
-                   COMPLETE CONSULTATION
-                 </Button>
-              ) : (
-                <Button 
-                  fullWidth variant="outlined" 
-                  disabled 
-                  sx={{ py: 2, borderRadius: 4, fontWeight: 900, fontFamily: 'Outfit, sans-serif' }}
-                >
-                  CONSULTATION {appointment.status}
-                </Button>
-              )}
-              
-              <Button 
-                variant="outlined" 
-                startIcon={<FileText size={20} />}
-                onClick={() => navigate(`/doctor/records?id=${appointment.patientId}`)}
-                sx={{ py: 2, px: { xs: 2, sm: 5 }, borderRadius: 4, fontWeight: 800, color: 'text.primary', borderColor: subtle(0.2), width: { xs: '100%', sm: 'auto' } }}
-              >
-                Records
-              </Button>
-            </Stack>
-          </Box>
+            );
+          })()}
         </Stack>
       </Box>
     </Box>

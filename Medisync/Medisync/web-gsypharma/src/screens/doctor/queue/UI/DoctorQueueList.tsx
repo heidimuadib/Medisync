@@ -74,9 +74,9 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
           overflowX: 'auto',
           pb: 2,
           px: 1,
-          '&::-webkit-scrollbar': { height: 6 },
-          '&::-webkit-scrollbar-thumb': { bgcolor: alpha('#fff', 0.1), borderRadius: 3 },
-          '&::-webkit-scrollbar-track': { bgcolor: 'transparent' }
+          '&::-webkit-scrollbar': { display: 'none' },
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
         }}
       >
         {patients.length > 0 ? patients.map((entry) => (

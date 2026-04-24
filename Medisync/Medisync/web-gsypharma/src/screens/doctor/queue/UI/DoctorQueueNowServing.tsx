@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Grid, styled, alpha, useTheme, Chip, Stack, Button, CircularProgress } from '@mui/material';
 import { User, Clock, Activity, Square, ClipboardList, Stethoscope, Play } from 'lucide-react';
 import type { DoctorQueueEntry } from '../brain/doctorQueueTypes';
@@ -35,6 +36,7 @@ export const DoctorQueueNowServing: React.FC<Props> = ({
   currentPatientEntry, nextPatientEntry, isActionLoading, onStartServing, onMarkDone, onViewVitals 
 }) => {
   const theme = useTheme();
+  const navigate = useNavigate();
 
   const calculateAge = (dob: any) => {
     if (!dob) return 'N/A';
@@ -149,13 +151,14 @@ export const DoctorQueueNowServing: React.FC<Props> = ({
             End Consultation
           </Button>
           <Button 
-            fullWidth variant="contained" size="medium" onClick={() => onViewVitals(currentPatientEntry.patient?.id || '')}
+            fullWidth variant="contained" size="medium" onClick={() => onViewVitals(currentPatientEntry.patient_id)}
             startIcon={<Activity size={16} />}
             sx={{ flex: 1, py: 1.5, borderRadius: 3, bgcolor: '#3b82f6', color: '#fff', fontSize: '0.85rem', fontWeight: 900, '&:hover': { bgcolor: '#2563eb' } }}>
             Vitals
           </Button>
           <Button 
             fullWidth variant="outlined" size="medium" startIcon={<ClipboardList size={16} />}
+            onClick={() => navigate(`/doctor/records?id=${currentPatientEntry.patient?.id || ''}`)}
             sx={{ flex: 1, py: 1.5, borderRadius: 3, color: '#fff', borderColor: alpha('#fff', 0.2), fontSize: '0.85rem', fontWeight: 900, '&:hover': { bgcolor: alpha('#fff', 0.05), borderColor: '#fff' } }}>
             Records
           </Button>

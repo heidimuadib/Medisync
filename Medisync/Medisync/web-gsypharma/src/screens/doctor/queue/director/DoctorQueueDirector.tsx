@@ -129,6 +129,7 @@ export const DoctorQueueDirector: React.FC = () => {
         onClose={() => setSelectedEntry(null)}
         onStartServing={onStartServing}
         isActionLoading={isActionLoading}
+        hasActivePatient={!!currentPatientEntry}
       />
 
       <DoctorVitalsModal 

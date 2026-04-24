@@ -49,6 +49,7 @@ export const DoctorAppointmentDirector: React.FC = () => {
 
   const getListTitle = () => {
     switch (filterMode) {
+      case 'ALL': return 'All Appointments';
       case 'UPCOMING': return 'Upcoming Appointments';
       case 'COMPLETED': return 'Completed Sessions';
       default: return "Today's Schedule";
@@ -146,6 +147,7 @@ export const DoctorAppointmentDirector: React.FC = () => {
         activeFilter={filterMode}
         onFilterChange={setFilterMode}
         isDark={isDark}
+        clickable={viewMode === 'queue'}
       />
 
       {viewMode === 'queue' ? (
@@ -167,8 +169,13 @@ export const DoctorAppointmentDirector: React.FC = () => {
             currentDate={currentDate}
             appointments={appointments}
             onSelectDate={(d) => {
-              setFocusedDate(d);
-              setIsModalOpen(true);
+              const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              const hasAppts = appointments.some(a => a.date === dateStr);
+              if (hasAppts) {
+                setSelectedId(null); // Clear specific selection to show daily list
+                setFocusedDate(d);
+                setIsModalOpen(true);
+              }
             }}
             isDark={isDark}
           />
