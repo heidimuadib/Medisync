@@ -38,7 +38,7 @@ export const DoctorVitalsModal: React.FC<Props> = ({ open, onClose, patientId, p
   const fetchVitals = async () => {
     setLoading(true);
     try {
-      const response = await api.get(`/staff/patients/${patientId}/vitals`);
+      const response = await api.get(`/doctor/patients/${patientId}/vitals`);
       setVitalsHistory(response.data || []);
     } catch (err) {
       console.error('Failed to fetch vitals history:', err);

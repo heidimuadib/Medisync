@@ -664,8 +664,8 @@ export const getLatestPatientVitalsForStaff = async (req: Request, res: Response
 export const getPatientVitalsHistoryForStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
-      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN' && user.role !== 'DOCTOR')) {
+      return res.status(403).json({ message: 'Access denied. Staff, Admin, or Doctor role required.' });
     }
 
     const { patientId } = req.params as { patientId: string };
