@@ -28,11 +28,17 @@ export const StaffDashboardDirector: React.FC = () => {
 
   return (
     <Box sx={{ 
-      p: { xs: 2, lg: 5 }, 
+      p: { xs: 1.5, lg: 2 }, 
       width: '100%', 
-      minHeight: '100vh',
+      maxWidth: '100%',
+      height: '100vh', // Changed from minHeight to height
       boxSizing: 'border-box',
       position: 'relative',
+      overflowY: 'auto',
+      overflowX: 'hidden',
+      msOverflowStyle: 'none', // IE and Edge
+      scrollbarWidth: 'none', // Firefox
+      '&::-webkit-scrollbar': { display: 'none' }, // Chrome, Safari and Opera
       background: isDark 
         ? 'radial-gradient(at 0% 0%, rgba(30,58,138,0.1) 0%, transparent 50%), radial-gradient(at 100% 0%, rgba(16,185,129,0.05) 0%, transparent 50%)'
         : 'radial-gradient(at 0% 0%, rgba(59,130,246,0.05) 0%, transparent 50%), radial-gradient(at 100% 0%, rgba(16,185,129,0.03) 0%, transparent 50%)'
@@ -41,14 +47,14 @@ export const StaffDashboardDirector: React.FC = () => {
       <OperationalHeader currentTime={currentTime} isDark={isDark} />
 
       {/* 2. Top Metric Row */}
-      <Box sx={{ mb: 6 }}>
+      <Box sx={{ mb: 3, mt: 0.5 }}>
         <MetricCards stats={stats} isDark={isDark} />
       </Box>
 
       {/* 3. Main Operational Grid */}
-      <Grid container spacing={4}>
+      <Grid container spacing={3} sx={{ width: '100%', m: 0 }}>
         {/* Left: Live Queue Operations */}
-        <Grid item xs={12} lg={4}>
+        <Grid size={{ xs: 12, lg: 4 }}>
           <LiveQueuePanel 
             queue={queue} 
             onCallNext={handleCallNext} 
@@ -57,7 +63,7 @@ export const StaffDashboardDirector: React.FC = () => {
         </Grid>
 
         {/* Center: Appointment Moderation */}
-        <Grid item xs={12} md={6} lg={4}>
+        <Grid size={{ xs: 12, md: 6, lg: 4 }}>
            <AppointmentPanel 
             appointments={appointments} 
             onApprove={handleApproveAppt} 
@@ -67,7 +73,7 @@ export const StaffDashboardDirector: React.FC = () => {
         </Grid>
 
         {/* Right: Activity & Comms */}
-        <Grid item xs={12} md={6} lg={4}>
+        <Grid size={{ xs: 12, md: 6, lg: 4 }}>
            <ActivityFeed activities={activities} isDark={isDark} />
         </Grid>
       </Grid>

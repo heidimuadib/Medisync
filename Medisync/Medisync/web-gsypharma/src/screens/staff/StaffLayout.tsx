@@ -260,8 +260,8 @@ export const StaffLayout: React.FC = () => {
         component="main"
         sx={{
           flex: 1,
-          p: { xs: 2.5, sm: 3, md: 4 },
-          pt: { xs: 12, lg: 4 },
+          p: { xs: 1, lg: 1 },
+          pt: { xs: 10, lg: 1 },
           height: '100vh',
           display: 'flex',
           flexDirection: 'column',
@@ -273,7 +273,7 @@ export const StaffLayout: React.FC = () => {
           overflowX: 'hidden'
         }}
       >
-        <Box sx={{ flex: 1, maxWidth: 1400, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <Box sx={{ flex: 1, width: '100%', position: 'relative', zIndex: 1, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Outlet />
         </Box>
         {/* Mobile-only FAB — desktop uses sidebar route */}

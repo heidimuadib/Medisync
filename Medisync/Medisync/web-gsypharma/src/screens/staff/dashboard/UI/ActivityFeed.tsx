@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, Stack, alpha, useTheme } from '@mui/material';
-import { Activity, Bell, Radio } from 'lucide-react';
-import { getGlassStyle, getSubtle } from './glassStyles';
+import { Bell } from 'lucide-react';
+import { getSubtle } from './glassStyles';
 import { type ActivityLog } from '../brain/useStaffDashboardState';
 
 interface Props {
@@ -11,11 +11,10 @@ interface Props {
 
 export const ActivityFeed: React.FC<Props> = ({ activities, isDark }) => {
   const theme = useTheme();
-  const glass = getGlassStyle(isDark);
   const subtle = (o: number) => getSubtle(isDark, o);
 
   const getTypeColor = (type: string) => {
-    switch(type) {
+    switch (type) {
       case 'QUEUE': return '#10b981';
       case 'APPT': return '#f59e0b';
       case 'SYSTEM': return '#3b82f6';
@@ -24,13 +23,13 @@ export const ActivityFeed: React.FC<Props> = ({ activities, isDark }) => {
   };
 
   return (
-    <Box sx={{ 
+    <Box sx={{
       background: isDark ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.65)',
       backdropFilter: 'blur(24px)',
       WebkitBackdropFilter: 'blur(24px)',
       border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
       borderRadius: 6,
-      p: 3, 
+      p: 3,
       height: { lg: 'calc(100vh - 380px)' },
       display: 'flex',
       flexDirection: 'column',
@@ -39,8 +38,8 @@ export const ActivityFeed: React.FC<Props> = ({ activities, isDark }) => {
     }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
-          <Box sx={{ 
-            width: 8, height: 8, borderRadius: '50%', bgcolor: '#ef4444', 
+          <Box sx={{
+            width: 8, height: 8, borderRadius: '50%', bgcolor: '#ef4444',
             animation: 'pulse 2s infinite ease-in-out'
           }} />
           <Typography variant="subtitle1" sx={{ fontWeight: 950, letterSpacing: -0.5 }}>Clinic Activity</Typography>
@@ -48,21 +47,22 @@ export const ActivityFeed: React.FC<Props> = ({ activities, isDark }) => {
         <Typography variant="caption" sx={{ fontWeight: 900, color: 'text.secondary', letterSpacing: 1, fontSize: '0.6rem' }}>LIVE</Typography>
       </Stack>
 
-      <Stack spacing={2.5} sx={{ 
-        flex: 1, 
-        overflowY: 'auto', 
+      <Stack spacing={2.5} sx={{
+        flex: 1,
+        overflowY: 'auto',
         pr: 1,
-        '&::-webkit-scrollbar': { width: 4 },
-        '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: 10 }
+        msOverflowStyle: 'none',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' }
       }}>
-        {activities.map((a, i) => (
+        {activities.map((a) => (
           <Stack key={a.id} direction="row" spacing={2.5} sx={{ position: 'relative' }}>
-            <Box sx={{ 
-              width: 12, height: 12, borderRadius: '50%', 
-              bgcolor: alpha(getTypeColor(a.type), 0.2), 
+            <Box sx={{
+              width: 12, height: 12, borderRadius: '50%',
+              bgcolor: alpha(getTypeColor(a.type), 0.2),
               border: `2px solid ${getTypeColor(a.type)}`,
               mt: 0.5, flexShrink: 0,
-              boxShadow: `0 0 12px ${alpha(getTypeColor(a.type), 0.4)}` 
+              boxShadow: `0 0 12px ${alpha(getTypeColor(a.type), 0.4)}`
             }} />
             <Box>
               <Typography variant="body2" sx={{ fontWeight: 800, lineHeight: 1.5, color: 'text.primary', mb: 0.5 }}>
@@ -75,10 +75,10 @@ export const ActivityFeed: React.FC<Props> = ({ activities, isDark }) => {
           </Stack>
         ))}
       </Stack>
-      
-      <Box sx={{ 
-        mt: 4, p: 2.5, borderRadius: 4, 
-        bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', 
+
+      <Box sx={{
+        mt: 4, p: 2.5, borderRadius: 4,
+        bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
         border: `1px solid ${subtle(0.05)}`,
         display: 'flex', alignItems: 'center', gap: 2
       }}>

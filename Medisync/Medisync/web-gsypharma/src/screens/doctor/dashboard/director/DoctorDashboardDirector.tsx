@@ -54,7 +54,7 @@ export const DoctorDashboardDirector: React.FC = () => {
       <Grid container spacing={4} sx={{ mt: 1 }}>
         
         {/* Left Column (Current Focus & Clinical Tools) */}
-        <Grid xs={12} lg={8}>
+        <Grid size={{ xs: 12, lg: 8 }}>
           <Stack spacing={4}>
             
             {/* Now Serving Panel - Primary Action Area */}
@@ -89,7 +89,7 @@ export const DoctorDashboardDirector: React.FC = () => {
         </Grid>
 
         {/* Right Column (Upcoming & Context) */}
-        <Grid xs={12} lg={4}>
+        <Grid size={{ xs: 12, lg: 4 }}>
           <Stack spacing={4} sx={{ height: '100%' }}>
             
             {/* Next in Line */}
