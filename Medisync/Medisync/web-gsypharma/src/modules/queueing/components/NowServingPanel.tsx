@@ -1,12 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import { Box, Typography } from '@mui/material';
 
-interface QueueItem {
-  id: string;
-  queueNumber: string;
-  doctorName?: string;
-  roomInfo?: string;
-}
+import { type QueueItem } from '../types/queue.types';
 
 interface NowServingPanelProps {
   currentlyServing: QueueItem | null;

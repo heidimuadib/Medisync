@@ -1,12 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import { Box, Typography, Stack } from '@mui/material';
 
-interface QueueItem {
-  id: string;
-  queueNumber: string;
-  doctorName?: string;
-  roomInfo?: string;
-}
+import { type QueueItem } from '../types/queue.types';
 
 interface NextQueuePanelProps {
   nextItems: QueueItem[];
@@ -39,45 +34,45 @@ export const NextQueuePanel: React.FC<NextQueuePanelProps> = ({ nextItems }) => 
 
       <Box sx={{ flex: 1, overflow: 'hidden' }}>
         <Stack spacing={3} sx={{ height: '100%' }}>
-        {nextItems.length > 0 ? (
-          nextItems.map((item, index) => (
-            <Box
-              key={item.id}
-              sx={{
-                bgcolor: 'rgba(0, 0, 0, 0.4)',
-                border: '1px solid rgba(255, 255, 255, 0.05)',
-                borderRadius: 2,
-                p: 3,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}>
-              <Box>
-                <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 700 }}>
-                  Queue Number
-                </Typography>
-                <Typography variant="h3" sx={{ color: '#fff', fontWeight: 800, fontFamily: '"Outfit", sans-serif' }}>
-                  {item.queueNumber}
-                </Typography>
+          {nextItems.length > 0 ? (
+            nextItems.map((item, _index) => (
+              <Box
+                key={item.id}
+                sx={{
+                  bgcolor: 'rgba(0, 0, 0, 0.4)',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
+                  borderRadius: 2,
+                  p: 3,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}>
+                <Box>
+                  <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+                    Queue Number
+                  </Typography>
+                  <Typography variant="h3" sx={{ color: '#fff', fontWeight: 800, fontFamily: '"Outfit", sans-serif' }}>
+                    {item.queueNumber}
+                  </Typography>
+                </Box>
+                <Box sx={{ textAlign: 'right' }}>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Doctor
+                  </Typography>
+                  <Typography variant="h6" sx={{ color: '#e2e8f0', fontWeight: 600 }}>
+                    {item.doctorName || 'General'}
+                  </Typography>
+                </Box>
               </Box>
-              <Box sx={{ textAlign: 'right' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  Doctor
-                </Typography>
-                <Typography variant="h6" sx={{ color: '#e2e8f0', fontWeight: 600 }}>
-                  {item.doctorName || 'General'}
-                </Typography>
-              </Box>
+            ))
+          ) : (
+            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Typography variant="body1" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                No patients waiting.
+              </Typography>
             </Box>
-          ))
-        ) : (
-          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Typography variant="body1" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-              No patients waiting.
-            </Typography>
-          </Box>
-        )}
-      </Stack>
+          )}
+        </Stack>
       </Box>
     </Box>
   );

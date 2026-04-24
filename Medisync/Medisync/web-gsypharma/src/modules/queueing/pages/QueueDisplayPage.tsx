@@ -7,14 +7,7 @@ import { UpcomingQueuePanel } from '../components/UpcomingQueuePanel';
 import api from '../../../api';
 import socket from '../../../socket';
 
-interface QueueItem {
-  id: string;
-  queueNumber: string;
-  patientName?: string;
-  doctorName?: string;
-  roomInfo?: string;
-  status: 'WAITING' | 'ARRIVED' | 'CALLING' | 'SERVING' | 'DONE' | 'SKIPPED';
-}
+import { type QueueItem } from '../types/queue.types';
 
 const formatQueueNumber = (num: number | string, doctorName: string = '') => {
   const prefix = doctorName.includes('Smith') ? 'A' :

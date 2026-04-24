@@ -1,12 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import { Box, Typography, Stack } from '@mui/material';
 
-interface QueueItem {
-  id: string;
-  queueNumber: string;
-  doctorName?: string;
-  status: string;
-}
+import { type QueueItem } from '../types/queue.types';
 
 interface UpcomingQueuePanelProps {
   upcomingItems: QueueItem[];
