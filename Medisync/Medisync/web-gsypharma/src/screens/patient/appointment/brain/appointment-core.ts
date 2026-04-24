@@ -116,7 +116,7 @@ export const MOCK_DOCTORS: Doctor[] = [
     avatar: 'https://i.pravatar.cc/150?u=3',
     rating: 4.8,
     reviews: 210,
-    location: 'Medisync Specialized Center',
+    location: 'GSY Pharma Specialized Center',
     nextSlot: 'Mon, Apr 13',
     bio: 'Expert in clinical dermatology and advanced skin treatments for all ages.'
   },

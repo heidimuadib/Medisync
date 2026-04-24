@@ -16,12 +16,16 @@ import {
   testGlobalQueueUpdate,
   getPatientWalkInHistory,
   getStaffQueue,
-  createStaffQueue
+  createStaffQueue,
+  getPublicQueue
 } from '../modules/queue/queue.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 import { socketService } from '../../services/socket.service.js';
 
 const router = Router();
+
+// Public route for clinic display board
+router.get('/public-clinic-queue', getPublicQueue);
 
 // Test endpoints (no authentication required for debugging)
 router.get('/test', testQueueSystem);

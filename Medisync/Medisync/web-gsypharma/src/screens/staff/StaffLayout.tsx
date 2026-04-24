@@ -73,7 +73,7 @@ export const StaffLayout: React.FC = () => {
             </Box>
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1, letterSpacing: -0.3 }}>
-                MediSync
+              GSY Pharma
               </Typography>
               <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.55rem', letterSpacing: 1.5, textTransform: 'uppercase' }}>
                 Staff Portal
@@ -104,7 +104,7 @@ export const StaffLayout: React.FC = () => {
         }}>
           <Typography sx={{ color: '#fff', fontWeight: 900 }}>M</Typography>
         </Box>
-        <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: 'Outfit, sans-serif' }}>MediSync</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: 'Outfit, sans-serif' }}>GSY Pharma</Typography>
       </Box>
 
       <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)' }} />
@@ -205,7 +205,7 @@ export const StaffLayout: React.FC = () => {
               <Typography sx={{ color: '#fff', fontWeight: 900, fontSize: '0.8rem' }}>M</Typography>
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 900, color: 'text.primary', fontFamily: 'Outfit, sans-serif' }}>
-              MediSync
+              GSY Pharma
             </Typography>
           </Box>
           <IconButton onClick={handleDrawerToggle} edge="end" sx={{ color: 'text.primary' }}>

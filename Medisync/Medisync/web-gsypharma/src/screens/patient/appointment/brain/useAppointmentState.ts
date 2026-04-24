@@ -115,7 +115,7 @@ export const useAppointmentState = () => {
         avatar: d.profilePictureUrl || '',
         rating: 4.9,
         reviews: 120,
-        location: d.clinic || 'Medisync Clinical Suite',
+        location: d.clinic || 'GSY Pharma Clinical Suite',
         nextSlot: d.status === 'Accepting' ? 'Available Now' : d.status || 'Check Schedule',
         bio: d.bio || `Specialist in ${d.specialization || 'General Medicine'} with a focus on comprehensive patient care.`
       }));

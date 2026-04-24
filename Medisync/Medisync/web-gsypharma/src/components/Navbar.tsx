@@ -40,15 +40,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
       }}>
       <Toolbar disableGutters sx={{ justifyContent: 'space-between' }}>
         {/* Logo */}
-        <Box sx={{ display: 'flex', alignItems: 'center', cursor: 'pointer', gap: 1 }} onClick={() => navigate('/')}>
-          <Box sx={{ bgcolor: 'rgba(59,130,246,0.15)', p: 0.5, borderRadius: 1.5, display: 'flex', border: '1px solid rgba(59,130,246,0.3)' }}>
-            <Activity color="#60a5fa" size={20} />
-          </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', cursor: 'pointer', gap: 1.5 }} onClick={() => navigate('/')}>
+          <Box
+            component="img"
+            src="/gsypharma_logo.png"
+            alt="GSY Pharma Logo"
+            sx={{ width: 40, height: 40, borderRadius: 1.5, objectFit: 'contain' }}
+          />
           <Typography 
             variant="h5" 
             component="div" 
-            sx={{ fontWeight: 'bold', color: 'white', letterSpacing: '-0.5px' }}>
-            MediSync
+            sx={{ fontWeight: 900, color: 'white', letterSpacing: '-0.5px' }}>
+            GSY Pharma
           </Typography>
         </Box>
 
@@ -56,8 +59,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
         <Stack direction="row" spacing={4} sx={{ display: { xs: 'none', md: 'flex' } }}>
           <Typography component="a" href="#features" sx={{ color: 'text.secondary', textDecoration: 'none', fontSize: 14, fontWeight: 600, '&:hover': { color: 'white' }, transition: 'color 0.2s' }}>Platform</Typography>
           <Typography component="a" href="#workflow" sx={{ color: 'text.secondary', textDecoration: 'none', fontSize: 14, fontWeight: 600, '&:hover': { color: 'white' }, transition: 'color 0.2s' }}>Workflow</Typography>
-          <Typography component="a" href="#" onClick={(e) => e.preventDefault()} sx={{ color: 'text.secondary', textDecoration: 'none', fontSize: 14, fontWeight: 600, '&:hover': { color: 'white' }, transition: 'color 0.2s' }}>Security</Typography>
-          <Typography component="a" href="#" onClick={(e) => e.preventDefault()} sx={{ color: 'text.secondary', textDecoration: 'none', fontSize: 14, fontWeight: 600, '&:hover': { color: 'white' }, transition: 'color 0.2s' }}>About Us</Typography>
+          <Typography component="a" href="#security" sx={{ color: 'text.secondary', textDecoration: 'none', fontSize: 14, fontWeight: 600, '&:hover': { color: 'white' }, transition: 'color 0.2s' }}>Security</Typography>
+          <Typography component="a" href="#about" sx={{ color: 'text.secondary', textDecoration: 'none', fontSize: 14, fontWeight: 600, '&:hover': { color: 'white' }, transition: 'color 0.2s' }}>About Us</Typography>
         </Stack>
 
         {/* Actions */}

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Box, 
@@ -97,17 +97,31 @@ export const AuthScreen: React.FC<{ initialMode?: 'login' | 'register' }> = ({ i
 
       <Container maxWidth="xs" sx={{ position: 'relative', zIndex: 1 }}>
         <Box component="div" sx={{ textAlign: 'center', mb: 4 }}>
+          <Box 
+            component="img"
+            src="/gsypharma_logo.png"
+            alt="GSY Pharma Logo"
+            sx={{ 
+              width: 80, 
+              height: 80, 
+              mb: 2, 
+              mx: 'auto', 
+              display: 'block',
+              cursor: 'pointer',
+              filter: 'drop-shadow(0 0 20px rgba(59, 130, 246, 0.4))'
+            }}
+            onClick={() => navigate('/')}
+          />
           <Typography 
             variant="h4" 
             sx={{ 
-              fontWeight: 'bold', 
+              fontWeight: 900, 
               color: 'white', 
-              textShadow: '0 0 20px rgba(59, 130, 246, 0.4)',
-              cursor: 'pointer',
-              mb: 1
+              mb: 1,
+              cursor: 'pointer'
             }}
             onClick={() => navigate('/')}>
-            MediSync
+            GSY Pharma
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {isLogin ? 'Welcome back! Please login to your account.' : 'Create your account to get started.'}

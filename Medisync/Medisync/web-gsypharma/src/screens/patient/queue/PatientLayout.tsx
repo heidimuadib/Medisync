@@ -96,7 +96,7 @@ export const PatientLayout: React.FC = () => {
             </Box>
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1 }}>
-                MediSync
+              GSY Pharma
               </Typography>
               <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.6rem', letterSpacing: 1, textTransform: 'uppercase' }}>
                 Health Portal
@@ -125,7 +125,7 @@ export const PatientLayout: React.FC = () => {
         }}>
           <Typography sx={{ color: '#fff', fontWeight: 900 }}>M</Typography>
         </Box>
-        <Typography variant="h6" sx={{ fontWeight: 900 }}>MediSync</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 900 }}>GSY Pharma</Typography>
       </Box>
 
       <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
@@ -228,7 +228,7 @@ export const PatientLayout: React.FC = () => {
               <Typography sx={{ color: '#fff', fontWeight: 950, fontSize: '0.8rem' }}>M</Typography>
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 950, color: 'text.primary' }}>
-              MediSync
+              GSY Pharma
             </Typography>
           </Box>
           <IconButton onClick={handleDrawerToggle} edge="end" sx={{ color: 'text.primary' }}>

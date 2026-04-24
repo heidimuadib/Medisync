@@ -70,7 +70,7 @@ export const DoctorLayout: React.FC = () => {
               </Box>
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1, letterSpacing: -0.3 }}>
-                  MediSync
+                  GSY Pharma
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.55rem', letterSpacing: 1.5, textTransform: 'uppercase' }}>
                   Doctor Portal
@@ -260,7 +260,7 @@ export const DoctorLayout: React.FC = () => {
               <Stethoscope size={16} color="#fff" />
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary' }}>
-              MediSync
+              GSY Pharma
             </Typography>
           </Box>
           <IconButton

@@ -221,7 +221,7 @@ const AuthModal: React.FC<{
 
         <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, position: 'relative', zIndex: 1 }}>
           <Typography variant="h4" sx={{ color: 'white', fontWeight: 800, textAlign: 'center', mb: 1 }}>
-            {isLogin ? 'Welcome Back' : signupStep === 'email' ? 'Join MediSync' : signupStep === 'verification' ? 'Verify Identity' : 'Set Password'}
+            {isLogin ? 'Welcome Back' : signupStep === 'email' ? 'Join GSY Pharma' : signupStep === 'verification' ? 'Verify Identity' : 'Set Password'}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', mb: 3 }}>
             {isLogin ? 'Enter your credentials to continue' : signupStep === 'email' ? 'Start your journey to better healthcare' : signupStep === 'verification' ? `Enter the code sent to ${formData.email}` : 'Choose a strong password for your account'}
@@ -350,7 +350,7 @@ const AuthModal: React.FC<{
 
         <Box sx={{ textAlign: 'center', mt: 4 }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {isLogin ? "New to MediSync? " : "Already have an account? "}
+            {isLogin ? "New to GSY Pharma? " : "Already have an account? "}
             <Link
               component="button" type="button" variant="body2"
               onClick={() => { setIsLogin(!isLogin); setError(null); }}
@@ -377,14 +377,15 @@ export const LandingPage: React.FC = () => {
     <GlobalLayout onLoginClick={openLogin} onRegisterClick={openRegister}>
       {/* ═══════ HERO SECTION ═══════ */}
       <Box sx={{
+        pt: { xs: 20, md: 24 },
+        pb: { xs: 12, md: 20 },
         position: 'relative',
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
+        zIndex: 1,
         overflow: 'hidden',
-        pt: { xs: 12, md: 8 },
-        pb: { xs: 6, md: 4 },
-        bgcolor: '#040914'
+        bgcolor: '#040914',
+        minHeight: '80vh',
+        display: 'flex',
+        alignItems: 'center'
       }}>
         {/* Background Gradients */}
         <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
@@ -396,10 +397,10 @@ export const LandingPage: React.FC = () => {
           <Grid container spacing={8} sx={{ alignItems: 'center' }}>
             {/* Left Content */}
             <Grid size={{ xs: 12, lg: 6 }}>
-              <Box sx={{ animation: `${slideUpFade} 1s cubic-bezier(0.16, 1, 0.3, 1) both` }}>
+              <Box sx={{ position: 'relative', zIndex: 1, animation: `${slideUpFade} 1s cubic-bezier(0.16, 1, 0.3, 1) both` }}>
                 <Chip
-                  label="MediSync v2.0 is Live"
-                  icon={<Zap size={14} />}
+                  label="Powered by GSY Pharma"
+                  icon={<Box component="img" src="/gsypharma_logo.png" sx={{ width: 18, height: 18, borderRadius: '50%' }} />}
                   sx={{
                     bgcolor: 'rgba(59,130,246,0.1)',
                     color: '#60a5fa',
@@ -411,14 +412,14 @@ export const LandingPage: React.FC = () => {
                 />
                 <Typography variant="h1" sx={{
                   fontWeight: 900,
-                  fontSize: { xs: '3.5rem', sm: '4.5rem', md: '5.5rem' },
+                  fontSize: { xs: '3rem', sm: '4rem', md: '5rem' },
                   lineHeight: 1.1,
                   letterSpacing: '-0.03em',
                   mb: 3,
                   color: 'white'
                 }}>
-                  Clinical Ops,<br />
-                  <Box component="span" sx={textGradient}>Elevated.</Box>
+                  Healthcare,<br />
+                  <Box component="span" sx={textGradient}>Simplified.</Box>
                 </Typography>
 
                 <Typography variant="h6" sx={{
@@ -429,7 +430,7 @@ export const LandingPage: React.FC = () => {
                   maxWidth: '90%',
                   fontSize: { xs: '1.1rem', md: '1.25rem' }
                 }}>
-                  The first unified ecosystem that seamlessly connects patients, doctors, and clinic staff in absolute real-time. Forget waiting rooms; embrace intelligent flow.
+                  Welcome to the GSY Pharma modern healthcare portal. Track your queue in real-time, access your medical records instantly, and connect with your doctors seamlessly.
                 </Typography>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5}>
@@ -454,7 +455,7 @@ export const LandingPage: React.FC = () => {
                       }
                     }}
                   >
-                    Start Your Free Trial
+                    Register as Patient
                   </Button>
                   <Button
                     variant="outlined"
@@ -493,7 +494,7 @@ export const LandingPage: React.FC = () => {
                     ))}
                   </Stack>
                   <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>
-                    Join <Box component="span" sx={{ color: 'white', fontWeight: 700 }}>500+</Box> clinics already onboard.
+                    Experience the future of healthcare at <Box component="span" sx={{ color: 'white', fontWeight: 700 }}>GSY Pharma</Box>.
                   </Typography>
                 </Box>
               </Box>
@@ -587,24 +588,24 @@ export const LandingPage: React.FC = () => {
         <Container maxWidth="lg">
           <Box sx={{ textAlign: 'center', mb: 10 }}>
             <Typography variant="h2" sx={{ color: 'white', fontWeight: 900, letterSpacing: '-0.02em', mb: 2 }}>
-              Everything you need. <Box component="span" sx={{ color: '#60a5fa' }}>Nothing you don't.</Box>
+              Healthcare, <Box component="span" sx={{ color: '#60a5fa' }}>redefined.</Box>
             </Typography>
             <Typography variant="h6" sx={{ color: 'rgba(255,255,255,0.6)', fontWeight: 400, maxWidth: 700, mx: 'auto' }}>
-              We stripped away the clutter of traditional hospital systems to give you tools that are lightning-fast and beautifully intuitive.
+              We've stripped away the complexity of traditional hospital visits to give you a healthcare experience that is fast, transparent, and patient-first.
             </Typography>
           </Box>
 
           <Grid container spacing={3}>
             {/* Main Feature */}
-            <Grid size={{ xs: 12, md: 8 }}>
+            <Grid size={{ xs: 12, md: 8 }} id="workflow">
               <Paper sx={{ ...glassCard, p: 5, height: '100%', minHeight: 400, position: 'relative', overflow: 'hidden', '&:hover .feature-icon': { transform: 'scale(1.1) rotate(5deg)' } }}>
                 <Box sx={{ position: 'absolute', top: 0, right: 0, width: '50%', height: '100%', background: 'radial-gradient(ellipse at right, rgba(59,130,246,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
                 <Box className="feature-icon" sx={{ width: 64, height: 64, borderRadius: 4, bgcolor: 'rgba(59,130,246,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 4, transition: 'transform 0.3s ease', border: '1px solid rgba(59,130,246,0.3)' }}>
                   <Zap color="#60a5fa" size={32} />
                 </Box>
-                <Typography variant="h4" sx={{ color: 'white', fontWeight: 800, mb: 2 }}>Real-time Queue Architecture</Typography>
+                <Typography variant="h4" sx={{ color: 'white', fontWeight: 800, mb: 2 }}>Real-time Queue Status</Typography>
                 <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.6)', fontSize: '1.1rem', maxWidth: 500, lineHeight: 1.7 }}>
-                  Our proprietary queue system updates instantly across all devices. When a staff member registers a patient, the doctor's dashboard reflects it in milliseconds. Zero page reloads required.
+                  No more wondering when it's your turn. Track your live queue position directly from your phone and arrive just in time for your consultation.
                 </Typography>
               </Paper>
             </Grid>
@@ -616,20 +617,20 @@ export const LandingPage: React.FC = () => {
                 <Box className="feature-icon" sx={{ width: 64, height: 64, borderRadius: 4, bgcolor: 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 4, transition: 'transform 0.3s ease', border: '1px solid rgba(168,85,247,0.3)' }}>
                   <Database color="#c084fc" size={32} />
                 </Box>
-                <Typography variant="h5" sx={{ color: 'white', fontWeight: 800, mb: 2 }}>Unified Records</Typography>
+                <Typography variant="h5" sx={{ color: 'white', fontWeight: 800, mb: 2 }}>Digital Health Records</Typography>
                 <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.6)', lineHeight: 1.6 }}>
-                  One single source of truth for patient history, vitals, and prescriptions. Instantly accessible by authorized personnel.
+                  Access your complete medical history, vitals, and prescriptions anytime, anywhere. Your records are always with you.
                 </Typography>
               </Paper>
             </Grid>
 
             {/* Bottom 3 Features */}
             {[
-              { icon: Users, color: '#10b981', title: 'Patient Empowerment', desc: 'Patients can book, track their live queue number, and view records from their phone.' },
-              { icon: Shield, color: '#f43f5e', title: 'Bank-grade Security', desc: 'Enterprise-level encryption ensures all medical data remains completely private and secure.' },
-              { icon: BarChart3, color: '#eab308', title: 'Clinical Insights', desc: 'Powerful analytics for doctors to understand patient flow and optimize their practice.' }
+              { icon: Users, color: '#10b981', title: 'Patient Empowerment', desc: 'Book appointments, track your vitals, and manage your health journey from a single dashboard.' },
+              { icon: Shield, color: '#f43f5e', title: 'Bank-grade Security', desc: 'Your medical privacy is our top priority. We use advanced encryption to keep your data safe.', id: 'security' },
+              { icon: BarChart3, color: '#eab308', title: 'Smart Consultations', desc: 'Our platform helps doctors focus more on you by automating the administrative paperwork.' }
             ].map((f, i) => (
-              <Grid size={{ xs: 12, md: 4 }} key={i}>
+              <Grid size={{ xs: 12, md: 4 }} key={i} id={f.id}>
                 <Paper sx={{ ...glassCard, p: 4, height: '100%', transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-5px)', borderColor: `rgba(255,255,255,0.1)`, boxShadow: `0 12px 40px ${f.color}20` } }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
                     <Box sx={{ width: 48, height: 48, borderRadius: 3, bgcolor: `${f.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -646,15 +647,15 @@ export const LandingPage: React.FC = () => {
       </Box>
 
       {/* ═══════ CTA SECTION ═══════ */}
-      <Box sx={{ py: { xs: 10, md: 16 }, bgcolor: '#040914', position: 'relative', overflow: 'hidden' }}>
+      <Box id="about" sx={{ py: { xs: 10, md: 16 }, bgcolor: '#040914', position: 'relative', overflow: 'hidden' }}>
         <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '100%', height: '100%', background: 'radial-gradient(circle, rgba(37,99,235,0.1) 0%, transparent 60%)', zIndex: 0, pointerEvents: 'none' }} />
 
         <Container maxWidth="md" sx={{ position: 'relative', zIndex: 1, textAlign: 'center' }}>
           <Typography variant="h2" sx={{ color: 'white', fontWeight: 900, letterSpacing: '-0.02em', mb: 3 }}>
-            Ready to upgrade your clinic?
+            Experience the GSY Pharma difference.
           </Typography>
           <Typography variant="h6" sx={{ color: 'rgba(255,255,255,0.6)', fontWeight: 400, mb: 6, px: { xs: 2, md: 10 } }}>
-            Join MediSync today and experience the future of healthcare management. Setup takes less than 2 minutes.
+            Join our modern clinic ecosystem today and take control of your healthcare journey.
           </Typography>
 
           <Button
@@ -677,8 +678,37 @@ export const LandingPage: React.FC = () => {
               }
             }}
           >
-            Create Your Free Account
+            Create Patient Account
           </Button>
+
+          {/* New Portal Links Section */}
+          <Box sx={{ mt: 10, pt: 6, borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+             <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '2px', mb: 4 }}>Access Portals</Typography>
+             <Grid container spacing={4} sx={{ justifyContent: 'center' }}>
+                <Grid size={{ xs: 6, md: 3 }}>
+                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Patients</Typography>
+                   <Link href="#" onClick={openLogin} sx={{ color: '#60a5fa', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Sign In</Link>
+                   <Link href="#" onClick={openRegister} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', '&:hover': { color: 'white' } }}>Register</Link>
+                </Grid>
+                <Grid size={{ xs: 6, md: 3 }}>
+                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Doctors</Typography>
+                   <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Clinical Portal</Link>
+                   <Link href="#" sx={{ color: 'rgba(255,255,255,0.3)', textDecoration: 'none', display: 'block', cursor: 'not-allowed' }}>Provider Setup</Link>
+                </Grid>
+                <Grid size={{ xs: 6, md: 3 }}>
+                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Staff</Typography>
+                   <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Admin Terminal</Link>
+                   <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', '&:hover': { color: 'white' } }}>Queue Management</Link>
+                </Grid>
+                <Grid size={{ xs: 6, md: 3 }}>
+                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Clinic</Typography>
+                   <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.4)', lineHeight: 1.6 }}>
+                      GSY Pharma Clinical Suite<br/>
+                      The Future of Healthcare Management
+                   </Typography>
+                </Grid>
+             </Grid>
+          </Box>
         </Container>
       </Box>
 

@@ -2093,3 +2093,13 @@ export const rejoinQueue = async (req: Request, res: Response) => {
 };
 
 
+
+export const getPublicQueue = async (req: Request, res: Response) => {
+  try {
+    const queue = await queueService.getClinicWideQueue();
+    res.status(200).json(queue);
+  } catch (error: any) {
+    console.error('Error fetching public queue:', error);
+    res.status(500).json({ message: 'Failed to fetch public queue', error: error.message });
+  }
+};

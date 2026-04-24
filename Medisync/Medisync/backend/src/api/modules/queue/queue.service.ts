@@ -393,3 +393,39 @@ export const autoJoinAllApprovedTodayAppointments = async () => {
 
 
 
+
+export const getClinicWideQueue = async () => {
+  const result = await pool.query(
+    `SELECT 
+      q.id,
+      q.queue_number,
+      q.status,
+      q.queue_type,
+      q.reason_for_visit,
+      q.check_in_time,
+      p.first_name as patient_first_name,
+      p.last_name as patient_last_name,
+      d.first_name as doctor_first_name,
+      d.last_name as doctor_last_name,
+      d.specialization as doctor_specialization,
+      d.room_number,
+      d.id as doctor_id
+     FROM queue q
+     JOIN patients p ON q.patient_id = p.id
+     JOIN doctors d ON q.doctor_id = d.id
+     WHERE q.queue_date = CURRENT_DATE 
+       AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
+     ORDER BY q.queue_number ASC`
+  );
+  return result.rows.map((row: any) => ({
+    id: row.id,
+    queueNumber: row.queue_number,
+    status: row.status,
+    patientName: `${row.patient_first_name} ${row.patient_last_name}`,
+    doctorName: `Dr. ${row.doctor_first_name} ${row.doctor_last_name}`,
+    specialization: row.doctor_specialization,
+    roomInfo: row.room_number || 'Clinic',
+    doctorId: row.doctor_id,
+    checkInTime: row.check_in_time
+  }));
+};

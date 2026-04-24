@@ -1,11 +1,11 @@
-﻿import React, { useEffect, useState } from 'react';
-import { Box, Grid } from '@mui/material';
+import React, { useEffect, useState, useCallback } from 'react';
+import { Box } from '@mui/material';
 import { QueueDisplayHeader } from '../components/QueueDisplayHeader';
 import { NowServingPanel } from '../components/NowServingPanel';
 import { NextQueuePanel } from '../components/NextQueuePanel';
 import { UpcomingQueuePanel } from '../components/UpcomingQueuePanel';
-// import { socketService } from '../../../services/socket.service'; // Adjust path if using global socket wrapper
-// import { io } from 'socket.io-client';
+import api from '../../../api';
+import socket from '../../../socket';
 
 interface QueueItem {
   id: string;
@@ -13,79 +13,96 @@ interface QueueItem {
   patientName?: string;
   doctorName?: string;
   roomInfo?: string;
-  status: 'WAITING' | 'ARRIVED' | 'CALLING' | 'SERVING' | 'DONE';
+  status: 'WAITING' | 'ARRIVED' | 'CALLING' | 'SERVING' | 'DONE' | 'SKIPPED';
 }
 
-// Mock Data for Initial UI Development
-const mockQueue: QueueItem[] = [
-  { id: '1', queueNumber: 'A-102', status: 'SERVING', doctorName: 'Dr. Smith', roomInfo: 'Room 1' },
-  { id: '2', queueNumber: 'B-205', status: 'CALLING', doctorName: 'Dr. Jones', roomInfo: 'Room 3' },
-  { id: '3', queueNumber: 'A-103', status: 'ARRIVED', doctorName: 'Dr. Smith' },
-  { id: '4', queueNumber: 'A-104', status: 'WAITING', doctorName: 'Dr. Smith' },
-  { id: '5', queueNumber: 'B-206', status: 'WAITING', doctorName: 'Dr. Jones' },
-  { id: '6', queueNumber: 'C-301', status: 'WAITING', doctorName: 'Dr. Lee' },
-  { id: '7', queueNumber: 'A-105', status: 'WAITING', doctorName: 'Dr. Smith' },
-];
+const formatQueueNumber = (num: number | string, doctorName: string = '') => {
+  const prefix = doctorName.includes('Smith') ? 'A' :
+    doctorName.includes('Jones') ? 'B' :
+      doctorName.includes('Lee') ? 'C' : 'Q';
+  const baseNum = typeof num === 'number' ? num + 100 : num;
+  return `${prefix}-${baseNum}`;
+};
 
 export const QueueDisplayPage: React.FC = () => {
-  const [queueList, setQueueList] = useState<QueueItem[]>(mockQueue);
+  const [queueList, setQueueList] = useState<QueueItem[]>([]);
+  const [, setLoading] = useState(true);
 
-  useEffect(() => {
-    // ---- SOCKET.IO INTEGRATION PLACEHOLDER ----
-    // const socket = io('https://your-api-url.com');
-    // socket.on('queue:update', (updatedQueue: QueueItem[]) => {
-    //   setQueueList(updatedQueue);
-    // });
-    // return () => { socket.disconnect(); };
-    // ------------------------------------------
-    
-    // Simulate real-time updates for demonstration
-    const interval = setInterval(() => {
-      setQueueList([...mockQueue]); // Replace with actual API polling if socket fails
-    }, 10000);
-    
-    return () => clearInterval(interval);
+  const fetchQueue = useCallback(async () => {
+    try {
+      const response = await api.get('/queue/public-clinic-queue');
+      const formattedData = response.data.map((item: any) => ({
+        ...item,
+        queueNumber: formatQueueNumber(item.queueNumber, item.doctorName)
+      }));
+      setQueueList(formattedData);
+    } catch (error) {
+      console.error('Failed to fetch queue:', error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Filter Logic based on requirements
-  
-  // Now Serving = status: SERVING or CALLING (Priority SERVING)
-  const currentlyServing = queueList.find(q => q.status === 'SERVING') 
-                        || queueList.find(q => q.status === 'CALLING') 
-                        || null;
+  useEffect(() => {
+    fetchQueue();
 
-  // Next = next 1-3 WAITING/ARRIVED
+    if (!socket.connected) {
+      socket.connect();
+    }
+
+    socket.emit('join', { room: 'staff:all' });
+
+    const handleQueueUpdate = () => {
+      fetchQueue();
+    };
+
+    socket.on('queue:status_update', handleQueueUpdate);
+    socket.on('queue:patient_joined', handleQueueUpdate);
+    socket.on('queue:updated', handleQueueUpdate);
+    socket.on('queue:patient_left', handleQueueUpdate);
+    socket.on('queue:global_update', handleQueueUpdate);
+    socket.on('queue:doctor_update', handleQueueUpdate);
+
+    return () => {
+      socket.off('queue:status_update', handleQueueUpdate);
+      socket.off('queue:patient_joined', handleQueueUpdate);
+      socket.off('queue:updated', handleQueueUpdate);
+      socket.off('queue:patient_left', handleQueueUpdate);
+      socket.off('queue:global_update', handleQueueUpdate);
+      socket.off('queue:doctor_update', handleQueueUpdate);
+    };
+  }, [fetchQueue]);
+
+  const currentlyServing = queueList.find(q => q.status === 'SERVING')
+    || queueList.find(q => q.status === 'CALLING')
+    || null;
+
   const nextItems = queueList
-    .filter(q => q.status === 'WAITING' || q.status === 'ARRIVED')
+    .filter(q => q.id !== currentlyServing?.id && (q.status === 'WAITING' || q.status === 'ARRIVED' || q.status === 'CALLING' || q.status === 'SKIPPED'))
     .slice(0, 3);
 
-  // Upcoming = remaining WAITING
   const upcomingItems = queueList
-    .filter(q => q.status === 'WAITING' || q.status === 'ARRIVED')
-    .slice(3);
+    .filter(q => q.id !== currentlyServing?.id && !nextItems.some(n => n.id === q.id) && (q.status === 'WAITING' || q.status === 'ARRIVED' || q.status === 'CALLING' || q.status === 'SKIPPED'));
 
   return (
     <Box
       sx={{
         width: '100vw',
         height: '100vh',
-        bgcolor: '#0a0f1c', // Deep dark clinic background
+        bgcolor: '#0a0f1c',
         color: '#ffffff',
         display: 'flex',
         flexDirection: 'column',
-        overflow: 'hidden', // Prevent scrollbars
+        overflow: 'hidden',
         fontFamily: '"Inter", "Roboto", sans-serif',
       }}>
       <QueueDisplayHeader />
 
       <Box sx={{ flex: 1, p: 4, height: 'calc(100vh - 100px)', overflow: 'hidden', display: 'flex', gap: 4, boxSizing: 'border-box' }}>
-        
-        {/* Main Now Serving Column (60% Width) */}
         <Box sx={{ width: '60%', height: '100%', flexShrink: 0 }}>
           <NowServingPanel currentlyServing={currentlyServing} />
         </Box>
 
-        {/* Right Side Columns (40% Width) */}
         <Box sx={{ width: 'calc(40% - 32px)', height: '100%', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <NextQueuePanel nextItems={nextItems} />
@@ -94,7 +111,6 @@ export const QueueDisplayPage: React.FC = () => {
             <UpcomingQueuePanel upcomingItems={upcomingItems} />
           </Box>
         </Box>
-
       </Box>
     </Box>
   );

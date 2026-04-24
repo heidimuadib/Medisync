@@ -1,22 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Box, 
-  Container, 
-  Typography, 
-  TextField, 
-  Button, 
-  Grid, 
-  MenuItem, 
-  Paper, 
-  Stepper, 
-  Step, 
-  StepLabel,
+import {
+  Box,
+  Container,
+  Typography,
+  TextField,
+  Button,
+  Grid,
+  MenuItem,
+  Paper,
   CircularProgress,
   Alert,
   Fade
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api';
+import PhilippineAddressSelector from '../shared_queueandappointment/PhilippineAddressSelector';
 
 const GENDER_OPTIONS = [
   { value: 'MALE', label: 'Male' },
@@ -30,7 +28,6 @@ export default function ProfileCompletionScreen() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [activeStep, setActiveStep] = useState(0);
 
   const [formData, setFormData] = useState({
     first_name: '',
@@ -64,37 +61,16 @@ export default function ProfileCompletionScreen() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const validateStep = () => {
-    if (activeStep === 0) {
-      if (!formData.first_name.trim() || !formData.last_name.trim()) return 'Name is required';
-      if (!formData.date_of_birth) return 'Birthdate is required';
-      if (!formData.gender) return 'Gender is required';
-    } else if (activeStep === 1) {
-      if (!formData.phone_number.trim()) return 'Phone number is required';
-      if (formData.phone_number.length !== 11) return 'Phone number must be 11 digits';
-      if (!formData.address.trim()) return 'Address is required';
-    }
-    return null;
-  };
 
-  const handleNext = () => {
-    const err = validateStep();
-    if (err) {
-      setError(err);
-      return;
-    }
-    setError('');
-    setActiveStep((prev) => prev + 1);
-  };
-
-  const handleBack = () => {
-    setActiveStep((prev) => prev - 1);
-  };
 
   const handleSubmit = async () => {
-    const err = validateStep();
-    if (err) {
-      setError(err);
+    if (!formData.first_name || !formData.last_name || !formData.date_of_birth || !formData.gender || !formData.phone_number || !formData.address) {
+      setError('Please fill in all required fields');
+      return;
+    }
+
+    if (formData.phone_number.length !== 11) {
+      setError('Phone number must be exactly 11 digits');
       return;
     }
 
@@ -103,10 +79,7 @@ export default function ProfileCompletionScreen() {
 
     try {
       const response = await api.post('/auth/complete-profile', formData);
-
-      // Update local storage with updated user data
       localStorage.setItem('user', JSON.stringify(response.data.user));
-      
       navigate('/patient/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to complete profile');
@@ -115,178 +88,245 @@ export default function ProfileCompletionScreen() {
     }
   };
 
-  const steps = ['Personal Information', 'Contact Details'];
+  const inputStyle = {
+    '& .MuiOutlinedInput-root': {
+      color: 'white',
+      bgcolor: 'rgba(255, 255, 255, 0.05)',
+      borderRadius: 3,
+      transition: 'all 0.2s ease-in-out',
+      '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.1)' },
+      '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.3)' },
+      '&.Mui-focused fieldset': { borderColor: 'primary.main', borderWidth: '2px' },
+    },
+    '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.5)' },
+    '& .MuiInputLabel-root.Mui-focused': { color: 'primary.main' },
+    '& .MuiInputLabel-root.Mui-error': { color: '#fca5a5' },
+    '& .MuiOutlinedInput-input': { '&::placeholder': { color: 'rgba(255, 255, 255, 0.3)', opacity: 1 } },
+    mb: 2.5
+  };
 
   return (
-    <Box sx={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
-      alignItems: 'center', 
-      background: 'linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%)',
-      py: 4 
+    <Box sx={{
+      minHeight: '100vh',
+      display: 'flex',
+      alignItems: 'center',
+      background: 'radial-gradient(circle at top right, #1e293b 0%, #0f172a 100%)',
+      py: 6
     }}>
       <Container maxWidth="sm">
         <Fade in={true} timeout={800}>
-          <Paper elevation={0} sx={{ 
-            p: { xs: 3, md: 5 }, 
-            borderRadius: 4, 
-            boxShadow: '0 20px 40px rgba(0,0,0,0.05)',
-            border: '1px solid rgba(255,255,255,0.8)'
+          <Paper elevation={0} sx={{
+            p: { xs: 4, md: 6 },
+            borderRadius: 6,
+            bgcolor: 'rgba(15, 23, 42, 0.8)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
           }}>
-            <Box sx={{ textAlign: 'center', mb: 4 }}>
-              <Box sx={{ 
-                width: 60, 
-                height: 60, 
-                bgcolor: 'primary.main', 
-                borderRadius: '50%', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                margin: '0 auto 16px',
+            <Box sx={{ textAlign: 'center', mb: 5 }}>
+              <Box sx={{
+                width: 72,
+                height: 72,
+                bgcolor: 'primary.main',
+                borderRadius: '24px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 24px',
                 color: 'white',
-                fontSize: 30
+                fontSize: 36,
+                boxShadow: '0 10px 20px rgba(37, 99, 235, 0.3)',
+                transform: 'rotate(-5deg)'
               }}>
                 ✨
               </Box>
-              <Typography variant="h4" sx={{ fontWeight: "800" }} color="text.primary" gutterBottom>
+              <Typography variant="h3" sx={{ fontWeight: "900", color: 'white', letterSpacing: '-0.02em', mb: 1 }}>
                 Complete Your Profile
               </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Just a few more details to get you started with Medisync.
+              <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}>
+                Just a few more details to get you started with GSY Pharma.
               </Typography>
             </Box>
 
-            <Stepper activeStep={activeStep} sx={{ mb: 4 }}>
-              {steps.map((label) => (
-                <Step key={label}>
-                  <StepLabel>{label}</StepLabel>
-                </Step>
-              ))}
-            </Stepper>
 
-            {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{error}</Alert>}
+
+            {error && <Alert severity="error" sx={{ mb: 4, borderRadius: 3, bgcolor: 'rgba(239, 68, 68, 0.1)', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.2)' }}>{error}</Alert>}
 
             <Box component="form" noValidate>
-              {activeStep === 0 && (
-                <Grid container spacing={2}>
-                  <Grid size={12}>
-                    <TextField
-                      fullWidth
-                      label="First Name"
-                      name="first_name"
-                      value={formData.first_name}
-                      onChange={handleChange}
-                      required
-                    />
-                  </Grid>
-                  <Grid size={12}>
-                    <TextField
-                      fullWidth
-                      label="Middle Name (Optional)"
-                      name="middle_name"
-                      value={formData.middle_name}
-                      onChange={handleChange}
-                    />
-                  </Grid>
-                  <Grid size={12}>
-                    <TextField
-                      fullWidth
-                      label="Last Name"
-                      name="last_name"
-                      value={formData.last_name}
-                      onChange={handleChange}
-                      required
-                    />
-                  </Grid>
-                  <Grid size={6}>
-                    <TextField
-                      fullWidth
-                      label="Birthdate"
-                      name="date_of_birth"
-                      type="date"
-                      value={formData.date_of_birth}
-                      onChange={handleChange}
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      required
-                    />
-                  </Grid>
-                  <Grid size={6}>
-                    <TextField
-                      fullWidth
-                      select
-                      label="Gender"
-                      name="gender"
-                      value={formData.gender}
-                      onChange={handleChange}
-                      required
-                    >
-                      {GENDER_OPTIONS.map((option) => (
-                        <MenuItem key={option.value} value={option.value}>
-                          {option.label}
-                        </MenuItem>
-                      ))}
-                    </TextField>
+              <Grid container spacing={2}>
+                <Grid size={12}>
+                  <TextField
+                    fullWidth
+                    label="First Name"
+                    name="first_name"
+                    value={formData.first_name}
+                    onChange={handleChange}
+                    required
+                    sx={inputStyle}
+                  />
+                </Grid>
+                <Grid size={12}>
+                  <TextField
+                    fullWidth
+                    label="Middle Name (Optional)"
+                    name="middle_name"
+                    value={formData.middle_name}
+                    onChange={handleChange}
+                    sx={inputStyle}
+                  />
+                </Grid>
+                <Grid size={12}>
+                  <TextField
+                    fullWidth
+                    label="Last Name"
+                    name="last_name"
+                    value={formData.last_name}
+                    onChange={handleChange}
+                    required
+                    sx={inputStyle}
+                  />
+                </Grid>
+                <Grid size={12}>
+                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.5)', mb: 1.5, ml: 1 }}>Birthdate</Typography>
+                  <Grid container spacing={1.5}>
+                    <Grid size={5}>
+                      <TextField
+                        fullWidth
+                        select
+                        label="Month"
+                        value={formData.date_of_birth.split('-')[1] || ''}
+                        onChange={(e) => {
+                          const parts = formData.date_of_birth.split('-');
+                          const year = parts[0] || '1990';
+                          const day = parts[2] || '01';
+                          setFormData(prev => ({ ...prev, date_of_birth: `${year}-${e.target.value}-${day}` }));
+                        }}
+                        sx={inputStyle}
+                      >
+                        {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
+                          <MenuItem key={m} value={(i + 1).toString().padStart(2, '0')}>{m}</MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
+                    <Grid size={3}>
+                      <TextField
+                        fullWidth
+                        select
+                        label="Day"
+                        value={formData.date_of_birth.split('-')[2] || ''}
+                        onChange={(e) => {
+                          const parts = formData.date_of_birth.split('-');
+                          const year = parts[0] || '1990';
+                          const month = parts[1] || '01';
+                          setFormData(prev => ({ ...prev, date_of_birth: `${year}-${month}-${e.target.value}` }));
+                        }}
+                        sx={inputStyle}
+                      >
+                        {Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0')).map(d => (
+                          <MenuItem key={d} value={d}>{d}</MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
+                    <Grid size={4}>
+                      <TextField
+                        fullWidth
+                        select
+                        label="Year"
+                        value={formData.date_of_birth.split('-')[0] || ''}
+                        onChange={(e) => {
+                          const parts = formData.date_of_birth.split('-');
+                          const month = parts[1] || '01';
+                          const day = parts[2] || '01';
+                          setFormData(prev => ({ ...prev, date_of_birth: `${e.target.value}-${month}-${day}` }));
+                        }}
+                        sx={inputStyle}
+                      >
+                        {Array.from({ length: 100 }, (_, i) => (new Date().getFullYear() - i).toString()).map(y => (
+                          <MenuItem key={y} value={y}>{y}</MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
                   </Grid>
                 </Grid>
-              )}
-
-              {activeStep === 1 && (
-                <Grid container spacing={2}>
-                  <Grid size={12}>
-                    <TextField
-                      fullWidth
-                      label="Contact Number"
-                      name="phone_number"
-                      placeholder="09123456789"
-                      value={formData.phone_number}
-                      onChange={handleChange}
-                      slotProps={{ htmlInput: { maxLength: 11 } }}
-                      required
-                    />
-                  </Grid>
-                  <Grid size={12}>
-                    <TextField
-                      fullWidth
-                      label="Full Address"
-                      name="address"
-                      multiline
-                      rows={3}
-                      value={formData.address}
-                      onChange={handleChange}
-                      placeholder="Barangay, City, Province"
-                      required
-                    />
-                  </Grid>
+                <Grid size={12}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Gender"
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleChange}
+                    required
+                    sx={inputStyle}
+                  >
+                    {GENDER_OPTIONS.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>
+                        {option.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
                 </Grid>
-              )}
 
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4 }}>
+                <Grid size={12}>
+                  <TextField
+                    fullWidth
+                    label="Contact Number"
+                    name="phone_number"
+                    placeholder="09123456789"
+                    value={formData.phone_number}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '').slice(0, 11);
+                      setFormData({ ...formData, phone_number: val });
+                    }}
+                    slotProps={{ htmlInput: { maxLength: 11, inputMode: 'numeric' } }}
+                    required
+                    sx={inputStyle}
+                  />
+                </Grid>
+
+                <Grid size={12} sx={{
+                  mt: 1, mb: 3,
+                  '& .MuiOutlinedInput-root': {
+                    color: 'white',
+                    bgcolor: 'rgba(255, 255, 255, 0.05)',
+                    borderRadius: 3,
+                    '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.1)' },
+                    '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.3)' },
+                    '&.Mui-focused fieldset': { borderColor: 'primary.main' },
+                  },
+                  '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.5)' },
+                  '& .MuiSelect-icon': { color: 'rgba(255, 255, 255, 0.5)' }
+                }}>
+                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.5)', mb: 2, ml: 1 }}>Home Address</Typography>
+                  <PhilippineAddressSelector
+                    onAddressChange={(addr) => {
+                      const formatted = `${addr.barangayName}, ${addr.cityName}, ${addr.provinceName}`;
+                      setFormData({ ...formData, address: formatted });
+                    }}
+                  />
+                </Grid>
+              </Grid>
+
+              <Box sx={{ mt: 4 }}>
                 <Button
-                  disabled={activeStep === 0}
-                  onClick={handleBack}
-                  variant="outlined"
-                  sx={{ borderRadius: 2, px: 4 }}
+                  onClick={handleSubmit}
+                  variant="contained"
+                  fullWidth
+                  disabled={loading}
+                  sx={{
+                    borderRadius: 4,
+                    py: 2,
+                    bgcolor: '#2563EB',
+                    textTransform: 'none',
+                    fontWeight: 700,
+                    fontSize: '1.1rem',
+                    boxShadow: '0 10px 20px rgba(37, 99, 235, 0.3)',
+                    '&:hover': { bgcolor: '#1D4ED8', transform: 'translateY(-2px)' },
+                    transition: 'all 0.2s ease-in-out'
+                  }}
                 >
-                  Back
+                  {loading ? <CircularProgress size={24} color="inherit" /> : 'Complete Your Profile'}
                 </Button>
-                {activeStep === steps.length - 1 ? (
-                  <Button
-                    onClick={handleSubmit}
-                    variant="contained"
-                    disabled={loading}
-                    sx={{ borderRadius: 2, px: 4, bgcolor: '#2563EB', '&:hover': { bgcolor: '#1D4ED8' } }}
-                  >
-                    {loading ? <CircularProgress size={24} color="inherit" /> : 'Finish'}
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={handleNext}
-                    variant="contained"
-                    sx={{ borderRadius: 2, px: 4, bgcolor: '#2563EB', '&:hover': { bgcolor: '#1D4ED8' } }}
-                  >
-                    Next
-                  </Button>
-                )}
               </Box>
             </Box>
           </Paper>

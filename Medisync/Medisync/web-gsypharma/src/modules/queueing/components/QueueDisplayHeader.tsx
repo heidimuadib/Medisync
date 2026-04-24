@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 
 export const QueueDisplayHeader: React.FC = () => {
@@ -33,7 +33,7 @@ export const QueueDisplayHeader: React.FC = () => {
             letterSpacing: 1,
             textShadow: '0 2px 10px rgba(0,0,0,0.5)',
           }}>
-          GSY PHARMA / MEDISYNC
+          GSY PHARMA CLINIC
         </Typography>
         <Typography
           variant="subtitle1"
