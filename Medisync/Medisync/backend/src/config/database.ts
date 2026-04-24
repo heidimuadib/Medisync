@@ -28,9 +28,12 @@ pool.on('connect', (client) => {
   });
   
   // Self-healing migration: Ensure room_number exists in doctors table
-  client.query(`ALTER TABLE doctors ADD COLUMN IF NOT EXISTS room_number TEXT`).catch((err: any) => {
-    console.warn('Migration: room_number check failed (might already exist or permission error):', err.message);
-  });
+  client.query(`ALTER TABLE doctors ADD COLUMN IF NOT EXISTS room_number TEXT`).catch(() => {});
+  
+  // Ensure middle_name and address exist in staff, doctors, and patients
+  client.query(`ALTER TABLE staff ADD COLUMN IF NOT EXISTS middle_name TEXT, ADD COLUMN IF NOT EXISTS address TEXT`).catch(() => {});
+  client.query(`ALTER TABLE doctors ADD COLUMN IF NOT EXISTS middle_name TEXT, ADD COLUMN IF NOT EXISTS address TEXT`).catch(() => {});
+  client.query(`ALTER TABLE patients ADD COLUMN IF NOT EXISTS middle_name TEXT, ADD COLUMN IF NOT EXISTS address TEXT`).catch(() => {});
 
   console.log('Connected to the database');
 });
