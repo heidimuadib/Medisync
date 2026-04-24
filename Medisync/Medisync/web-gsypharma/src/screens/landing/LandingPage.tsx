@@ -4,9 +4,9 @@ import { useGoogleLogin } from '@react-oauth/google';
 import { GlobalLayout } from '../../layout/GlobalLayout';
 import {
   Container, Box, Typography, Button, Paper, Stack, Grid,
-  Dialog, DialogContent, TextField, Alert, CircularProgress, Link, IconButton, Chip, alpha, useTheme
+  Dialog, DialogContent, TextField, Alert, CircularProgress, Link, IconButton, Chip
 } from '@mui/material';
-import { Activity, Calendar, Users, Shield, Heart, Zap, ArrowRight, X, CheckCircle2, Clock, Stethoscope, ChevronRight, BarChart3, Database } from 'lucide-react';
+import { Activity, Calendar, Users, Shield, Heart, Zap, ArrowRight, X, CheckCircle2, BarChart3, Database } from 'lucide-react';
 import { keyframes } from '@emotion/react';
 import api from '../../api';
 
@@ -39,11 +39,6 @@ const slideUpFade = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
-const gradientBg = keyframes`
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-`;
 
 // ─── Common Styles ─────────────────────────────────────────────
 const glassCard = {
@@ -77,16 +72,16 @@ const AuthModal: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  useEffect(() => { 
-    setIsLogin(initialMode === 'login'); 
+  useEffect(() => {
+    setIsLogin(initialMode === 'login');
     setSignupStep('email');
   }, [initialMode, open]);
 
-  useEffect(() => { 
-    if (open) { 
-      setError(null); 
-      setFormData({ email: '', password: '', confirmPassword: '', code: '' }); 
-    } 
+  useEffect(() => {
+    if (open) {
+      setError(null);
+      setFormData({ email: '', password: '', confirmPassword: '', code: '' });
+    }
   }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -102,7 +97,13 @@ const AuthModal: React.FC<{
         onClose();
         if (user.role === 'STAFF') navigate('/staff/dashboard');
         else if (user.role === 'DOCTOR') navigate('/doctor/dashboard');
-        else navigate('/patient/dashboard');
+        else {
+          if (user.profile_completed === false) {
+            navigate('/profile-completion');
+          } else {
+            navigate('/patient/dashboard');
+          }
+        }
       } else {
         // Multi-step signup logic
         if (signupStep === 'email') {
@@ -122,7 +123,12 @@ const AuthModal: React.FC<{
           localStorage.setItem('token', token);
           localStorage.setItem('user', JSON.stringify(user));
           onClose();
-          navigate('/patient/dashboard');
+
+          if (user.profile_completed === false) {
+            navigate('/profile-completion');
+          } else {
+            navigate('/patient/dashboard');
+          }
         }
       }
     } catch (err: any) {
@@ -137,23 +143,29 @@ const AuthModal: React.FC<{
       setLoading(true);
       setError(null);
       try {
-        const response = await api.post('/auth/google', { 
-          accessToken: tokenResponse.access_token 
+        const response = await api.post('/auth/google', {
+          accessToken: tokenResponse.access_token
         });
-        
+
         const { user, token } = response.data;
-        
+
         // Save auth data
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
-        
+
         // Redirect based on role
         if (user.role === 'ADMIN') navigate('/admin');
         else if (user.role === 'DOCTOR') navigate('/doctor');
         else if (user.role === 'STAFF') navigate('/staff');
-        else navigate('/patient');
-        
-        setAuthOpen(false);
+        else {
+          if (user.profile_completed === false) {
+            navigate('/profile-completion');
+          } else {
+            navigate('/patient/dashboard');
+          }
+        }
+
+        onClose();
       } catch (err: any) {
         console.error('Google Auth Error:', err);
         setError(err.response?.data?.message || 'Google authentication failed. Please try again.');
@@ -279,21 +291,21 @@ const AuthModal: React.FC<{
               '&:hover': { background: 'linear-gradient(to right, #1d4ed8, #2563eb)', boxShadow: '0 6px 24px rgba(37, 99, 235, 0.6)' }
             }}
           >
-            {loading ? <CircularProgress size={24} color="inherit" /> : 
-              isLogin ? 'Sign In' : 
-              signupStep === 'email' ? 'Continue' : 
-              signupStep === 'verification' ? 'Verify Code' : 'Create Account'}
+            {loading ? <CircularProgress size={24} color="inherit" /> :
+              isLogin ? 'Sign In' :
+                signupStep === 'email' ? 'Continue' :
+                  signupStep === 'verification' ? 'Verify Code' : 'Create Account'}
           </Button>
 
           {!isLogin && signupStep !== 'email' && (
-             <Button 
-                variant="text" 
-                size="small" 
-                onClick={() => setSignupStep(signupStep === 'password' ? 'verification' : 'email')}
-                sx={{ color: 'text.secondary', textTransform: 'none' }}
-             >
-               ← Back
-             </Button>
+            <Button
+              variant="text"
+              size="small"
+              onClick={() => setSignupStep(signupStep === 'password' ? 'verification' : 'email')}
+              sx={{ color: 'text.secondary', textTransform: 'none' }}
+            >
+              ← Back
+            </Button>
           )}
 
           {(isLogin || signupStep === 'email') && (
@@ -355,7 +367,6 @@ const AuthModal: React.FC<{
 
 // ─── Main Landing Page ─────────────────────────────────────────
 export const LandingPage: React.FC = () => {
-  const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
@@ -365,11 +376,11 @@ export const LandingPage: React.FC = () => {
   return (
     <GlobalLayout onLoginClick={openLogin} onRegisterClick={openRegister}>
       {/* ═══════ HERO SECTION ═══════ */}
-      <Box sx={{ 
-        position: 'relative', 
-        minHeight: '100vh', 
-        display: 'flex', 
-        alignItems: 'center', 
+      <Box sx={{
+        position: 'relative',
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
         overflow: 'hidden',
         pt: { xs: 12, md: 8 },
         pb: { xs: 6, md: 4 },
@@ -386,22 +397,22 @@ export const LandingPage: React.FC = () => {
             {/* Left Content */}
             <Grid size={{ xs: 12, lg: 6 }}>
               <Box sx={{ animation: `${slideUpFade} 1s cubic-bezier(0.16, 1, 0.3, 1) both` }}>
-                <Chip 
-                  label="MediSync v2.0 is Live" 
-                  icon={<Zap size={14} />} 
-                  sx={{ 
-                    bgcolor: 'rgba(59,130,246,0.1)', 
-                    color: '#60a5fa', 
-                    border: '1px solid rgba(59,130,246,0.3)', 
-                    fontWeight: 600, 
+                <Chip
+                  label="MediSync v2.0 is Live"
+                  icon={<Zap size={14} />}
+                  sx={{
+                    bgcolor: 'rgba(59,130,246,0.1)',
+                    color: '#60a5fa',
+                    border: '1px solid rgba(59,130,246,0.3)',
+                    fontWeight: 600,
                     mb: 4,
                     '& .MuiChip-icon': { color: '#60a5fa' }
-                  }} 
+                  }}
                 />
-                <Typography variant="h1" sx={{ 
-                  fontWeight: 900, 
-                  fontSize: { xs: '3.5rem', sm: '4.5rem', md: '5.5rem' }, 
-                  lineHeight: 1.1, 
+                <Typography variant="h1" sx={{
+                  fontWeight: 900,
+                  fontSize: { xs: '3.5rem', sm: '4.5rem', md: '5.5rem' },
+                  lineHeight: 1.1,
                   letterSpacing: '-0.03em',
                   mb: 3,
                   color: 'white'
@@ -409,11 +420,11 @@ export const LandingPage: React.FC = () => {
                   Clinical Ops,<br />
                   <Box component="span" sx={textGradient}>Elevated.</Box>
                 </Typography>
-                
-                <Typography variant="h6" sx={{ 
-                  color: 'rgba(255,255,255,0.7)', 
-                  fontWeight: 400, 
-                  lineHeight: 1.6, 
+
+                <Typography variant="h6" sx={{
+                  color: 'rgba(255,255,255,0.7)',
+                  fontWeight: 400,
+                  lineHeight: 1.6,
                   mb: 5,
                   maxWidth: '90%',
                   fontSize: { xs: '1.1rem', md: '1.25rem' }
@@ -422,22 +433,22 @@ export const LandingPage: React.FC = () => {
                 </Typography>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5}>
-                  <Button 
-                    variant="contained" 
+                  <Button
+                    variant="contained"
                     size="large"
                     onClick={openRegister}
                     endIcon={<ArrowRight size={20} />}
-                    sx={{ 
-                      py: 1.8, px: 4.5, 
-                      borderRadius: 8, 
-                      fontSize: '1.05rem', 
+                    sx={{
+                      py: 1.8, px: 4.5,
+                      borderRadius: 8,
+                      fontSize: '1.05rem',
                       fontWeight: 700,
                       textTransform: 'none',
                       background: 'linear-gradient(to right, #3b82f6, #8b5cf6)',
                       boxShadow: '0 8px 32px rgba(99, 102, 241, 0.4)',
                       transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                      '&:hover': { 
-                        transform: 'translateY(-2px)', 
+                      '&:hover': {
+                        transform: 'translateY(-2px)',
                         boxShadow: '0 12px 48px rgba(99, 102, 241, 0.6)',
                         background: 'linear-gradient(to right, #2563eb, #7c3aed)'
                       }
@@ -445,14 +456,14 @@ export const LandingPage: React.FC = () => {
                   >
                     Start Your Free Trial
                   </Button>
-                  <Button 
-                    variant="outlined" 
+                  <Button
+                    variant="outlined"
                     size="large"
                     onClick={openLogin}
-                    sx={{ 
-                      py: 1.8, px: 4.5, 
-                      borderRadius: 8, 
-                      fontSize: '1.05rem', 
+                    sx={{
+                      py: 1.8, px: 4.5,
+                      borderRadius: 8,
+                      fontSize: '1.05rem',
                       fontWeight: 600,
                       textTransform: 'none',
                       color: 'rgba(255,255,255,0.9)',
@@ -460,9 +471,9 @@ export const LandingPage: React.FC = () => {
                       bgcolor: 'rgba(255,255,255,0.02)',
                       backdropFilter: 'blur(10px)',
                       transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                      '&:hover': { 
-                        bgcolor: 'rgba(255,255,255,0.08)', 
-                        borderColor: 'rgba(255,255,255,0.4)', 
+                      '&:hover': {
+                        bgcolor: 'rgba(255,255,255,0.08)',
+                        borderColor: 'rgba(255,255,255,0.4)',
                         color: 'white',
                         transform: 'translateY(-2px)',
                         boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)'
@@ -475,9 +486,9 @@ export const LandingPage: React.FC = () => {
 
                 <Box sx={{ mt: 6, display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Stack direction="row" spacing={-1}>
-                    {[1,2,3,4].map(i => (
+                    {[1, 2, 3, 4].map(i => (
                       <Box key={i} sx={{ width: 40, height: 40, borderRadius: '50%', border: '2px solid #040914', bgcolor: 'rgba(59,130,246,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Users size={20} color={`rgba(255,255,255,0.${i+5})`} />
+                        <Users size={20} color={`rgba(255,255,255,0.${i + 5})`} />
                       </Box>
                     ))}
                   </Stack>
@@ -491,12 +502,12 @@ export const LandingPage: React.FC = () => {
             {/* Right Content - Abstract Dashboard Visual */}
             <Grid size={{ xs: 12, lg: 6 }} sx={{ display: { xs: 'none', lg: 'block' } }}>
               <Box sx={{ position: 'relative', height: '600px', width: '100%', animation: `${slideUpFade} 1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both` }}>
-                
+
                 {/* Main Dashboard Panel */}
-                <Paper sx={{ 
-                  ...glassCard, 
-                  position: 'absolute', top: '5%', right: '5%', width: '90%', height: '80%', 
-                  p: 3, 
+                <Paper sx={{
+                  ...glassCard,
+                  position: 'absolute', top: '5%', right: '5%', width: '90%', height: '80%',
+                  p: 3,
                   animation: `${floatSlow} 8s ease-in-out infinite`,
                   borderTop: '1px solid rgba(255,255,255,0.1)',
                   borderLeft: '1px solid rgba(255,255,255,0.1)'
@@ -522,17 +533,17 @@ export const LandingPage: React.FC = () => {
                       </Box>
                     </Box>
                     <Box sx={{ height: 120, borderRadius: 2, bgcolor: 'rgba(255,255,255,0.03)', p: 2 }}>
-                       <Box sx={{ width: '30%', height: 14, bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 4, mb: 2 }} />
-                       <Box sx={{ display: 'flex', gap: 2, height: 60, alignItems: 'flex-end' }}>
-                          {[40, 70, 45, 90, 60, 80].map((h, i) => <Box key={i} sx={{ flex: 1, height: `${h}%`, bgcolor: 'rgba(59,130,246,0.2)', borderRadius: '4px 4px 0 0' }} />)}
-                       </Box>
+                      <Box sx={{ width: '30%', height: 14, bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 4, mb: 2 }} />
+                      <Box sx={{ display: 'flex', gap: 2, height: 60, alignItems: 'flex-end' }}>
+                        {[40, 70, 45, 90, 60, 80].map((h, i) => <Box key={i} sx={{ flex: 1, height: `${h}%`, bgcolor: 'rgba(59,130,246,0.2)', borderRadius: '4px 4px 0 0' }} />)}
+                      </Box>
                     </Box>
                   </Stack>
                 </Paper>
 
                 {/* Floating Elements */}
-                <Paper sx={{ 
-                  ...glassCard, 
+                <Paper sx={{
+                  ...glassCard,
                   position: 'absolute', bottom: '5%', left: '-10%', width: 220, p: 2.5,
                   animation: `${float} 5s ease-in-out infinite 1s`,
                   bgcolor: 'rgba(12, 19, 45, 0.7)'
@@ -548,8 +559,8 @@ export const LandingPage: React.FC = () => {
                   </Stack>
                 </Paper>
 
-                <Paper sx={{ 
-                  ...glassCard, 
+                <Paper sx={{
+                  ...glassCard,
                   position: 'absolute', top: '25%', left: '-15%', width: 240, p: 2.5,
                   animation: `${float} 6s ease-in-out infinite 0.5s`,
                   bgcolor: 'rgba(12, 19, 45, 0.7)'
@@ -601,8 +612,8 @@ export const LandingPage: React.FC = () => {
             {/* Side Feature */}
             <Grid size={{ xs: 12, md: 4 }}>
               <Paper sx={{ ...glassCard, p: 5, height: '100%', position: 'relative', overflow: 'hidden', '&:hover .feature-icon': { transform: 'scale(1.1) rotate(-5deg)' } }}>
-                 <Box sx={{ position: 'absolute', top: 0, right: 0, width: '100%', height: '100%', background: 'radial-gradient(circle at top right, rgba(168,85,247,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
-                 <Box className="feature-icon" sx={{ width: 64, height: 64, borderRadius: 4, bgcolor: 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 4, transition: 'transform 0.3s ease', border: '1px solid rgba(168,85,247,0.3)' }}>
+                <Box sx={{ position: 'absolute', top: 0, right: 0, width: '100%', height: '100%', background: 'radial-gradient(circle at top right, rgba(168,85,247,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
+                <Box className="feature-icon" sx={{ width: 64, height: 64, borderRadius: 4, bgcolor: 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 4, transition: 'transform 0.3s ease', border: '1px solid rgba(168,85,247,0.3)' }}>
                   <Database color="#c084fc" size={32} />
                 </Box>
                 <Typography variant="h5" sx={{ color: 'white', fontWeight: 800, mb: 2 }}>Unified Records</Typography>
@@ -621,7 +632,7 @@ export const LandingPage: React.FC = () => {
               <Grid size={{ xs: 12, md: 4 }} key={i}>
                 <Paper sx={{ ...glassCard, p: 4, height: '100%', transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-5px)', borderColor: `rgba(255,255,255,0.1)`, boxShadow: `0 12px 40px ${f.color}20` } }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-                     <Box sx={{ width: 48, height: 48, borderRadius: 3, bgcolor: `${f.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Box sx={{ width: 48, height: 48, borderRadius: 3, bgcolor: `${f.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <f.icon color={f.color} size={24} />
                     </Box>
                     <Typography variant="h6" sx={{ color: 'white', fontWeight: 700 }}>{f.title}</Typography>
@@ -637,7 +648,7 @@ export const LandingPage: React.FC = () => {
       {/* ═══════ CTA SECTION ═══════ */}
       <Box sx={{ py: { xs: 10, md: 16 }, bgcolor: '#040914', position: 'relative', overflow: 'hidden' }}>
         <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '100%', height: '100%', background: 'radial-gradient(circle, rgba(37,99,235,0.1) 0%, transparent 60%)', zIndex: 0, pointerEvents: 'none' }} />
-        
+
         <Container maxWidth="md" sx={{ position: 'relative', zIndex: 1, textAlign: 'center' }}>
           <Typography variant="h2" sx={{ color: 'white', fontWeight: 900, letterSpacing: '-0.02em', mb: 3 }}>
             Ready to upgrade your clinic?
@@ -645,22 +656,22 @@ export const LandingPage: React.FC = () => {
           <Typography variant="h6" sx={{ color: 'rgba(255,255,255,0.6)', fontWeight: 400, mb: 6, px: { xs: 2, md: 10 } }}>
             Join MediSync today and experience the future of healthcare management. Setup takes less than 2 minutes.
           </Typography>
-          
-          <Button 
-            variant="contained" 
+
+          <Button
+            variant="contained"
             size="large"
             onClick={openRegister}
-            sx={{ 
-              py: 2.2, px: 6, 
-              borderRadius: 8, 
-              fontSize: '1.15rem', 
+            sx={{
+              py: 2.2, px: 6,
+              borderRadius: 8,
+              fontSize: '1.15rem',
               fontWeight: 800,
               textTransform: 'none',
               background: 'linear-gradient(to right, #3b82f6, #8b5cf6)',
               boxShadow: '0 12px 40px rgba(99, 102, 241, 0.4)',
               transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-              '&:hover': { 
-                transform: 'translateY(-2px) scale(1.02)', 
+              '&:hover': {
+                transform: 'translateY(-2px) scale(1.02)',
                 boxShadow: '0 16px 50px rgba(99, 102, 241, 0.6)',
                 background: 'linear-gradient(to right, #2563eb, #7c3aed)'
               }

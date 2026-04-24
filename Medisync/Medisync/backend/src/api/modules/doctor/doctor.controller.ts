@@ -951,7 +951,12 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     // Get paginated records
     const result = await pool.query(
       `SELECT 
-        mr.*,
+        mr.plan_medications as treatment_prescription,
+        mr.plan_diagnostics as lab_requests,
+        mr.plan_notes as notes,
+        mr.document_url,
+        mr.created_at,
+        mr.updated_at,
         mr.case_id as parent_record_id,
         mr.laboratory_results_urls as attachment_urls,
         d.first_name as doctor_first_name,
@@ -1131,7 +1136,10 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       [
         currentCaseId, patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), visit_time || null, chief_complaint || '',
         subjective || '', objective || '', assessment || '',
-        plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
+        plan_diagnostics || lab_requests || '', 
+        plan_medications || treatment_prescription || '', 
+        plan_instructions || '', 
+        plan_notes || notes || '',
         finalDiagnosis, parsedIcdCodes || [], attachmentUrls || [], follow_up_date || null
       ]
     );
@@ -1302,7 +1310,10 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
 
     const fields = {
       visit_date, visit_time, chief_complaint, subjective, objective, assessment,
-      plan_diagnostics, plan_medications, plan_instructions, plan_notes,
+      plan_diagnostics: plan_diagnostics || lab_requests, 
+      plan_medications: plan_medications || treatment_prescription, 
+      plan_instructions, 
+      plan_notes: plan_notes || notes,
       diagnosis: finalDiagnosis, follow_up_date
     };
 

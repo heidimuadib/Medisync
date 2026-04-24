@@ -20,6 +20,7 @@ import { StaffVitalsScreen } from "./screens/staff/vitals/StaffVitalsScreen";
 import { StaffProfileScreen } from "./screens/staff/profile/StaffProfileScreen";
 import { QueueDisplayPage } from "./modules/queueing/pages/QueueDisplayPage";
 import { PatientProfileScreen } from "./screens/patient/profile/PatientProfileScreen";
+import ProfileCompletionScreen from "./screens/auth/ProfileCompletionScreen";
 import { MessagingPage } from "./modules/messaging";
 import "./index.css";
 
@@ -47,6 +48,11 @@ function App() {
           element={<AuthScreen initialMode="register" />}
         />
         <Route path="/queue-display" element={<QueueDisplayPage />} />
+        <Route path="/profile-completion" element={
+          <ProtectedRoute>
+            <ProfileCompletionScreen />
+          </ProtectedRoute>
+        } />
 
         {/* Patient Routes wrapped in Sidebar Layout */}
         <Route path="/patient" element={

@@ -1670,9 +1670,9 @@ export const createAdminPatientMedicalRecord = async (req: Request, res: Respons
 
     const result = await pool.query(
       `INSERT INTO medical_records (
-        patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url
+        patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, plan_medications, plan_diagnostics, plan_notes, document_url
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) 
-      RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url, created_at, updated_at`,
+      RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, plan_medications as treatment_prescription, plan_diagnostics as lab_requests, plan_notes as notes, document_url, created_at, updated_at`,
       [patientId, actualDoctorId, appointment_id || null, visit_date || new Date(), chief_complaint || '', diagnosis || '', treatment_prescription || '', lab_requests || '', notes || '', documentUrl]
     );
 
@@ -1710,15 +1710,15 @@ export const updateAdminPatientMedicalRecord = async (req: Request, res: Respons
       updateValues.push(diagnosis); 
     }
     if (treatment_prescription !== undefined) { 
-      updateFields.push(`treatment_prescription = $${paramCount++}`); 
+      updateFields.push(`plan_medications = $${paramCount++}`); 
       updateValues.push(treatment_prescription); 
     }
     if (lab_requests !== undefined) { 
-      updateFields.push(`lab_requests = $${paramCount++}`); 
+      updateFields.push(`plan_diagnostics = $${paramCount++}`); 
       updateValues.push(lab_requests); 
     }
     if (notes !== undefined) { 
-      updateFields.push(`notes = $${paramCount++}`); 
+      updateFields.push(`plan_notes = $${paramCount++}`); 
       updateValues.push(notes); 
     }
     if (documentUrl !== null) { 
@@ -1737,7 +1737,7 @@ export const updateAdminPatientMedicalRecord = async (req: Request, res: Respons
       `UPDATE medical_records 
        SET ${updateFields.join(', ')} 
        WHERE patient_id = $${paramCount++} AND record_id = $${paramCount++}
-       RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url, created_at, updated_at`,
+       RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, plan_medications as treatment_prescription, plan_diagnostics as lab_requests, plan_notes as notes, document_url, created_at, updated_at`,
       updateValues
     );
     
