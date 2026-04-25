@@ -4,8 +4,7 @@ import { useGoogleLogin } from '@react-oauth/google';
 import { GlobalLayout } from '../../layout/GlobalLayout';
 import {
   Container, Box, Typography, Button, Paper, Stack, Grid,
-  Dialog, DialogContent, TextField, Alert, CircularProgress, Link, IconButton, Chip,
-  InputAdornment
+  Dialog, DialogContent, TextField, Alert, CircularProgress, Link, IconButton, Chip, InputAdornment
 } from '@mui/material';
 import { Activity, Calendar, Users, Shield, Heart, Zap, ArrowRight, X, CheckCircle2, BarChart3, Database, Smartphone, MessageCircle, Eye, EyeOff } from 'lucide-react';
 import { keyframes } from '@emotion/react';
@@ -109,7 +108,6 @@ const AuthModal: React.FC<{
   useEffect(() => {
     if (open) {
       setError(null);
-      setShowPassword(false);
       setFormData({ email: '', password: '', confirmPassword: '', code: '' });
     }
   }, [open]);
@@ -288,23 +286,24 @@ const AuthModal: React.FC<{
               />
               <Box>
                 <TextField
-                  label="Password" name="password" type={showPassword ? "text" : "password"} value={formData.password}
+                  label="Password" name="password" type={showPassword ? 'text' : 'password'} value={formData.password}
                   onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setError(null); }}
                   fullWidth required variant="outlined" sx={modernInput}
                   slotProps={{
                     input: {
                       endAdornment: (
-                        <InputAdornment position="end" sx={{ mr: 1 }}>
+                        <InputAdornment position="end">
                           <IconButton
                             onClick={() => setShowPassword(!showPassword)}
+                            onMouseDown={(e) => e.preventDefault()}
                             edge="end"
-                            sx={{ color: 'rgba(255,255,255,0.3)', '&:hover': { color: 'white' } }}
+                            sx={{ color: 'rgba(255,255,255,0.3)', mr: 0.5 }}
                           >
-                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                           </IconButton>
                         </InputAdornment>
                       ),
-                    },
+                    }
                   }}
                 />
                 <Box sx={{ textAlign: 'right', mt: 1 }}>
@@ -336,43 +335,45 @@ const AuthModal: React.FC<{
               {signupStep === 'password' && (
                 <>
                   <TextField
-                    label="New Password" name="password" type={showPassword ? "text" : "password"} value={formData.password}
+                    label="New Password" name="password" type={showPassword ? 'text' : 'password'} value={formData.password}
                     onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setError(null); }}
                     fullWidth required variant="outlined" sx={modernInput}
                     slotProps={{
                       input: {
                         endAdornment: (
-                          <InputAdornment position="end" sx={{ mr: 1 }}>
+                          <InputAdornment position="end">
                             <IconButton
                               onClick={() => setShowPassword(!showPassword)}
+                              onMouseDown={(e) => e.preventDefault()}
                               edge="end"
-                              sx={{ color: 'rgba(255,255,255,0.3)', '&:hover': { color: 'white' } }}
+                              sx={{ color: 'rgba(255,255,255,0.3)', mr: 0.5 }}
                             >
-                              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                             </IconButton>
                           </InputAdornment>
                         ),
-                      },
+                      }
                     }}
                   />
                   <TextField
-                    label="Confirm Password" name="confirmPassword" type={showPassword ? "text" : "password"} value={formData.confirmPassword}
+                    label="Confirm Password" name="confirmPassword" type={showPassword ? 'text' : 'password'} value={formData.confirmPassword}
                     onChange={(e) => { setFormData({ ...formData, confirmPassword: e.target.value }); setError(null); }}
                     fullWidth required variant="outlined" sx={modernInput}
                     slotProps={{
                       input: {
                         endAdornment: (
-                          <InputAdornment position="end" sx={{ mr: 1 }}>
+                          <InputAdornment position="end">
                             <IconButton
                               onClick={() => setShowPassword(!showPassword)}
+                              onMouseDown={(e) => e.preventDefault()}
                               edge="end"
-                              sx={{ color: 'rgba(255,255,255,0.3)', '&:hover': { color: 'white' } }}
+                              sx={{ color: 'rgba(255,255,255,0.3)', mr: 0.5 }}
                             >
-                              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                             </IconButton>
                           </InputAdornment>
                         ),
-                      },
+                      }
                     }}
                   />
                 </>
