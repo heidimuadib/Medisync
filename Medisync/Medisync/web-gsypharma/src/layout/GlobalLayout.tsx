@@ -1,6 +1,6 @@
 import React from 'react';
+import { Box, Container, Typography, Link, Stack } from '@mui/material';
 import { Navbar } from '../components/Navbar';
-import './GlobalLayout.css';
 
 interface GlobalLayoutProps {
   children: React.ReactNode;
@@ -10,31 +10,123 @@ interface GlobalLayoutProps {
 
 export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginClick, onRegisterClick }) => {
   return (
-    <div className="layout-root">
+    <Box sx={{ 
+      minHeight: '100vh', 
+      display: 'flex', 
+      flexDirection: 'column',
+      bgcolor: '#040914' // Matching --bg-primary
+    }}>
       <Navbar onLoginClick={onLoginClick} onRegisterClick={onRegisterClick} />
-      <main className="layout-main">
-        {children}
-      </main>
       
-      <footer className="layout-footer glass-panel">
-        <div className="container footer-content">
-          <div className="footer-brand" style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-            <img src="/gsypharma_logo.png" alt="GSY Pharma Logo" style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'contain' }} />
-            <div>
-              <span className="logo-text glow-text">GSY Pharma</span>
-              <p className="footer-desc">The Future of Healthcare Management</p>
-            </div>
-          </div>
-          <div className="footer-links">
-            <div className="footer-col">
-              <h4>Portals</h4>
-              <a href="#" onClick={(e) => { e.preventDefault(); onLoginClick?.(); }}>Patient Login</a>
-              <a href="#" onClick={(e) => { e.preventDefault(); onLoginClick?.(); }}>Doctor Portal</a>
-              <a href="#" onClick={(e) => { e.preventDefault(); onLoginClick?.(); }}>Staff Dashboard</a>
-            </div>
-          </div>
-        </div>
-      </footer>
-    </div>
+      <Box component="main" sx={{ flex: 1, pt: 0 }}>
+        {children}
+      </Box>
+      
+      <Box component="footer" sx={{
+        mt: 10,
+        pt: 8,
+        pb: 5,
+        bgcolor: 'rgba(12, 19, 45, 0.5)', // --bg-glass-card
+        backdropFilter: 'blur(16px)',
+        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+        borderRadius: '32px 32px 0 0',
+        boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
+      }}>
+        <Container maxWidth="lg">
+          <Stack 
+            direction={{ xs: 'column', md: 'row' }} 
+            spacing={5}
+            sx={{ 
+              justifyContent: 'space-between',
+              alignItems: 'flex-start'
+            }}
+          >
+            {/* Footer Brand */}
+            <Box sx={{ maxWidth: 300 }}>
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
+                <Box 
+                  component="img" 
+                  src="/gsypharma_logo.png" 
+                  alt="GSY Pharma Logo" 
+                  sx={{ width: 40, height: 40, borderRadius: 2, objectFit: 'contain' }} 
+                />
+                <Box>
+                  <Typography variant="h6" sx={{ 
+                    color: 'white', 
+                    fontWeight: 700,
+                    textShadow: '0 0 20px rgba(59, 130, 246, 0.5)' // glow-text
+                  }}>
+                    GSY Pharma
+                  </Typography>
+                </Box>
+              </Stack>
+              <Typography variant="body2" sx={{ color: '#94a3b8', lineHeight: 1.6 }}>
+                The Future of Healthcare Management. Streamlined workflows and modern patient care.
+              </Typography>
+            </Box>
+
+            {/* Footer Links */}
+            <Box>
+              <Typography variant="subtitle1" sx={{ color: 'white', fontWeight: 600, mb: 2.5 }}>
+                Portals
+              </Typography>
+              <Stack spacing={1.5}>
+                {[
+                  { label: 'Patient Login', action: onLoginClick },
+                  { label: 'Doctor Portal', action: onLoginClick },
+                  { label: 'Staff Dashboard', action: onLoginClick }
+                ].map((item) => (
+                  <Link
+                    key={item.label}
+                    component="button"
+                    variant="body2"
+                    onClick={() => item.action?.()}
+                    sx={{ 
+                      color: '#94a3b8', 
+                      textAlign: 'left',
+                      textDecoration: 'none',
+                      transition: 'all 0.2s',
+                      '&:hover': { color: '#3b82f6' }
+                    }}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </Stack>
+            </Box>
+
+            {/* Footer Links - Additional (Optional) */}
+            <Box>
+              <Typography variant="subtitle1" sx={{ color: 'white', fontWeight: 600, mb: 2.5 }}>
+                Legal
+              </Typography>
+              <Stack spacing={1.5}>
+                {['Privacy Policy', 'Terms of Service', 'Cookie Policy'].map((label) => (
+                  <Link
+                    key={label}
+                    href="#"
+                    variant="body2"
+                    sx={{ 
+                      color: '#94a3b8', 
+                      textDecoration: 'none',
+                      '&:hover': { color: 'white' }
+                    }}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </Stack>
+            </Box>
+          </Stack>
+
+          {/* Copyright */}
+          <Box sx={{ mt: 8, pt: 3, borderTop: '1px solid rgba(255, 255, 255, 0.05)', textAlign: 'center' }}>
+            <Typography variant="caption" sx={{ color: '#64748b' }}>
+              © {new Date().getFullYear()} GSY Pharma. All rights reserved.
+            </Typography>
+          </Box>
+        </Container>
+      </Box>
+    </Box>
   );
 };

@@ -377,8 +377,8 @@ export const LandingPage: React.FC = () => {
     <GlobalLayout onLoginClick={openLogin} onRegisterClick={openRegister}>
       {/* ═══════ HERO SECTION ═══════ */}
       <Box sx={{
-        pt: { xs: 20, md: 24 },
-        pb: { xs: 12, md: 20 },
+        pt: { xs: 15, md: 15 },
+        pb: { xs: 10, md: 10 },
         position: 'relative',
         zIndex: 1,
         overflow: 'hidden',
@@ -744,31 +744,31 @@ export const LandingPage: React.FC = () => {
 
           {/* New Portal Links Section */}
           <Box sx={{ mt: 10, pt: 6, borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-             <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '2px', mb: 4 }}>Access Portals</Typography>
-             <Grid container spacing={4} sx={{ justifyContent: 'center' }}>
-                <Grid size={{ xs: 6, md: 3 }}>
-                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Patients</Typography>
-                   <Link href="#" onClick={openLogin} sx={{ color: '#60a5fa', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Sign In</Link>
-                   <Link href="#" onClick={openRegister} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', '&:hover': { color: 'white' } }}>Register</Link>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Doctors</Typography>
-                   <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Clinical Portal</Link>
-                   <Link href="#" sx={{ color: 'rgba(255,255,255,0.3)', textDecoration: 'none', display: 'block', cursor: 'not-allowed' }}>Provider Setup</Link>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Staff</Typography>
-                   <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Admin Terminal</Link>
-                   <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', '&:hover': { color: 'white' } }}>Queue Management</Link>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                   <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Clinic</Typography>
-                   <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.4)', lineHeight: 1.6 }}>
-                      GSY Pharma Clinical Suite<br/>
-                      The Future of Healthcare Management
-                   </Typography>
-                </Grid>
-             </Grid>
+            <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '2px', mb: 4 }}>Access Portals</Typography>
+            <Grid container spacing={4} sx={{ justifyContent: 'center' }}>
+              <Grid size={{ xs: 6, md: 3 }}>
+                <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Patients</Typography>
+                <Link href="#" onClick={openLogin} sx={{ color: '#60a5fa', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Sign In</Link>
+                <Link href="#" onClick={openRegister} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', '&:hover': { color: 'white' } }}>Register</Link>
+              </Grid>
+              <Grid size={{ xs: 6, md: 3 }}>
+                <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Doctors</Typography>
+                <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Clinical Portal</Link>
+                <Link href="#" sx={{ color: 'rgba(255,255,255,0.3)', textDecoration: 'none', display: 'block', cursor: 'not-allowed' }}>Provider Setup</Link>
+              </Grid>
+              <Grid size={{ xs: 6, md: 3 }}>
+                <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Staff</Typography>
+                <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', mb: 1, '&:hover': { color: 'white' } }}>Admin Terminal</Link>
+                <Link href="#" onClick={openLogin} sx={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', display: 'block', '&:hover': { color: 'white' } }}>Queue Management</Link>
+              </Grid>
+              <Grid size={{ xs: 6, md: 3 }}>
+                <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>Clinic</Typography>
+                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.4)', lineHeight: 1.6 }}>
+                  GSY Pharma Clinical Suite<br />
+                  The Future of Healthcare Management
+                </Typography>
+              </Grid>
+            </Grid>
           </Box>
         </Container>
       </Box>
