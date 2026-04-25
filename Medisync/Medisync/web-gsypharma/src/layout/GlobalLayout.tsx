@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Box, Container, Typography, Link, Stack } from '@mui/material';
 import { Navbar } from '../components/Navbar';
+import { LegalModal, type LegalDocType } from '../components/LegalModal';
 
 interface GlobalLayoutProps {
   children: React.ReactNode;
@@ -9,6 +10,14 @@ interface GlobalLayoutProps {
 }
 
 export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginClick, onRegisterClick }) => {
+  const [legalModalOpen, setLegalModalOpen] = useState(false);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocType>(null);
+
+  const openLegalModal = (docType: LegalDocType) => {
+    setActiveLegalDoc(docType);
+    setLegalModalOpen(true);
+  };
+
   return (
     <Box sx={{ 
       minHeight: '100vh', 
@@ -32,7 +41,7 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
         borderRadius: '32px 32px 0 0',
         boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
       }}>
-        <Container maxWidth="lg">
+        <Container maxWidth="xl">
           <Stack 
             direction={{ xs: 'column', md: 'row' }} 
             spacing={5}
@@ -61,7 +70,7 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
                 </Box>
               </Stack>
               <Typography variant="body2" sx={{ color: '#94a3b8', lineHeight: 1.6 }}>
-                The Future of Healthcare Management. Streamlined workflows and modern patient care.
+                Premier healthcare technology provider committed to modernizing clinic management and elevating patient care through secure, innovative digital solutions.
               </Typography>
             </Box>
 
@@ -104,12 +113,15 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
                 {['Privacy Policy', 'Terms of Service', 'Cookie Policy'].map((label) => (
                   <Link
                     key={label}
-                    href="#"
+                    component="button"
                     variant="body2"
+                    onClick={() => openLegalModal(label as LegalDocType)}
                     sx={{ 
                       color: '#94a3b8', 
+                      textAlign: 'left',
                       textDecoration: 'none',
-                      '&:hover': { color: 'white' }
+                      transition: 'all 0.2s',
+                      '&:hover': { color: '#3b82f6' }
                     }}
                   >
                     {label}
@@ -127,6 +139,12 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
           </Box>
         </Container>
       </Box>
+
+      <LegalModal 
+        open={legalModalOpen} 
+        docType={activeLegalDoc} 
+        onClose={() => setLegalModalOpen(false)} 
+      />
     </Box>
   );
 };
