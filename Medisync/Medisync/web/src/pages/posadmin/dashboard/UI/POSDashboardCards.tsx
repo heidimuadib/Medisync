@@ -6,13 +6,14 @@ import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import PeopleIcon from '@mui/icons-material/People';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import InventoryIcon from '@mui/icons-material/Inventory';
+import { formatPHP } from '../../../../services/currencyUtils';
 
 export default function POSDashboardCards({ stats, isSuperadmin }: { stats: any; isSuperadmin?: boolean }) {
   const s = stats || {};
   let cards = [
     { 
       label: "Today's Sales", 
-      value: `₱${Number(s.salesToday || 0).toLocaleString()}`, 
+      value: formatPHP(s.salesToday || 0), 
       icon: <AttachMoneyIcon sx={{ fontSize: 24 }} />, 
       gradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 50%, #15803d 100%)',
       shadow: 'rgba(34, 197, 94, 0.4)',
@@ -36,7 +37,7 @@ export default function POSDashboardCards({ stats, isSuperadmin }: { stats: any;
     },
     { 
       label: 'Avg Sale', 
-      value: `₱${Number(s.avgSaleValue || 0).toFixed(0)}`, 
+      value: formatPHP(s.avgSaleValue || 0), 
       icon: <ShowChartIcon sx={{ fontSize: 24 }} />, 
       gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%)',
       shadow: 'rgba(139, 92, 246, 0.4)',
@@ -44,7 +45,7 @@ export default function POSDashboardCards({ stats, isSuperadmin }: { stats: any;
     },
     { 
       label: "Month Sales", 
-      value: `₱${Number(s.thisMonthSales || 0).toLocaleString()}`, 
+      value: formatPHP(s.thisMonthSales || 0), 
       icon: <CalendarMonthIcon sx={{ fontSize: 24 }} />, 
       gradient: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 50%, #0e7490 100%)',
       shadow: 'rgba(6, 182, 212, 0.4)',

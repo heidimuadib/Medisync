@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Button, Typography, TextField, IconButton, Divider, Paper, Chip, Grid } from '@mui/material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import DeleteIcon from '@mui/icons-material/Close';
@@ -94,8 +95,8 @@ export default function POSScreen() {
                 <Button variant="outlined" size="small" sx={{ minWidth: 36, height: 36, borderRadius: 2, mx: 1 }}>+</Button>
               </Box>
               <Box sx={{ minWidth: 120, textAlign: 'right' }}>
-                <Typography sx={{ fontWeight: 600, fontSize: 18 }}>₱{item.price.toFixed(2)}</Typography>
-                <Typography sx={{ fontWeight: 600, fontSize: 18, color: '#1e293b' }}>₱{(item.qty * item.price).toFixed(2)}</Typography>
+                <Typography sx={{ fontWeight: 600, fontSize: 18 }}>{formatPHP(item.price)}</Typography>
+                <Typography sx={{ fontWeight: 600, fontSize: 18, color: '#1e293b' }}>{formatPHP(item.qty * item.price)}</Typography>
               </Box>
               <IconButton sx={{ ml: 2 }} color="error">
                 <DeleteIcon />
@@ -112,19 +113,19 @@ export default function POSScreen() {
             <Typography sx={{ fontWeight: 600, fontSize: 18, mb: 1 }}>Transaction Summary</Typography>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
               <Typography>Subtotal</Typography>
-              <Typography>₱{subtotal.toFixed(2)}</Typography>
+              <Typography>{formatPHP(subtotal)}</Typography>
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
               <Typography>Discount</Typography>
-              <Typography color="success.main">₱{discount.toFixed(2)}</Typography>
+              <Typography color="success.main">{formatPHP(discount)}</Typography>
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
               <Typography>VAT</Typography>
-              <Typography>₱{vat.toFixed(2)}</Typography>
+              <Typography>{formatPHP(vat)}</Typography>
             </Box>
             <Divider sx={{ my: 1 }} />
             <Typography sx={{ fontWeight: 700, fontSize: 22, color: '#0a3d62', textAlign: 'right', mb: 1 }}>
-              TOTAL AMOUNT DUE: ₱{total.toFixed(2)}
+              TOTAL AMOUNT DUE: {formatPHP(total)}
             </Typography>
           </Paper>
           <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>

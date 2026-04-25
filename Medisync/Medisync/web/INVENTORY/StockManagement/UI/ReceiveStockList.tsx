@@ -14,6 +14,7 @@ import {
   Tooltip,
   CircularProgress,
 } from '@mui/material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import ReceiptIcon from '@mui/icons-material/Receipt';
 
@@ -119,7 +120,7 @@ export default function ReceiveStockList({ items, onViewDetails, loading }: Rece
                   <Chip label={row.item_count} size="small" color="primary" sx={{ fontWeight: 700 }} />
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700, color: '#059669' }}>
-                  ₱{Number(row.total_cost).toFixed(2)}
+                  {formatPHP(row.total_cost)}
                 </TableCell>
                 <TableCell>
                   <Typography variant="body2" sx={{ color: '#64748b' }}>

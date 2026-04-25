@@ -2,8 +2,8 @@ import { google } from "googleapis";
 import readline from "readline";
 
 // Your Google OAuth2 Credentials
-const CLIENT_ID = "926860185031-6j6sh6uqhl63ihh0uev370bcmq38d2ei.apps.googleusercontent.com";
-const CLIENT_SECRET = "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";
+const CLIENT_ID = "926860185031-3s49s8ifpoqc67fb6k61m5a7h9q3nqf0.apps.googleusercontent.com";
+const CLIENT_SECRET = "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";
 const REDIRECT_URI = "http://localhost";
 
 const oauth2Client = new google.auth.OAuth2(

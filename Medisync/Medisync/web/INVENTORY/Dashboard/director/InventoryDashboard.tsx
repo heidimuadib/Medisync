@@ -8,6 +8,7 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import AssignmentLateIcon from '@mui/icons-material/AssignmentLate';
 import ReportProblemIcon from '@mui/icons-material/ReportProblem';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import { useNavigate } from 'react-router-dom';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
 import ActionItemsPanel from '../UI/ActionItemsPanel';
@@ -186,11 +187,11 @@ export default function InventoryDashboard() {
                 <Stack spacing={1} sx={{ position: 'relative', zIndex: 1 }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '0.7rem' }}>Cost Value</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '1rem' }}>₱{(totalValue || 0).toLocaleString()}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '1rem' }}>{formatPHP(totalValue || 0)}</Typography>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '0.7rem' }}>Retail Value</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '1rem' }}>₱{(retailValue || 0).toLocaleString()}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '1rem' }}>{formatPHP(retailValue || 0)}</Typography>
                   </Box>
                 </Stack>
                 <Inventory2Icon sx={{ position: 'absolute', bottom: -10, right: -10, fontSize: 80, opacity: 0.05 }} />

@@ -4,6 +4,7 @@ import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { Product } from '../../../INVENTORY/Products/brain/useProductList';
 import { useSocket } from '../../../src/context/SocketContext';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 interface ProductCardProps {
   product: Product;
@@ -226,6 +227,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
               <Box component="span" sx={{ color: '#64748b', fontWeight: 600 }}>Stock:</Box>{' '}
               <Box component="span" sx={{ color: '#1e293b', fontWeight: 800 }}>{realTimeStock}</Box>
             </Typography>
+
             <Typography
               variant="h5"
               sx={{
@@ -234,7 +236,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
                 fontSize: '1.5rem',
               }}
             >
-              ₱{Number(product.sell_price).toFixed(2)}
+              {formatPHP(product.sell_price)}
             </Typography>
           </Box>
         </Box>

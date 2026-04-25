@@ -4,6 +4,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import BlockIcon from '@mui/icons-material/Block';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { Product } from '../brain/useProductList';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 interface ProductTableProps {
   products: Product[];
@@ -34,7 +35,7 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
             <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.generic_name}</TableCell>
             <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.category}</TableCell>
             <TableCell sx={{ opacity: product.is_active ? 1 : 0.5 }}>{product.subcategory}</TableCell>
-            <TableCell align="right" sx={{ opacity: product.is_active ? 1 : 0.5 }}>₱{Number(product.sell_price).toFixed(2)}</TableCell>
+            <TableCell align="right" sx={{ opacity: product.is_active ? 1 : 0.5 }}>{formatPHP(product.sell_price)}</TableCell>
             <TableCell align="center">
               <Chip
                 label={product.is_active ? 'Active' : 'Inactive'}

@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import ReceiptIcon from '@mui/icons-material/Receipt';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 interface ReceiveStockDetailItem {
   id: string;
@@ -254,11 +255,11 @@ export default function ReceiveStockDetailsModal({
                           <Chip label={item.quantity} size="small" color="primary" />
                         </TableCell>
                         <TableCell align="right">
-                          <Typography variant="body2">₱{Number(item.cost_price).toFixed(2)}</Typography>
+                          <Typography variant="body2">{formatPHP(item.cost_price)}</Typography>
                         </TableCell>
                         <TableCell align="right">
                           <Typography variant="body2" sx={{ fontWeight: 700, color: '#059669' }}>
-                            ₱{Number(item.subtotal || item.quantity * item.cost_price).toFixed(2)}
+                            {formatPHP(item.subtotal || item.quantity * item.cost_price)}
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -283,7 +284,7 @@ export default function ReceiveStockDetailsModal({
                   Total Cost
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669' }}>
-                  ₱{Number(details.receive.total_cost).toFixed(2)}
+                  {formatPHP(details.receive.total_cost)}
                 </Typography>
               </Box>
             </Box>

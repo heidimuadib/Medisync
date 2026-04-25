@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Box, Typography, Button, List, ListItem, ListItemText, IconButton, TextField } from '@mui/material';
 import { ShoppingCart as ShoppingCartIcon, AttachMoney as AttachMoneyIcon, Add as AddIcon, Remove as RemoveIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import { Product } from '../../../INVENTORY/Products/brain/useProductList';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 interface CheckoutPanelProps {
   headerHeight: number;
@@ -248,23 +249,24 @@ export default function CheckoutPanel({ headerHeight, cart, products, total, onC
                     
                     {/* Price */}
                     <Box sx={{ minWidth: 90, textAlign: 'right' }}>
-                  <Typography sx={{ fontWeight: 700, color: '#3b82f6', fontSize: '1.1rem' }}>
-                    ₱{(qty * product.sell_price).toFixed(2)}
-                  </Typography>
-                    </Box>
-                  </Box>
-                </ListItem>
-              );
-            })}
-        </List>
-      </Box>
 
-      {/* Footer */}
-      <Box sx={{ p: 3, borderTop: '1px solid rgba(0, 0, 0, 0.1)', bgcolor: 'rgba(248, 250, 252, 0.95)' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, p: 2, bgcolor: 'rgba(59, 130, 246, 0.1)', borderRadius: 2, border: '1px solid rgba(59, 130, 246, 0.3)' }}>
-          <Typography sx={{ fontWeight: 700, color: '#1e293b', fontSize: '1.15rem' }}>Total Payable</Typography>
-          <Typography sx={{ fontWeight: 800, color: '#3b82f6', fontSize: '1.5rem' }}>₱{total.toFixed(2)}</Typography>
-        </Box>
+                  <Typography sx={{ fontWeight: 700, color: '#3b82f6', fontSize: '1.1rem' }}>
+                    {formatPHP(qty * product.sell_price)}
+                  </Typography>
+                </Box>
+              </Box>
+            </ListItem>
+          );
+        })}
+    </List>
+  </Box>
+
+  {/* Footer */}
+  <Box sx={{ p: 3, borderTop: '1px solid rgba(0, 0, 0, 0.1)', bgcolor: 'rgba(248, 250, 252, 0.95)' }}>
+    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, p: 2, bgcolor: 'rgba(59, 130, 246, 0.1)', borderRadius: 2, border: '1px solid rgba(59, 130, 246, 0.3)' }}>
+      <Typography sx={{ fontWeight: 700, color: '#1e293b', fontSize: '1.15rem' }}>Total Payable</Typography>
+      <Typography sx={{ fontWeight: 800, color: '#3b82f6', fontSize: '1.5rem' }}>{formatPHP(total)}</Typography>
+    </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2, bgcolor: 'rgba(16, 185, 129, 0.1)', borderRadius: 2, border: '1px solid rgba(16, 185, 129, 0.3)', mb: 3 }}>
           <AttachMoneyIcon sx={{ color: '#10b981', mr: 1, fontSize: 24 }} />
           <Typography sx={{ fontWeight: 600, color: '#10b981', fontSize: '1.05rem' }}>Cash Payment Only</Typography>

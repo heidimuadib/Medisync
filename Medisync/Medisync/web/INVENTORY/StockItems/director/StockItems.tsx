@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 import { useSocket } from '../../../src/context/SocketContext';
@@ -463,7 +464,7 @@ export default function StockItems() {
                     </TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 600, color: '#059669' }}>
-                        ₱{Number(r.cost_price).toFixed(2)}
+                        {formatPHP(r.cost_price)}
                       </Typography>
                     </TableCell>
                     <TableCell>

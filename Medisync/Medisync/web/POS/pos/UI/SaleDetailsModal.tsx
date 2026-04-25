@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 
 import api from '../../../src/services/api';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 type SaleItem = {
   id: string;
@@ -93,7 +94,7 @@ export default function SaleDetailsModal({
   };
 
   const formatCurrency = (amount: number) => {
-    return `₱${amount.toFixed(2)}`;
+    return formatPHP(amount);
   };
 
   const getShortId = (id: string) => {

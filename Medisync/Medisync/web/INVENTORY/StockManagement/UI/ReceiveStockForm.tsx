@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, TextField, Button, Grid, Typography, IconButton, Divider, Autocomplete, Popover, MenuItem } from '@mui/material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { ReceiveItemDraft } from '../brain/useReceiveStock';
@@ -200,12 +201,17 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                   <Grid item xs={6} md={2}>
                     <TextField
                       label="Batch No."
-                      value={it.batch_no || ''}
-                      onChange={e => updateItem(idx, { batch_no: e.target.value })}
+                      value="Auto-Generated"
+                      disabled
                       fullWidth
                       size="small"
-                      placeholder="Auto"
-                      FormHelperTextProps={{ sx: { fontSize: '0.7rem' } }}
+                      sx={{
+                        '& .MuiInputBase-input.Mui-disabled': {
+                          WebkitTextFillColor: '#3b82f6',
+                          fontWeight: 700,
+                          bgcolor: 'rgba(59, 130, 246, 0.05)',
+                        }
+                      }}
                     />
                   </Grid>
                   <Grid item xs={12} md={2}>
@@ -272,7 +278,7 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                           Subtotal
                         </Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: '#0c4a6e' }}>
-                          ₱{subtotal.toFixed(2)}
+                          {formatPHP(subtotal)}
                         </Typography>
                       </Box>
                       <IconButton
@@ -312,7 +318,7 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
             Total Cost:
           </Typography>
           <Typography variant="h5" sx={{ fontWeight: 800, color: '#2563eb' }}>
-            ₱{totalCost.toFixed(2)}
+            {formatPHP(totalCost)}
           </Typography>
         </Box>
 

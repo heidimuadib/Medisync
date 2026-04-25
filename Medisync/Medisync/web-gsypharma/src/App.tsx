@@ -17,7 +17,7 @@ import { StaffDashboardScreen } from "./screens/staff/dashboard/StaffDashboardSc
 import { StaffAppointmentScreen } from "./screens/staff/appointment/StaffAppointmentScreen";
 import { StaffQueueScreen } from "./screens/staff/queue/StaffQueueScreen";
 import { StaffVitalsScreen } from "./screens/staff/vitals/StaffVitalsScreen";
-import { StaffProfileManagement as StaffProfileScreen } from "./screens/staff/profile/StaffProfileManagement";
+import { StaffProfileScreen } from "./screens/staff/profile/StaffProfileScreen";
 import { QueueDisplayPage } from "./modules/queueing/pages/QueueDisplayPage";
 import { PatientProfileScreen } from "./screens/patient/profile/PatientProfileScreen";
 import ProfileCompletionScreen from "./screens/auth/ProfileCompletionScreen";

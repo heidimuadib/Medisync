@@ -30,6 +30,7 @@ import {
   Analytics,
   PictureAsPdf,
 } from '@mui/icons-material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import { useAdminReports } from '../brain/useAdminReports';
 import { BarChart as ReChartsBar, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RT, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { exportAdminMISReportToPDF, exportAdminMISReportToCSV } from '../utils/exportUtils';
@@ -284,7 +285,7 @@ export default function AdminInventoryReports() {
                 <Typography variant="caption" sx={{ fontWeight: 700, color: '#94a3b8' }}>{kpi.sub}</Typography>
               </Box>
               <Typography variant="h4" sx={{ fontWeight: 900, color: '#1e293b', mb: 0.5 }}>
-                ₱{Number(kpi.value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {formatPHP(kpi.value)}
               </Typography>
               <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 600 }}>{kpi.label}</Typography>
             </Paper>

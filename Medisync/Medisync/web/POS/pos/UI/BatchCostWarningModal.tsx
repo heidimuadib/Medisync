@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, Grid, TextField, Chip, Alert } from '@mui/material';
 import WarningIcon from '@mui/icons-material/Warning';
 import ErrorIcon from '@mui/icons-material/Error';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 type Issue = {
   productId: string;
@@ -94,57 +95,57 @@ export default function BatchCostWarningModal({ open, onClose, issues, onProceed
                         variant="outlined" 
                       />
                       <Typography sx={{ color: '#64748b', fontSize: '0.9rem', fontWeight: 600 }}>
-                        Current Sell Price: <Box component="span" sx={{ color: '#3b82f6', fontWeight: 700 }}>₱{issue.sellPrice.toFixed(2)}</Box>
+                    Current Sell Price: <Box component="span" sx={{ color: '#3b82f6', fontWeight: 700 }}>{formatPHP(issue.sellPrice)}</Box>
+                  </Typography>
+                </Box>
+              </Box>
+              {issue.hasCostPriceWarning && (
+                <Chip 
+                  icon={<WarningIcon />}
+                  label="Cost > Sell" 
+                  color="error" 
+                  size="small"
+                  sx={{ fontWeight: 700 }}
+                />
+              )}
+            </Box>
+            
+            <Box sx={{ pl: 1, mb: 2 }}>
+              {issue.allocations.map((a, idx) => {
+                const costExceeds = a.costExceedsSell;
+                return (
+                  <Box 
+                    key={idx} 
+                    sx={{ 
+                      display: 'flex', 
+                      gap: 2, 
+                      alignItems: 'center',
+                      mb: 1,
+                      p: 1,
+                      borderRadius: 1,
+                      bgcolor: costExceeds ? 'rgba(239, 68, 68, 0.1)' : 'transparent',
+                      border: costExceeds ? '1px solid rgba(239, 68, 68, 0.3)' : 'none'
+                    }}
+                  >
+                    <Typography sx={{ minWidth: 120, fontWeight: 600 }}>Batch: {a.batchNo || '—'}</Typography>
+                    <Typography sx={{ minWidth: 80 }}>Qty: {a.quantity}</Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Typography sx={{ fontWeight: costExceeds ? 700 : 500, color: costExceeds ? '#ef4444' : '#475569' }}>
+                        Cost: {formatPHP(a.costPrice ?? 0)}
                       </Typography>
+                      {costExceeds && (
+                        <>
+                          <Typography sx={{ color: '#ef4444' }}>→</Typography>
+                          <Typography sx={{ color: '#ef4444', fontWeight: 700 }}>
+                            {formatPHP(Number(a.costPrice ?? 0) - issue.sellPrice)} LOSS
+                          </Typography>
+                        </>
+                      )}
                     </Box>
                   </Box>
-                  {issue.hasCostPriceWarning && (
-                    <Chip 
-                      icon={<WarningIcon />}
-                      label="Cost > Sell" 
-                      color="error" 
-                      size="small"
-                      sx={{ fontWeight: 700 }}
-                    />
-                  )}
-                </Box>
-                
-                <Box sx={{ pl: 1, mb: 2 }}>
-                  {issue.allocations.map((a, idx) => {
-                    const costExceeds = a.costExceedsSell;
-                    return (
-                      <Box 
-                        key={idx} 
-                        sx={{ 
-                          display: 'flex', 
-                          gap: 2, 
-                          alignItems: 'center',
-                          mb: 1,
-                          p: 1,
-                          borderRadius: 1,
-                          bgcolor: costExceeds ? 'rgba(239, 68, 68, 0.1)' : 'transparent',
-                          border: costExceeds ? '1px solid rgba(239, 68, 68, 0.3)' : 'none'
-                        }}
-                      >
-                        <Typography sx={{ minWidth: 120, fontWeight: 600 }}>Batch: {a.batchNo || '—'}</Typography>
-                        <Typography sx={{ minWidth: 80 }}>Qty: {a.quantity}</Typography>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Typography sx={{ fontWeight: costExceeds ? 700 : 500, color: costExceeds ? '#ef4444' : '#475569' }}>
-                            Cost: ₱{Number(a.costPrice ?? 0).toFixed(2)}
-                          </Typography>
-                          {costExceeds && (
-                            <>
-                              <Typography sx={{ color: '#ef4444' }}>→</Typography>
-                              <Typography sx={{ color: '#ef4444', fontWeight: 700 }}>
-                                ₱{(Number(a.costPrice ?? 0) - issue.sellPrice).toFixed(2)} LOSS
-                              </Typography>
-                            </>
-                          )}
-                        </Box>
-                      </Box>
-                    );
-                  })}
-                </Box>
+                );
+              })}
+            </Box>
                 
                 <Box sx={{ mt: 1.5 }}>
                   <TextField

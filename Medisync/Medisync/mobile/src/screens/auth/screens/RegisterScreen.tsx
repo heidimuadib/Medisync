@@ -158,7 +158,7 @@ export default function RegisterScreen() {
 
   const getSubtitle = () => {
     switch (currentStep) {
-      case 'email': return 'Join GSY Pharma today';
+      case 'email': return 'Create your GSY Pharma account';
       case 'verification': return `Enter the 6-digit code sent to ${email}`;
       case 'password': return 'Choose a strong password';
     }

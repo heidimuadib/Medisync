@@ -120,7 +120,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenLayout variant="auth">
+    <ScreenLayout variant="auth" scrollable={false}>
       {/* Logo */}
       <View style={s.logoRow}>
         <GsPharmaLogo size={56} />

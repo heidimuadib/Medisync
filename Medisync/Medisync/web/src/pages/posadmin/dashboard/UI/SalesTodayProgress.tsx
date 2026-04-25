@@ -1,6 +1,7 @@
 import React from 'react';
 import { Paper, CardContent, Typography, Box, LinearProgress } from '@mui/material';
 import FlagIcon from '@mui/icons-material/Flag';
+import { formatPHP } from '../../../../services/currencyUtils';
 
 const DEFAULT_TARGET = 50000;
 
@@ -44,10 +45,10 @@ export default function SalesTodayProgress({ salesToday, dailyTarget }: { salesT
           </Box>
           <Box sx={{ textAlign: 'right' }}>
             <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e293b', fontSize: '1.25rem' }}>
-              ₱{Number(salesToday).toLocaleString()}
+              {formatPHP(salesToday)}
             </Typography>
             <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
-              of ₱{target.toLocaleString()}
+              of {formatPHP(target)}
             </Typography>
           </Box>
         </Box>

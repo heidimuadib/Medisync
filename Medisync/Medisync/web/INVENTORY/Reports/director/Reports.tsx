@@ -31,6 +31,7 @@ import {
   LocalShipping,
   Assignment
 } from '@mui/icons-material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import ReportFilters from '../UI/ReportFilters';
 import ReportVisualization from '../UI/ReportVisualization';
 import ReportTable from '../UI/ReportTable';
@@ -377,7 +378,7 @@ export default function Reports() {
                     </Typography>
                   </Box>
                   <Typography variant="h3" sx={{ fontWeight: 800, mb: 1 }}>
-                    ₱{(kpiData.totalStockValue || 0).toLocaleString()}
+                    {formatPHP(kpiData.totalStockValue || 0)}
                   </Typography>
                   <Typography variant="body2" sx={{ opacity: 0.9 }}>
                     Current inventory value

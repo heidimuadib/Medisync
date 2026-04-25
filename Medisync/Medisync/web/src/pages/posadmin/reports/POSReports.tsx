@@ -61,6 +61,7 @@ import {
 import api from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { exportToPDF, exportToExcel, exportToCSV } from './utils/exportUtils';
+import { formatPHP } from '../../../services/currencyUtils';
 
 type ProductReport = {
   productId: string;
@@ -283,7 +284,7 @@ export default function POSReports() {
     fetchData();
   }, [user, startDate, endDate, timePeriod, productLimit, selectedCashier]);
 
-  const formatCurrency = (amount: number) => `₱${amount.toFixed(2)}`;
+  const formatCurrency = (amount: number) => formatPHP(amount);
 
   const handleRefresh = () => {
     fetchSalesByProduct();
@@ -967,7 +968,7 @@ export default function POSReports() {
                         axisLine={false} 
                         tickLine={false} 
                         tick={{ fill: '#64748b', fontSize: 12 }}
-                        tickFormatter={(value) => `₱${value >= 1000 ? `${(value/1000).toFixed(0)}k` : value}`}
+                        tickFormatter={(value) => formatPHP(value >= 1000 ? `${(value/1000).toFixed(0)}k` : value)}
                       />
                       <Tooltip 
                         contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}

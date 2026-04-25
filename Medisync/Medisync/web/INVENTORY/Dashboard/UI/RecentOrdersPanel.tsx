@@ -3,6 +3,7 @@ import { Box, Paper, Typography, Table, TableBody, TableCell, TableContainer, Ta
 import { useNavigate } from 'react-router-dom';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AddBoxIcon from '@mui/icons-material/AddBox';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import { RecentOrder } from '../brain/useInventoryDashboard';
 
 export default function RecentOrdersPanel({ orders }: { orders: RecentOrder[] }) {
@@ -94,7 +95,7 @@ export default function RecentOrdersPanel({ orders }: { orders: RecentOrder[] })
                     {order.items_count}
                   </TableCell>
                   <TableCell sx={{ fontWeight: 700, color: '#3b82f6', borderBottom: '1px solid #f1f5f9' }} align="right">
-                    ₱{Number(order.total_cost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    {formatPHP(order.total_cost)}
                   </TableCell>
                 </TableRow>
               ))}

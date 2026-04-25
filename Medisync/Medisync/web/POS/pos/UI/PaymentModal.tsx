@@ -1,5 +1,6 @@
 import React from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Typography, Box } from '@mui/material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 export default function PaymentModal({ open, onClose, onSubmit, cart, products, user, isSubmitting }: {
   open: boolean;
@@ -47,7 +48,7 @@ export default function PaymentModal({ open, onClose, onSubmit, cart, products, 
       <DialogTitle>Complete Payment</DialogTitle>
       <DialogContent>
         <Box sx={{ my: 2 }}>
-          <Typography sx={{ mb: 1 }}>Total Due: <b>₱{total.toFixed(2)}</b></Typography>
+          <Typography sx={{ mb: 1 }}>Total Due: <b>{formatPHP(total)}</b></Typography>
           <TextField
             label="Cash Received / Card Ref / GCash Ref"
             fullWidth
@@ -56,7 +57,7 @@ export default function PaymentModal({ open, onClose, onSubmit, cart, products, 
             sx={{ mb: 2 }}
             disabled={isSubmitting}
           />
-          <Typography>Change Due: <b>₱{change.toFixed(2)}</b></Typography>
+          <Typography>Change Due: <b>{formatPHP(change)}</b></Typography>
         </Box>
       </DialogContent>
       <DialogActions>

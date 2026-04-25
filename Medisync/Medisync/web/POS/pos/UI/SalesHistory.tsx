@@ -38,6 +38,7 @@ import api from '../../../src/services/api';
 import { useSocket } from '../../../src/context/SocketContext';
 import { useAuth } from '../../../src/context/AuthContext';
 import SaleDetailsModal from './SaleDetailsModal';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import { 
   exportSalesHistoryToPDF, 
   exportSalesHistoryToExcel, 
@@ -249,7 +250,7 @@ export default function SalesHistory() {
   };
 
   const formatCurrency = (amount: number) => {
-    return `₱${amount.toFixed(2)}`;
+    return formatPHP(amount);
   };
 
   const getShortId = (id: string) => {

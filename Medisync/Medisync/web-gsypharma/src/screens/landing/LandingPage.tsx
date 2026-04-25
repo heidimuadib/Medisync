@@ -6,7 +6,7 @@ import {
   Container, Box, Typography, Button, Paper, Stack, Grid,
   Dialog, DialogContent, TextField, Alert, CircularProgress, Link, IconButton, Chip
 } from '@mui/material';
-import { Activity, Calendar, Users, Shield, Heart, Zap, ArrowRight, X, CheckCircle2, BarChart3, Database } from 'lucide-react';
+import { Activity, Calendar, Users, Shield, Heart, Zap, ArrowRight, X, CheckCircle2, BarChart3, Database, Smartphone } from 'lucide-react';
 import { keyframes } from '@emotion/react';
 import api from '../../api';
 
@@ -483,6 +483,36 @@ export const LandingPage: React.FC = () => {
                   >
                     Sign In
                   </Button>
+                  <Button
+                    variant="outlined"
+                    size="large"
+                    component="a"
+                    href="https://github.com/heidimuadib/GSY-Pharma---APP/releases/latest/download/GSY.Pharma.apk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    startIcon={<Smartphone size={20} />}
+                    sx={{
+                      py: 1.8, px: 4.5,
+                      borderRadius: 8,
+                      fontSize: '1.05rem',
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      color: '#22c55e',
+                      borderColor: 'rgba(34,197,94,0.3)',
+                      bgcolor: 'rgba(34,197,94,0.05)',
+                      backdropFilter: 'blur(10px)',
+                      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                      '&:hover': {
+                        bgcolor: 'rgba(34,197,94,0.15)',
+                        borderColor: 'rgba(34,197,94,0.5)',
+                        color: '#4ade80',
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 8px 32px rgba(34,197,94,0.3)'
+                      }
+                    }}
+                  >
+                    Download App
+                  </Button>
                 </Stack>
 
                 <Box sx={{ mt: 6, display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -679,6 +709,37 @@ export const LandingPage: React.FC = () => {
             }}
           >
             Create Patient Account
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="large"
+            component="a"
+            href="https://github.com/heidimuadib/GSY-Pharma---APP/releases/latest/download/GSY.Pharma.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            startIcon={<Smartphone size={22} />}
+            sx={{
+              py: 2, px: 5,
+              ml: 2,
+              borderRadius: 8,
+              fontSize: '1.1rem',
+              fontWeight: 700,
+              textTransform: 'none',
+              color: '#22c55e',
+              borderColor: 'rgba(34,197,94,0.3)',
+              bgcolor: 'rgba(34,197,94,0.05)',
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                bgcolor: 'rgba(34,197,94,0.15)',
+                borderColor: 'rgba(34,197,94,0.5)',
+                color: '#4ade80',
+                transform: 'translateY(-2px) scale(1.02)',
+                boxShadow: '0 12px 40px rgba(34,197,94,0.3)'
+              }
+            }}
+          >
+            Download Android App
           </Button>
 
           {/* New Portal Links Section */}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardContent, Typography, Table, TableHead, TableRow, TableCell, TableBody, Chip } from '@mui/material';
+import { formatPHP } from '../../../../services/currencyUtils';
 
 export default function RecentTransactionsTable({ transactions }: { transactions: any[] }) {
   return (
@@ -47,7 +48,7 @@ export default function RecentTransactionsTable({ transactions }: { transactions
               >
                 <TableCell sx={{ color: '#64748b', fontWeight: 500, borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>{t.time}</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: '#334155', borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>{(t.products ?? t.product) || '—'}</TableCell>
-                <TableCell sx={{ fontWeight: 800, color: '#0f172a', borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>₱{Number(t.amount || 0).toLocaleString()}</TableCell>
+                <TableCell sx={{ fontWeight: 800, color: '#0f172a', borderBottom: '1px solid rgba(226, 232, 240, 0.6)', fontFamily: "'Outfit', 'Inter', sans-serif" }}>{formatPHP(t.amount || 0)}</TableCell>
                 <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>
                   <Chip
                     label={(t.paymentType || 'CASH').toUpperCase()}

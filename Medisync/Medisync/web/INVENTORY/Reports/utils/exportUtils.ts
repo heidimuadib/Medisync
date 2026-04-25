@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { ReportType } from '../brain/useReports';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 interface ExportData {
   reportType: ReportType;
@@ -168,7 +169,7 @@ export const exportToPDF = ({ reportType, data, dateFrom, dateTo, kpiData }: Exp
       if (col.dataKey.includes('cost') || col.dataKey.includes('value') || 
           col.dataKey.includes('revenue') || col.dataKey.includes('spent') || 
           col.dataKey.includes('Loss')) {
-        value = value ? `₱${parseFloat(value).toLocaleString()}` : '₱0';
+        value = formatPHP(value || 0);
       }
       
       // Format dates
@@ -236,7 +237,7 @@ export const exportToExcel = ({ reportType, data, dateFrom, dateTo, kpiData }: E
     headerRows.push(['Summary']);
     headerRows.push([`Total Products: ${kpiData.totalProducts}`]);
     if (kpiData.totalStockValue !== undefined) {
-      headerRows.push([`Total Stock Value: ₱${kpiData.totalStockValue.toLocaleString()}`]);
+      headerRows.push([`Total Stock Value: ${formatPHP(kpiData.totalStockValue)}`]);
     }
     headerRows.push([`Low Stock Items: ${kpiData.lowStockItems}`]);
     headerRows.push([`Out of Stock Items: ${kpiData.outOfStockItems}`]);
@@ -545,9 +546,9 @@ export const exportAdminMISReportToPDF = (data: any, dateFrom: string, dateTo: s
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   const potentialProfit = data.stats.total_retail_value - data.stats.total_cost_value;
-  doc.text(`Cost Value: ₱${Number(data.stats.total_cost_value).toLocaleString()}`, 14, 60);
-  doc.text(`Retail Value: ₱${Number(data.stats.total_retail_value).toLocaleString()}`, 14, 66);
-  doc.text(`Potential Profit: ₱${Number(potentialProfit).toLocaleString()}`, 14, 72);
+  doc.text(`Cost Value: ${formatPHP(data.stats.total_cost_value)}`, 14, 60);
+  doc.text(`Retail Value: ${formatPHP(data.stats.total_retail_value)}`, 14, 66);
+  doc.text(`Potential Profit: ${formatPHP(potentialProfit)}`, 14, 72);
 
   // 2. Stock Movement
   doc.setFontSize(14);

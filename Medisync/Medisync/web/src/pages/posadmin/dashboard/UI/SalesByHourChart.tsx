@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card, CardContent, Typography } from '@mui/material';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { formatPHP } from '../../../../services/currencyUtils';
 
 export default function SalesByHourChart({ data }: { data: Array<{ hour: number; sales: number }> }) {
   const chartData = (data || [])
@@ -32,8 +33,8 @@ export default function SalesByHourChart({ data }: { data: Array<{ hour: number;
           <BarChart data={chartData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(226, 232, 240, 0.8)" vertical={false} />
             <XAxis dataKey="label" fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
-            <YAxis fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => `₱${v}`} />
-            <Tooltip formatter={(v: any) => [`₱${Number(v || 0).toLocaleString()}`, 'Sales']} contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+            <YAxis fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => formatPHP(v)} />
+            <Tooltip formatter={(v: any) => [formatPHP(v || 0), 'Sales']} contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
             <Bar dataKey="sales" fill="#3b82f6" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>

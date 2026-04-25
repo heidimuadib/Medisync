@@ -18,6 +18,7 @@ import {
   Alert,
 } from '@mui/material';
 import WarningIcon from '@mui/icons-material/Warning';
+import { formatPHP } from '../../../src/services/currencyUtils';
 
 interface BatchMismatchWarning {
   item_index: number;
@@ -134,12 +135,12 @@ export default function BatchMismatchModal({
                   </TableCell>
                   <TableCell align="right">
                     <Typography variant="body2" color="text.secondary">
-                      ₱{warning.existing_cost.toFixed(2)}
+                      {formatPHP(warning.existing_cost)}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
                     <Typography variant="body2" fontWeight={600} color="primary">
-                      ₱{warning.new_cost.toFixed(2)}
+                      {formatPHP(warning.new_cost)}
                     </Typography>
                   </TableCell>
                   <TableCell>

@@ -41,6 +41,7 @@ import api from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import SaleDetailsModal from '../../../../POS/pos/UI/SaleDetailsModal';
 import SalesTrendsChart from '../dashboard/UI/SalesTrendsChart';
+import { formatPHP } from '../../../services/currencyUtils';
 import InventoryIcon from '@mui/icons-material/Inventory';
 import { 
   exportSalesHistoryToPDF, 
@@ -366,7 +367,7 @@ export default function POSSales() {
   };
 
   const formatCurrency = (amount: number) => {
-    return `₱${amount.toFixed(2)}`;
+    return formatPHP(amount);
   };
 
   const getShortId = (id: string) => {

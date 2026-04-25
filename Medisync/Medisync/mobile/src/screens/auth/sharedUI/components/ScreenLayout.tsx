@@ -7,11 +7,13 @@ import { HeartPulse, Pill, Syringe, Stethoscope } from 'lucide-react-native';
 interface ScreenLayoutProps extends ViewProps {
   children: React.ReactNode;
   variant?: 'auth' | 'form' | 'content';
+  scrollable?: boolean;
 }
 
 export default function ScreenLayout({
   children,
   variant = 'auth',
+  scrollable = true,
   style,
   ...props
 }: ScreenLayoutProps) {
@@ -19,6 +21,32 @@ export default function ScreenLayout({
   const bgColors = variant === 'auth'
     ? ['#EFF6FF', '#DBEAFE', '#E0E7FF'] as const
     : ['#F9FAFB', '#F3F4F6', '#F9FAFB'] as const;
+
+  const renderContent = () => {
+    const content = variant !== 'content' ? (
+      <View style={styles.mobileCard}>
+        {children}
+      </View>
+    ) : children;
+
+    if (scrollable) {
+      return (
+        <ScrollView
+          contentContainerStyle={styles.mobileScrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {content}
+        </ScrollView>
+      );
+    }
+
+    return (
+      <View style={[styles.mobileScrollContent, { flex: 1 }]}>
+        {content}
+      </View>
+    );
+  };
 
   return (
     <LinearGradient
@@ -35,17 +63,7 @@ export default function ScreenLayout({
           {/* @ts-ignore */}
           <Pill color="rgba(37,99,235,0.03)" size={120} style={{ position: 'absolute', bottom: 40, left: -30, transform: [{ rotate: '-20deg' }] }} />
         </View>
-        <ScrollView
-          contentContainerStyle={styles.mobileScrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {variant !== 'content' ? (
-            <View style={styles.mobileCard}>
-              {children}
-            </View>
-          ) : children}
-        </ScrollView>
+        {renderContent()}
       </SafeAreaView>
     </LinearGradient>
   );

@@ -26,6 +26,7 @@ import {
   FilterList,
   Download
 } from '@mui/icons-material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import { ReportType } from '../brain/useReports';
 
 interface ReportTableProps {
@@ -225,14 +226,14 @@ const ReportTable: React.FC<ReportTableProps> = ({
       case 'estimatedLoss':
         return (
           <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>
-            ₱{Number(value).toLocaleString()}
+            {formatPHP(value)}
           </Typography>
         );
 
       case 'unitCost':
         return (
           <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>
-            ₱{Number(value).toFixed(2)}
+            {formatPHP(value)}
           </Typography>
         );
 

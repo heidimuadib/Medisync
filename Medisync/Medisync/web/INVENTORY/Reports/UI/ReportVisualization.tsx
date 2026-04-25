@@ -9,6 +9,7 @@ import {
   Chip,
   Tooltip
 } from '@mui/material';
+import { formatPHP } from '../../../src/services/currencyUtils';
 import {
   TrendingUp,
   TrendingDown,
@@ -149,7 +150,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
               {item.month}
             </Typography>
             <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.75rem' }}>
-              ₱{(item.value / 1000).toFixed(0)}k
+              {formatPHP(item.value)}
             </Typography>
           </Box>
         ))}

@@ -38,11 +38,25 @@ const Stack = createNativeStackNavigator();
 export default function RootNavigator() {
   const { isAuthenticated, user, isInitializing } = useAuth();
   const [hasSeenProfileCompletion, setHasSeenProfileCompletion] = useState<boolean | null>(null);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
 
   // Reset flag whenever user changes
   useEffect(() => {
     setHasSeenProfileCompletion(null);
   }, [user?.id]);
+
+  // Load app launch / onboarding status
+  useEffect(() => {
+    const checkOnboardingStatus = async () => {
+      try {
+        const seen = await AsyncStorage.getItem('has_seen_onboarding');
+        setHasSeenOnboarding(seen === 'true');
+      } catch (error) {
+        setHasSeenOnboarding(false);
+      }
+    };
+    checkOnboardingStatus();
+  }, []);
 
   // Only load flag when authenticated and user?.id exists
   useEffect(() => {
@@ -62,8 +76,9 @@ export default function RootNavigator() {
 
   // Block navigation render only for:
   // - initializing
+  // - waiting for onboarding check
   // - or if authenticated and either user/flag missing
-  if (isInitializing || (isAuthenticated && (!user || hasSeenProfileCompletion === null))) {
+  if (isInitializing || hasSeenOnboarding === null || (isAuthenticated && (!user || hasSeenProfileCompletion === null))) {
     return <LoadingScreen />;
   }
 
@@ -72,7 +87,9 @@ export default function RootNavigator() {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <>
-            <Stack.Screen name="GetStarted" component={GetStartedScreen} />
+            {!hasSeenOnboarding && (
+              <Stack.Screen name="GetStarted" component={GetStartedScreen} />
+            )}
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="Register" component={RegisterScreen} />
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />

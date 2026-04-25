@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { formatPHP } from '../../../../services/currencyUtils';
 
 export interface SaleRecord {
   id: string;
@@ -112,15 +113,15 @@ export const exportToPDF = (data: ExportData) => {
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
   doc.text('Summary', 14, startY);
-  
+
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   startY += 6;
-  doc.text(`Total Sales: PHP ${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
+  doc.text(`Total Sales: ${formatPHP(data.summaryStats.totalRevenue)}`, 14, startY);
   
   if (data.isAdmin) {
     startY += 5;
-    doc.text(`Gross Profit: PHP ${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
+    doc.text(`Gross Profit: ${formatPHP(data.summaryStats.totalProfit)}`, 14, startY);
     startY += 5;
     doc.text(`Overall Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`, 14, startY);
   }
@@ -130,7 +131,7 @@ export const exportToPDF = (data: ExportData) => {
   startY += 5;
   doc.text(`Items Sold: ${data.summaryStats.totalQuantity.toLocaleString()}`, 14, startY);
   startY += 5;
-  doc.text(`Average Ticket: PHP ${data.summaryStats.avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 14, startY);
+  doc.text(`Average Ticket: ${formatPHP(data.summaryStats.avgTicket)}`, 14, startY);
   startY += 8;
   
   // Add products table
@@ -156,8 +157,8 @@ export const exportToPDF = (data: ExportData) => {
     category: p.category,
     timesSold: p.timesSold,
     totalQuantity: p.totalQuantity,
-    totalRevenue: `₱${p.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-    totalProfit: `₱${p.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    totalRevenue: formatPHP(p.totalRevenue),
+    totalProfit: formatPHP(p.totalProfit),
   }));
   
   autoTable(doc, {
@@ -196,8 +197,8 @@ export const exportToPDF = (data: ExportData) => {
     const periodData = data.timePeriods.slice(0, 10).map(p => ({
       periodLabel: p.periodLabel,
       transactionCount: p.transactionCount,
-      totalRevenue: `₱${p.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      avgTransactionValue: `₱${p.avgTransactionValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      totalRevenue: formatPHP(p.totalRevenue),
+      avgTransactionValue: formatPHP(p.avgTransactionValue),
     }));
     
     autoTable(doc, {
@@ -248,16 +249,16 @@ export const exportToExcel = (data: ExportData) => {
   
   // Add summary
   headerRows.push(['Summary']);
-  headerRows.push([`Total Sales: ₱${data.summaryStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+  headerRows.push([`Total Sales: ${formatPHP(data.summaryStats.totalRevenue)}`]);
   
   if (data.isAdmin) {
-    headerRows.push([`Gross Profit: ₱${data.summaryStats.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+    headerRows.push([`Gross Profit: ${formatPHP(data.summaryStats.totalProfit)}`]);
     headerRows.push([`Gross Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`]);
   }
   
   headerRows.push([`Total Transactions: ${data.summaryStats.totalTransactions.toLocaleString()}`]);
   headerRows.push([`Items Sold: ${data.summaryStats.totalQuantity.toLocaleString()}`]);
-  headerRows.push([`Average Ticket: ₱${data.summaryStats.avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+  headerRows.push([`Average Ticket: ${formatPHP(data.summaryStats.avgTicket)}`]);
   headerRows.push([]);
   
   // Add products section
@@ -445,7 +446,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
   doc.setFont('helvetica', 'normal');
   doc.text(`Total Sales:`, 20, 78);
   doc.setFont('helvetica', 'bold');
-  doc.text(`PHP ${totalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 55, 78);
+  doc.text(formatPHP(totalSales), 55, 78);
   
   doc.setFont('helvetica', 'normal');
   doc.text(`Transactions:`, 20, 84);
@@ -460,7 +461,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
   doc.setFont('helvetica', 'normal');
   doc.text(`Avg Ticket:`, 110, 84);
   doc.setFont('helvetica', 'bold');
-  doc.text(`PHP ${avgTicket.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 140, 84);
+  doc.text(formatPHP(avgTicket), 140, 84);
 
   // Transactions Table
   doc.setTextColor(50, 50, 50);
@@ -483,7 +484,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
     cashierName: s.cashierName,
     items: s.items?.map(item => `${item.productName} (x${item.quantity})`).join(', ') || 'N/A',
     paymentType: s.paymentType.toUpperCase(),
-    totalAmount: `PHP ${s.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    totalAmount: formatPHP(s.totalAmount),
   }));
 
   autoTable(doc, {
