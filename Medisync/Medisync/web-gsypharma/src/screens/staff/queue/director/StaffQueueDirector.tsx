@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Grid, CircularProgress, useTheme, Typography, alpha, styled } from '@mui/material';
-import { AlertCircle, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useStaffQueue } from '../brain/useStaffQueue';
 import { StaffQueueHeader } from '../UI/StaffQueueHeader';
 import { StaffQueueStats } from '../UI/StaffQueueStats';

@@ -60,7 +60,7 @@ interface VitalsFieldProps {
 }
 
 const VitalsField: React.FC<VitalsFieldProps> = React.memo(({
-  label, field, placeholder, hint, icon, status, value, unit, onChange, isDark, readOnly
+  label, field, placeholder, hint, icon, status, value, unit, onChange, readOnly
 }) => {
 
   return (
@@ -109,9 +109,9 @@ const VitalsField: React.FC<VitalsFieldProps> = React.memo(({
         transition: 'all 0.3s ease'
       }}>
         {status.label !== '--' && (
-          <Box sx={{ 
-            width: 6, height: 6, borderRadius: '50%', 
-            bgcolor: 'currentColor', flexShrink: 0 
+          <Box sx={{
+            width: 6, height: 6, borderRadius: '50%',
+            bgcolor: 'currentColor', flexShrink: 0
           }} />
         )}
         {hint}
@@ -152,7 +152,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
 
   // Calculate Progress
   const requiredFields = ['bp', 'hr', 'temp', 'rr', 'spo2'];
-  const filledFields = requiredFields.filter(f => !!(form as any)[f]).length;
+  const filledFields = requiredFields.filter(field => !!(form as any)[field]).length;
   const progress = (filledFields / requiredFields.length) * 100;
 
   const handleBPChange = (val: string) => {
@@ -230,7 +230,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               hint={bpStatus.label !== '--' ? `Status: ${bpStatus.label}` : "Normal: 90–120 / 60–80"}
               icon={<BloodtypeIcon sx={{ fontSize: 16 }} />}
               status={bpStatus} value={form.bp}
-              onChange={(f, v) => handleBPChange(v)}
+              onChange={(_f, v) => handleBPChange(v)}
               isDark={isDark}
             />
           </Grid>

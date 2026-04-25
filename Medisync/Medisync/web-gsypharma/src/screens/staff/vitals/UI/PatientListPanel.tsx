@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import {
   Box, Typography, TextField, Avatar, List, ListItemButton, Skeleton, Stack,
-  InputAdornment, Divider, Select, MenuItem, FormControl, Badge
+  InputAdornment, Divider, Badge
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CircleIcon from '@mui/icons-material/FiberManualRecord';
@@ -117,7 +117,7 @@ const ListSkeleton: React.FC = () => (
 
 export const PatientListPanel: React.FC<Props> = React.memo(({
   patients, selectedId, onSelect, search, onSearchChange,
-  filter, onFilterChange, loading, isDark
+  loading, isDark
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
 

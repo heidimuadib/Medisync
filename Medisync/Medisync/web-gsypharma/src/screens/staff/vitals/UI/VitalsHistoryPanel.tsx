@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Box, Typography, Stack, Skeleton, Chip, Divider,
-  Select, MenuItem, FormControl, Collapse, IconButton
+  Select, MenuItem, FormControl, Collapse
 } from '@mui/material';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import ThermostatIcon from '@mui/icons-material/Thermostat';
