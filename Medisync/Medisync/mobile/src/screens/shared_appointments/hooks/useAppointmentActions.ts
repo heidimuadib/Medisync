@@ -137,7 +137,7 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
             return await appointmentService.rescheduleAppointment(appointmentId, newDate, newTime);
           case UserRole.STAFF:
             // Staff might be able to reschedule on behalf of patients
-            return await appointmentService.rescheduleStaffAppointment(appointmentId, newDate);
+            return await appointmentService.rescheduleAppointment(appointmentId, newDate, newTime);
           default:
             throw new Error('Cannot reschedule appointment with current role');
         }

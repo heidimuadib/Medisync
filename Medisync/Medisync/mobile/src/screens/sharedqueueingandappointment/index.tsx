@@ -121,6 +121,7 @@ export interface PatientInfoStepperProps {
   onPatientInfoCollected?: (patientData: any) => void;
   onNavigateToQueue?: (doctor?: any, patientInfo?: any) => void; // For queue mode: navigate to patient queue screen after joining with selected doctor and patient info
   initialStep?: 'email' | 'emailConfirmation' | 'searchMatches' | 'patientType' | 'forms' | 'booking' | 'dependentSelection';
+  rescheduleData?: any;
 }
 
 interface PatientInfo {
@@ -349,7 +350,7 @@ const DatePickerModal = ({
   );
 };
 
-const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, onSuccess, onClose, onPatientInfoCollected, onNavigateToQueue, initialStep }) => {
+const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, onSuccess, onClose, onPatientInfoCollected, onNavigateToQueue, initialStep, rescheduleData }) => {
   const insets = useSafeAreaInsets();
   // Core state management
   const [createStep, setCreateStep] = useState<'email' | 'emailConfirmation' | 'searchMatches' | 'patientType' | 'forms' | 'booking' | 'dependentSelection'>(initialStep || 'email');
@@ -359,8 +360,68 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
     if (visible && !prevVisibleRef.current && initialStep) {
       setCreateStep(initialStep);
     }
+    
+    // Handle Reschedule Data Pre-filling
+    if (visible && !prevVisibleRef.current && rescheduleData) {
+      const patient = rescheduleData.patient || {};
+      const doctor = rescheduleData.doctor || {};
+      
+      const pFN = patient.firstName || patient.first_name || '';
+      const pLN = patient.lastName || patient.last_name || '';
+      const pEmail = patient.email || '';
+      const pPhone = patient.phone || patient.phone_number || '';
+      const pDOB = patient.date_of_birth || patient.dateOfBirth || '';
+      const pGender = patient.gender || '';
+      const pAddress = patient.address || '';
+      const pRelationship = (patient.relationship_to_user || patient.relationshipToUser || 'SELF').toUpperCase();
+      
+      setPatientEmail(pEmail);
+      setPatientFirstName(pFN);
+      setPatientLastName(pLN);
+      setPatientPhone(pPhone);
+      setPatientBirthdate(pDOB);
+      setPatientGender(pGender);
+      setPatientAddress(pAddress);
+      setEmailExists(!!pEmail);
+      
+      if (pRelationship === 'SELF') {
+        setAppointmentTarget('SELF');
+        setPrimaryFirstName(pFN);
+        setPrimaryLastName(pLN);
+        setPrimaryPhone(pPhone);
+        setPrimaryDOB(pDOB);
+        setPrimaryGender(pGender);
+        setPrimaryAddress(pAddress);
+      } else {
+        setAppointmentTarget('DEPENDENT');
+        setDepFirstName(pFN);
+        setDepLastName(pLN);
+        setDepPhone(pPhone);
+        setDepDOB(pDOB);
+        setDepGender(pGender);
+        setDepAddress(pAddress);
+        setDepRelationship(pRelationship);
+        setSelectedDependentId(patient.id);
+        
+        // Try to pre-fill primary info if available
+        if (patient.primaryUserFirstName || patient.primary_user_first_name) {
+          setPrimaryFirstName(patient.primaryUserFirstName || patient.primary_user_first_name);
+          setPrimaryLastName(patient.primaryUserLastName || patient.primary_user_last_name);
+        }
+      }
+      
+      if (doctor.id || doctor.userId) {
+        setSelectedDoctor(doctor);
+      }
+
+      // Important: set the ref so BookingFlow knows which existing patient we're using
+      lastFetchedPatientRef.current = patient;
+      
+      setCreateStep('booking');
+    }
+    
     prevVisibleRef.current = visible;
-  }, [visible, initialStep]);
+  }, [visible, initialStep, rescheduleData]);
   const [patientEmail, setPatientEmail] = useState('');
   const [patientFirstName, setPatientFirstName] = useState('');
   const [patientMiddleName, setPatientMiddleName] = useState('');
@@ -1036,6 +1097,21 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
       case 'booking':
         if (mode === 'appointment') {
           const getPatientInfo = () => {
+            if (rescheduleData) {
+              const p = rescheduleData.patient || {};
+              return {
+                email: p.email || patientEmail,
+                firstName: p.firstName || p.first_name || patientFirstName || primaryFirstName || depFirstName,
+                middleName: p.middleName || p.middle_name || patientMiddleName || primaryMiddleName || depMiddleName,
+                lastName: p.lastName || p.last_name || patientLastName || primaryLastName || depLastName,
+                phone: p.phone || p.phone_number || patientPhone || primaryPhone || depPhone,
+                address: p.address || patientAddress || primaryAddress || depAddress,
+                gender: p.gender || patientGender || primaryGender || depGender,
+                dateOfBirth: p.date_of_birth || p.dateOfBirth || patientBirthdate || primaryDOB || depDOB,
+                id: p.id || selectedDependentId,
+                relationship: p.relationship_to_user || p.relationshipToUser || depRelationship,
+              };
+            }
             if (appointmentTarget === 'SELF') {
               if (emailExists) {
                 return {

@@ -94,6 +94,6 @@ export {
   // Component aliases to avoid conflicts
   AppointmentStats as AppointmentStatsComponent,
   AppointmentFilters as AppointmentFiltersComponent,
-  AppointmentDetailsModal,
-  RescheduleModal
+  BookingSuccessPopup as PatientBookingSuccessPopup,
+  AppointmentDetailsModal
 } from './ui';

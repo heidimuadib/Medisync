@@ -8,10 +8,9 @@ export {
   FloatingAppointmentAction,
   AppointmentTabs,
   Stepper,
-  AppointmentSuccessModal as BookingSuccessPopup,
+  BookingSuccessPopup,
   DateTimePicker,
-  DoctorPicker,
-  RescheduleModal
+  DoctorPicker
 } from './shared';
 
 export {
@@ -33,3 +32,7 @@ export {
   StepSuccess
 } from './patient';
 
+// Re-export patient components with aliases to avoid conflicts with shared
+export { 
+  BookingSuccessPopup as PatientBookingSuccessPopup
+} from './patient';

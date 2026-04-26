@@ -366,12 +366,11 @@ export const rescheduleAppointment = async (req: Request, res: Response) => {
   try {
     const patientUserId = (req as any).user.id;
     const { id } = req.params;
-    const { newDate, appointmentDate } = req.body;
-    const targetDate = newDate || appointmentDate;
+    const { newDate } = req.body;
     
-    if (!targetDate) return res.status(400).json({ message: 'New date is required' });
+    if (!newDate) return res.status(400).json({ message: 'New date is required' });
 
-    const result = await patientService.reschedulePatientAppointment(patientUserId, id, targetDate);
+    const result = await patientService.reschedulePatientAppointment(patientUserId, id, newDate);
     
     // Notify staff via socket
     try {

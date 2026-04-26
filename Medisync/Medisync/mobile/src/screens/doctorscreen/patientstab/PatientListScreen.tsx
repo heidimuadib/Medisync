@@ -43,14 +43,21 @@ export default function PatientListScreen() {
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
   const [showRecordDetailsModal, setShowRecordDetailsModal] = useState(false);
 
+  // Local state for immediate input feedback
+  const [searchInput, setSearchInput] = useState('');
+  // Debounced search query for heavy filtering logic
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const accountRole = user?.role === 'STAFF' ? 'staff' : 'doctor';
   const {
     patients,
     loading,
     loadingMore,
     hasMore,
-    getFilteredPatients,
+    isSearching,
     loadMore,
+    searchPatients,
     onRefresh: refreshPatients,
   } = usePatients({ mode: accountRole });
   const {
@@ -67,7 +74,14 @@ export default function PatientListScreen() {
     saveRecord,
   } = useMedicalRecords(selectedPatient?.id);
 
-  const filteredPatients = useMemo(() => getFilteredPatients(searchQuery), [patients, searchQuery, getFilteredPatients]);
+  // Effect to trigger server-side search when debounced query changes
+  useEffect(() => {
+    if (selectedPatient) return; // Don't search patients if viewing a specific patient's records
+    searchPatients(debouncedQuery);
+  }, [debouncedQuery, searchPatients, !!selectedPatient]);
+
+  // Use the patients returned by the hook (either all or searched)
+  const filteredPatients = patients;
 
   const handleVitalsPress = useCallback((patient: Patient) => {
     if (user?.role === 'STAFF') {
@@ -76,8 +90,21 @@ export default function PatientListScreen() {
   }, [navigation, user]);
 
   const handleSearchChange = (text: string) => {
-    setSearchQuery(text);
+    setSearchInput(text);
+
+    // Clear existing timeout
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+
+    // Set new timeout for debouncing (300ms)
+    searchTimeoutRef.current = setTimeout(() => {
+      setDebouncedQuery(text);
+    }, 300);
   };
+
+  // Sync searchQuery with debouncedQuery for useMemo filters
+  const searchQueryForFilters = debouncedQuery;
 
   const handleAddRecord = async (recordData: any, files: any[]) => {
     if (!selectedPatient) {
@@ -115,16 +142,17 @@ export default function PatientListScreen() {
     // Only doctors navigate to the history list
     if (user?.role === 'DOCTOR') {
       setSelectedPatient(patient);
-      setSearchQuery('');
+      setSearchInput('');
+      setDebouncedQuery('');
     }
   }, [user?.role]);
 
   const filteredRecords = useMemo(() => {
-    if (!searchQuery.trim()) return medicalRecords;
-    const query = searchQuery.toLowerCase();
+    if (!searchQueryForFilters.trim()) return medicalRecords;
+    const query = searchQueryForFilters.toLowerCase();
     return medicalRecords.filter(record => {
-      const icdMatches = record.diagnosis_icd_codes?.some(icd => 
-        (icd.code || '').toLowerCase().includes(query) || 
+      const icdMatches = record.diagnosis_icd_codes?.some(icd =>
+        (icd.code || '').toLowerCase().includes(query) ||
         (icd.description || '').toLowerCase().includes(query)
       );
 
@@ -152,7 +180,7 @@ export default function PatientListScreen() {
   // Group records by Case (Threading)
   const groupedRecords = useMemo(() => {
     const groups: Record<string, MedicalRecord[]> = {};
-    
+
     // Process filtered records to preserve search functionality
     filteredRecords.forEach(record => {
       // Find the 'Root' ID of the case
@@ -160,9 +188,9 @@ export default function PatientListScreen() {
       if (!groups[caseId]) groups[caseId] = [];
       groups[caseId].push(record);
     });
-    
+
     // Sort groups by the date of the LATEST entry in each group
-    return Object.values(groups).sort((a,b) => {
+    return Object.values(groups).sort((a, b) => {
       const dateA = new Date(a[0].visit_date).getTime();
       const dateB = new Date(b[0].visit_date).getTime();
       return dateB - dateA;
@@ -229,10 +257,15 @@ export default function PatientListScreen() {
                 <View style={styles.headerContent}>
                   <Text style={styles.headerTitle}>Patients</Text>
                   <Text style={styles.headerSubtitle}>
-                    {user?.role === 'DOCTOR' ? 'Select a patient to view their medical records' : 'Select a patient to view their vitals'}
+                    {user?.role === 'DOCTOR' ? 'Search patient to view their medical records' : 'Search patient to view their vitals'}
                   </Text>
                 </View>
               </View>
+              {isSearching && (
+                <View style={styles.searchLoader}>
+                  <ActivityIndicator size="small" color="#3b82f6" />
+                </View>
+              )}
             </View>
 
             <View style={styles.searchContainer}>
@@ -241,7 +274,7 @@ export default function PatientListScreen() {
                 <TextInput
                   style={styles.searchInput}
                   placeholder="Search patients by name, email, or phone..."
-                  value={searchQuery}
+                  value={searchInput}
                   onChangeText={handleSearchChange}
                   placeholderTextColor="#94a3b8"
                 />
@@ -258,7 +291,7 @@ export default function PatientListScreen() {
                 <Text style={styles.emptyStateIcon}>👥</Text>
                 <Text style={styles.emptyStateTitle}>No Patients Found</Text>
                 <Text style={styles.emptyStateText}>
-                  {searchQuery ? 'No patients match your search.' : 'No patients available.'}
+                  {searchInput ? 'No patients match your search.' : 'No patients available.'}
                 </Text>
               </View>
             ) : (
@@ -308,7 +341,8 @@ export default function PatientListScreen() {
                     onPress={() => {
                       // Direct synchronous state update for instant UI response
                       setSelectedPatient(null);
-                      setSearchQuery('');
+                      setSearchInput('');
+                      setDebouncedQuery('');
                     }}
                     activeOpacity={0.7}
                   >
@@ -342,7 +376,7 @@ export default function PatientListScreen() {
                   <TextInput
                     style={styles.searchInput}
                     placeholder="Search medical records..."
-                    value={searchQuery}
+                    value={searchInput}
                     onChangeText={handleSearchChange}
                     placeholderTextColor="#94a3b8"
                   />
@@ -394,9 +428,9 @@ export default function PatientListScreen() {
                         <Text style={styles.emptyStateIcon}>📋</Text>
                         <Text style={styles.emptyStateTitle}>No Medical Records</Text>
                         <Text style={styles.emptyStateText}>
-                          {searchQuery ? 'No records match your search.' : 'No medical records found for this patient.'}
+                          {searchInput ? 'No records match your search.' : 'No medical records found for this patient.'}
                         </Text>
-                        {!searchQuery && user?.role === 'DOCTOR' && (
+                        {!searchInput && user?.role === 'DOCTOR' && (
                           <TouchableOpacity
                             style={styles.emptyStateButton}
                             onPress={() => {
@@ -709,3 +743,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 });
+
+function useEffect(arg0: () => void, arg1: (string | boolean | ((query: string) => Promise<void>))[]) {
+  throw new Error('Function not implemented.');
+}
+

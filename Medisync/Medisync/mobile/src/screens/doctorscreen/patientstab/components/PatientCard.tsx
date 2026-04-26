@@ -14,7 +14,7 @@ interface PatientCardProps {
   onVitalsPress?: (patient: Patient) => void;
 }
 
-export default function PatientCard({ patient, onPress, onDetailsPress, onMedicalRecordsPress, onVitalsPress }: PatientCardProps) {
+export default React.memo(function PatientCard({ patient, onPress, onDetailsPress, onMedicalRecordsPress, onVitalsPress }: PatientCardProps) {
   // Prefetch vitals in background as soon as card renders
   // This makes the details modal "instant" as data is ready before you click.
   React.useEffect(() => {
@@ -167,7 +167,7 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
       )}
     </TouchableOpacity>
   );
-}
+});
 
 const styles = StyleSheet.create({
   patientCard: {

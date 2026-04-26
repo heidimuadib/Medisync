@@ -4,7 +4,6 @@ import {
   getAllPatientsForStaff,
   getAllQueueData,
   updateAppointmentStatus,
-  rescheduleAppointmentByStaff,
   createAppointmentByStaff,
   addPatientToQueue,
   markPatientAsArrived,
@@ -38,7 +37,6 @@ router.post('/queue/:queueEntryId/skip', protect, skipPatient);
 router.post('/queue/:queueEntryId/start-consultation', protect, startConsultation);
 router.post('/queue/:queueEntryId/rejoin', protect, rejoinQueue);
 router.patch('/appointments/:id', protect, updateAppointmentStatus);
-router.patch('/appointments/:id/reschedule', protect, rescheduleAppointmentByStaff);
 
 // Patient vitals (staff)
 router.post('/patients/:patientId/vitals', protect, createPatientVitalsByStaff);

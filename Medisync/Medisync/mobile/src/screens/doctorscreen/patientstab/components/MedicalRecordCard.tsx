@@ -19,7 +19,7 @@ interface MedicalRecordCardProps {
   onDocumentPress?: (documentUrl: string) => void;
 }
 
-export default function MedicalRecordCard({ record, patient, onPress, onDocumentPress }: MedicalRecordCardProps) {
+const MedicalRecordCard: React.FC<MedicalRecordCardProps> = ({ record, patient, onPress, onDocumentPress }) => {
   const displayDate = formatDate(record.visit_date);
   const visitTime = useMemo(() => {
     if (!record.visit_date) return null;
@@ -337,3 +337,4 @@ const styles = StyleSheet.create({
   },
 });
 
+export default React.memo(MedicalRecordCard);
