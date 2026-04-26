@@ -969,7 +969,6 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
         mr.plan_medications as treatment_prescription,
         mr.plan_diagnostics as lab_requests,
         mr.plan_notes as notes,
-        mr.document_url,
         mr.created_at,
         mr.updated_at,
         mr.case_id as parent_record_id,
