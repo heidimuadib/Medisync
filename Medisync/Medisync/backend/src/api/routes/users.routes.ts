@@ -288,7 +288,7 @@ router.get('/staff', protect, async (req: any, res: any) => {
     const maxLimit = Math.min(Number(limit), 100);
 
     let query = `
-      SELECT 
+      SELECT DISTINCT ON (u.id)
         u.id as id,
         u.email,
         u.profile_picture_url,
@@ -324,14 +324,14 @@ router.get('/staff', protect, async (req: any, res: any) => {
       queryParams.push(`%${search.trim()}%`);
     }
 
-    query += ` ORDER BY s.first_name, s.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    query += ` ORDER BY u.id, s.first_name, s.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
     queryParams.push(maxLimit, offset);
 
     const { rows } = await pool.query(query, queryParams);
 
     // Get total count
     let countQuery = `
-      SELECT COUNT(*) as total
+      SELECT COUNT(DISTINCT u.id) as total
       FROM users u
       JOIN staff s ON u.id = s.user_id
       WHERE u.role = 'STAFF' AND u.is_active = true
@@ -496,7 +496,7 @@ router.get('/patients', protect, async (req: any, res: any) => {
     const maxLimit = Math.min(Number(limit), 1000);
 
     let query = `
-      SELECT 
+      SELECT DISTINCT ON (u.id)
         u.id as id,
         p.id as patient_id,
         u.email,
@@ -528,14 +528,14 @@ router.get('/patients', protect, async (req: any, res: any) => {
       queryParams.push(`%${search.trim()}%`);
     }
 
-    query += ` ORDER BY p.first_name, p.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    query += ` ORDER BY u.id, p.first_name, p.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
     queryParams.push(maxLimit, offset);
 
     const { rows } = await pool.query(query, queryParams);
 
     // Get total count
     let countQuery = `
-      SELECT COUNT(*) as total
+      SELECT COUNT(DISTINCT u.id) as total
       FROM users u
       JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
       WHERE u.role = 'PATIENT' AND u.is_active = true
