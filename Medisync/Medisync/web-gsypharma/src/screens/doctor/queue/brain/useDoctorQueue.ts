@@ -187,7 +187,7 @@ export const useDoctorQueue = () => {
     // Then apply search and type filters
     return baseSet.filter(entry => {
       const matchesSearch = entry.patient_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            entry.queue_number?.toLowerCase().includes(searchQuery.toLowerCase());
+                            String(entry.queue_number ?? '').toLowerCase().includes(searchQuery.toLowerCase());
       const matchesType = filterType === 'ALL' || entry.queue_type?.toLowerCase() === filterType.toLowerCase();
       return matchesSearch && matchesType;
     });

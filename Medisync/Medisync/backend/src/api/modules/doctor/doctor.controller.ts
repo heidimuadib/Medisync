@@ -928,12 +928,11 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     
     if (!patientId) return res.status(400).json({ message: 'patientId is required' });
     
-    // Get the doctor's ID from the user ID
+    // Verify the user is a doctor (authorization check)
     const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
     if (doctorResult.rowCount === 0) {
       return res.status(403).json({ message: 'Access denied. Only doctors can view medical records.' });
     }
-    const doctorId = doctorResult.rows[0].id;
     
     const pageNum = Number(page);
     const limitNum = Number(limit);
@@ -943,8 +942,8 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     const countResult = await pool.query(
       `SELECT COUNT(*) as total
        FROM medical_records mr
-       WHERE mr.patient_id = $1 AND mr.doctor_id = $2`,
-      [patientId, doctorId]
+       WHERE mr.patient_id = $1`,
+      [patientId]
     );
     const total = parseInt(countResult.rows[0].total);
     
@@ -996,10 +995,10 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
       LEFT JOIN patient_vitals pv ON mr.vitals_id = pv.id
-      WHERE mr.patient_id = $1 AND mr.doctor_id = $2
+      WHERE mr.patient_id = $1
       ORDER BY mr.visit_date DESC, mr.created_at DESC
-      LIMIT $3 OFFSET $4`,
-      [patientId, doctorId, limitNum, offset]
+      LIMIT $2 OFFSET $3`,
+      [patientId, limitNum, offset]
     );
 
     // Clean up vitals for records that don't have them

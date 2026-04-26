@@ -88,6 +88,8 @@ export const useRecordsState = () => {
 
   // Refs for stable references (prevents dependency cascades)
   const lastFetchedHistoryId = useRef<string>('');
+  const patientsRef = useRef<PatientRecord[]>([]);
+  patientsRef.current = patients;
 
   const selectedPatient = useMemo(() => 
     patients.find(p => p.id === selectedId) || null
@@ -160,7 +162,7 @@ export const useRecordsState = () => {
   }, []);
 
   const debouncedFetch = useMemo(
-    () => debounce((q: string) => fetchPatients(q), 600), // Increased from 500ms
+    () => debounce((q: string) => fetchPatients(q), 350), // Fast auto-suggest
     [fetchPatients]
   );
 
@@ -317,7 +319,11 @@ export const useRecordsState = () => {
     if (!hasLoadedOnce) {
       fetchPatients('');
       fetchQueue();
-    } else if (search.length === 0 || search.length >= 3) {
+    } else if (search.length === 0) {
+      // Clear search — refetch full list (immediate)
+      fetchPatients('');
+    } else if (search.length >= 2) {
+      // Auto-suggest: start searching at 2 chars
       debouncedFetch(search);
     }
   }, [search, debouncedFetch, fetchQueue, hasLoadedOnce, fetchPatients]);
@@ -371,18 +377,19 @@ export const useRecordsState = () => {
   }, [selectedPatient, queueEntries]);
 
   // ── PATIENT SELECTION → FETCH HISTORY ──
+  // CRITICAL: Do NOT include `patients` in deps — it causes a cascade where
+  // every search result update re-triggers fetchHistory. Use ref instead.
   useEffect(() => {
     if (selectedId) {
-      // If patient not in list, fetch them specifically
-      if (!patients.some(p => p.id === selectedId)) {
+      // If patient not in current list, fetch them specifically
+      if (!patientsRef.current.some(p => p.id === selectedId)) {
         fetchSpecificPatient(selectedId);
       }
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchHistory(selectedId);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveSession(false);
     }
-  }, [selectedId, fetchHistory, patients, fetchSpecificPatient]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, fetchHistory, fetchSpecificPatient]);
 
   const updateForm = useCallback((field: keyof ConsultationState, value: string | string[] | ICDCode[] | null) => {
     setForm(prev => ({ ...prev, [field]: value }));
