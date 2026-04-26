@@ -189,7 +189,7 @@ export const getMessages = async (req: Request, res: Response) => {
       if (currentUserRole === 'DOCTOR' && sentViaStaffId) {
         // Doctor viewing messages: filter by sent_via_staff_id
         query = `
-          SELECT 
+          SELECT DISTINCT ON (m.created_at, m.id)
             m.id,
             m.sender_id,
             m.sent_via_staff_id,
@@ -242,7 +242,7 @@ export const getMessages = async (req: Request, res: Response) => {
             (m.sender_id = $2 AND mr.user_id = $5)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at ASC
+          ORDER BY m.created_at ASC, m.id ASC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, sentViaStaffId];
@@ -380,7 +380,7 @@ export const getMessages = async (req: Request, res: Response) => {
       } else {
         // Regular message fetching (no staff filtering) - for other roles
         query = `
-          SELECT
+          SELECT DISTINCT ON (m.created_at, m.id)
             m.id,
             m.sender_id,
             m.sent_via_staff_id,
@@ -414,7 +414,7 @@ export const getMessages = async (req: Request, res: Response) => {
             (m.sender_id = $2 AND mr.user_id = $1)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at ASC
+          ORDER BY m.created_at ASC, m.id ASC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset];
