@@ -239,7 +239,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
       formData.append('image', file);
       formData.append('receiverId', targetId);
       if (userRoleRef.current === 'DOCTOR' && selectedStaffRef.current) formData.append('sent_via_staff_id', selectedStaffRef.current.id);
-      const res = await api.post('/chat/upload-image', formData);
+      const res = await api.post('/chat/upload-image', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
       if (res.data.imageUrl) await sendMessage('', targetId, { image_url: res.data.imageUrl });
       else if (res.data.videoUrl) await sendMessage('', targetId, { video_url: res.data.videoUrl });
     } catch (err) { console.error('Upload image error:', err); }
@@ -253,7 +253,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
       formData.append('audio', blob, 'voice.webm');
       formData.append('receiverId', targetId);
       if (userRoleRef.current === 'DOCTOR' && selectedStaffRef.current) formData.append('sent_via_staff_id', selectedStaffRef.current.id);
-      const res = await api.post('/chat/upload-audio', formData);
+      const res = await api.post('/chat/upload-audio', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
       if (res.data.audioUrl) await sendMessage('', targetId, { audio_url: res.data.audioUrl });
     } catch (err) { console.error('Upload audio error:', err); }
   }, [activeConversation, sendMessage]);
@@ -266,7 +266,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
       formData.append('file', file);
       formData.append('receiverId', targetId);
       if (userRoleRef.current === 'DOCTOR' && selectedStaffRef.current) formData.append('sent_via_staff_id', selectedStaffRef.current.id);
-      const res = await api.post('/chat/upload-file', formData);
+      const res = await api.post('/chat/upload-file', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
       if (res.data.fileUrl) await sendMessage('', targetId, { file_url: res.data.fileUrl, file_name: res.data.fileName || file.name });
     } catch (err) { console.error('Upload file error:', err); }
   }, [activeConversation, sendMessage]);

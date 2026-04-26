@@ -242,7 +242,7 @@ export const getMessages = async (req: Request, res: Response) => {
             (m.sender_id = $2 AND mr.user_id = $5)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at ASC, m.id ASC
+          ORDER BY m.created_at DESC, m.id DESC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, sentViaStaffId];
@@ -299,7 +299,7 @@ export const getMessages = async (req: Request, res: Response) => {
             )
           )
           AND (mr_staff.is_deleted = false OR mr_staff.is_deleted IS NULL OR mr_staff.id IS NULL)
-          ORDER BY m.created_at ASC
+          ORDER BY m.created_at DESC, m.id DESC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, assignedDoctorUserId || null];
@@ -365,7 +365,7 @@ export const getMessages = async (req: Request, res: Response) => {
                m.sent_via_staff_id = $2 OR m.sent_via_staff_id = $5
             )
             AND (mr_me.is_deleted = false OR mr_me.is_deleted IS NULL)
-          ORDER BY m.created_at ASC
+          ORDER BY m.created_at DESC, m.id DESC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, otherUserId, myPatientId];
@@ -414,7 +414,7 @@ export const getMessages = async (req: Request, res: Response) => {
             (m.sender_id = $2 AND mr.user_id = $1)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
-          ORDER BY m.created_at ASC, m.id ASC
+          ORDER BY m.created_at DESC, m.id DESC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset];
