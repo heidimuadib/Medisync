@@ -1154,7 +1154,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
         plan_medications || treatment_prescription || '', 
         plan_instructions || '', 
         plan_notes || notes || '',
-        finalDiagnosis, parsedIcdCodes || [], attachmentUrls || [], follow_up_date || null
+        finalDiagnosis, JSON.stringify(parsedIcdCodes || []), attachmentUrls || [], follow_up_date || null
       ]
     );
 
