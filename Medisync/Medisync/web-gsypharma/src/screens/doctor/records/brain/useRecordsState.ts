@@ -346,7 +346,7 @@ export const useRecordsState = () => {
     };
   }, [fetchPatients, fetchQueue, search]);
 
-  // ── TRIAGE AUTO-FILL ──
+  // ── TRIAGE AUTO-FILL FROM QUEUE ──
   useEffect(() => {
     if (selectedPatient && queueEntries.length > 0) {
        const queueItem = queueEntries.find(q => q.patient_id === selectedPatient.id);
@@ -354,7 +354,6 @@ export const useRecordsState = () => {
        if (queueItem) {
           const triage = queueItem.patient?.vitals || {};
           
-          // eslint-disable-next-line react-hooks/set-state-in-effect
           setForm(prev => ({
             ...prev,
             chiefComplaint: queueItem.reason_for_visit || prev.chiefComplaint,
@@ -369,12 +368,45 @@ export const useRecordsState = () => {
           }));
           
           if (triage.id) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setVitalsId(triage.id);
           }
        }
     }
   }, [selectedPatient, queueEntries]);
+
+  // ── FETCH LATEST VITALS FALLBACK ──
+  // If the patient isn't in today's queue, or we just want the absolute latest from the DB
+  const fetchLatestVitals = useCallback(async (patientId: string) => {
+    try {
+      const response = await api.get(`/doctor/patients/${patientId}/vitals`);
+      const vitalsList = response.data?.vitals || [];
+      if (vitalsList.length > 0) {
+        const latest = vitalsList[0];
+        setForm(prev => {
+          // Only overwrite if form currently lacks these vitals
+          if (!prev.weight && !prev.sys) {
+            return {
+              ...prev,
+              weight: latest.weight_kg?.toString() || prev.weight,
+              height: latest.height_cm?.toString() || prev.height,
+              sys: latest.systolic_bp?.toString() || prev.sys,
+              dia: latest.diastolic_bp?.toString() || prev.dia,
+              hr: latest.heart_rate_bpm?.toString() || prev.hr,
+              rr: latest.respiratory_rate_bpm?.toString() || prev.rr,
+              temp: latest.temperature_c?.toString() || prev.temp,
+              spo2: latest.oxygen_saturation_pct?.toString() || prev.spo2
+            };
+          }
+          return prev;
+        });
+        if (latest.id && !vitalsId) {
+          setVitalsId(latest.id);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching latest vitals:', err);
+    }
+  }, [vitalsId]);
 
   // ── PATIENT SELECTION → FETCH HISTORY ──
   // CRITICAL: Do NOT include `patients` in deps — it causes a cascade where
@@ -386,6 +418,7 @@ export const useRecordsState = () => {
         fetchSpecificPatient(selectedId);
       }
       fetchHistory(selectedId);
+      fetchLatestVitals(selectedId);
       setActiveSession(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -501,15 +534,27 @@ export const useRecordsState = () => {
 
   const handleNewCase = useCallback(() => {
     setActiveCaseId(null);
-    setVitalsId(null);
     setAttachedFiles([]);
-    setForm({
+    
+    // Do NOT wipe out vitalsId and form vitals, we want to keep them for the new session!
+    setForm(prev => ({
       ...INITIAL_FORM,
       visitDate: new Date().toISOString().split('T')[0],
       visitTime: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-    });
+      weight: prev.weight,
+      height: prev.height,
+      sys: prev.sys,
+      dia: prev.dia,
+      hr: prev.hr,
+      rr: prev.rr,
+      temp: prev.temp,
+      spo2: prev.spo2,
+      chiefComplaint: prev.chiefComplaint // Preserve auto-filled reason
+    }));
     setActiveSession(true);
   }, []);
+
+  const onStartNewThread = handleNewCase;
 
   return {
     patients,
@@ -522,7 +567,8 @@ export const useRecordsState = () => {
     activeSession,
     setActiveSession,
     handleResumeCase,
-    onStartNewThread: handleNewCase,
+    handleNewCase,
+    onStartNewThread,
     form,
     updateForm,
     status,
