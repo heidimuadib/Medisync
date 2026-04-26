@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useMemo } from 'react';
-import { Box, Button, useTheme, Typography, CircularProgress, Skeleton, Stack } from '@mui/material';
+import { Box, Button, useTheme, Typography, CircularProgress, Skeleton, Stack, Snackbar, Alert } from '@mui/material';
 import { SaveOutlined, CheckCircleOutlined, AssignmentOutlined, AddCircleOutlined } from '@mui/icons-material';
 import { useRecordsState } from './brain/useRecordsState';
 import { HeaderSection } from './UI/HeaderSection';
@@ -79,7 +79,9 @@ export const DoctorRecordsScreen: React.FC = () => {
     handleAttachFiles,
     loadMorePatients,
     hasMore,
-    historyLoading
+    historyLoading,
+    toast,
+    setToast
   } = useRecordsState();
 
   if (error) {
@@ -309,6 +311,29 @@ export const DoctorRecordsScreen: React.FC = () => {
           )}
         </Box>
       </Box>
+
+      {/* Modern Toast Notification */}
+      <Snackbar 
+        open={toast?.open || false} 
+        autoHideDuration={4000} 
+        onClose={() => setToast(prev => prev ? { ...prev, open: false } : null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert 
+          onClose={() => setToast(prev => prev ? { ...prev, open: false } : null)} 
+          severity={toast?.severity || 'success'} 
+          variant="filled"
+          sx={{ 
+            width: '100%',
+            borderRadius: 3,
+            boxShadow: isDark ? '0 8px 32px rgba(0,0,0,0.4)' : '0 8px 32px rgba(0,0,0,0.1)',
+            fontWeight: 800,
+            alignItems: 'center'
+          }}
+        >
+          {toast?.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

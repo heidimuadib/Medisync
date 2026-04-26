@@ -63,6 +63,7 @@ export const useRecordsState = () => {
   const [queueEntries, setQueueEntries] = useState<QueueEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [toast, setToast] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' | 'warning' } | null>(null);
   const [selectedId, setSelectedId] = useState<string>('');
   const [search, setSearch] = useState('');
   const [hasMore, setHasMore] = useState(true);
@@ -435,7 +436,7 @@ export const useRecordsState = () => {
 
   const handleComplete = useCallback(async () => {
     if (!selectedPatient?.id || selectedPatient.id === 'N/A') {
-      alert('Please select a patient first');
+      setToast({ open: true, message: 'Please select a patient first.', severity: 'warning' });
       return;
     }
 
@@ -487,9 +488,10 @@ export const useRecordsState = () => {
       setActiveSession(false);
       setAttachedFiles([]);
       
-      alert('Consultation record saved successfully!');
+      setToast({ open: true, message: 'Consultation record saved successfully!', severity: 'success' });
     } catch (err: unknown) {
       console.error('❌ Error saving consultation:', err);
+      setToast({ open: true, message: 'Failed to save consultation. Please try again.', severity: 'error' });
       setError('Failed to save consultation. Please try again.');
       setLoading(false);
     }
@@ -574,6 +576,8 @@ export const useRecordsState = () => {
     status,
     loading,
     error,
+    toast,
+    setToast,
     handleSaveDraft,
     handleComplete,
     attachedFiles,
