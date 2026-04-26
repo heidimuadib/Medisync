@@ -29,7 +29,7 @@ router.post('/upload-image', protect, (req: any, res: any, next: any) => {
 
 // Upload chat file
 router.post('/upload-file', protect, (req: any, res: any, next: any) => {
-    chatFileUpload.single('image')(req, res, (err: any) => {
+    chatFileUpload.single('file')(req, res, (err: any) => {
         if (err) {
             console.error('❌ Multer error (file):', err.message);
             return res.status(400).json({ message: err.message });
