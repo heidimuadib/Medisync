@@ -491,14 +491,14 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
               {/* Security Section */}
               <ProfileSection title="Security" icon="shield-checkmark-outline" iconBgColor="#D1FAE5" iconColor="#059669">
                 <NavRow
-                  label="Security & Privacy"
-                  subtitle="Password, 2FA, sessions, privacy"
-                  icon="shield-checkmark-outline"
-                  iconBgColor="#D1FAE5"
-                  iconColor="#059669"
+                  label="Change Password"
+                  subtitle="Update your login credentials"
+                  icon="lock-closed-outline"
+                  iconBgColor="#E0E7FF"
+                  iconColor="#4f46e5"
                   onPress={() => {
                     if (navigation && typeof navigation.navigate === 'function') {
-                      navigation.navigate('StaffChangePasswordScreen');
+                      navigation.navigate('SecurityScreen', { openPasswordModal: true });
                     }
                   }}
                 />

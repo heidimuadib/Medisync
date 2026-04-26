@@ -6,7 +6,7 @@ import { useAppointmentManagement } from '../../shared_appointments/hooks/useApp
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import { useAppointmentContext } from '../../shared_appointments/context';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
-import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
+import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent, RescheduleModal } from '../../shared_appointments/ui/shared';
 import { Calendar } from 'lucide-react-native';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme } from '../shared';
@@ -58,6 +58,9 @@ export default function StaffAppointmentScreen() {
   const [multipleAppointmentsDate, setMultipleAppointmentsDate] = useState<string | null>(null);
   // Track if we came from calendar modal to restore it when closing details
   const [calendarModalState, setCalendarModalState] = useState<{ appointments: StaffAppointment[]; date: string } | null>(null);
+  const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [rescheduleAppointmentData, setRescheduleAppointmentData] = useState<StaffAppointment | null>(null);
+  const [isRescheduling, setIsRescheduling] = useState(false);
 
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -175,9 +178,8 @@ export default function StaffAppointmentScreen() {
         refreshAppointments();
         break;
       case 'reschedule':
-        // For now, trigger basic reschedule status update
-        await updateStatusWithConfirmation(staffAppointment, AppointmentStatus.RESCHEDULED);
-        refreshAppointments();
+        setRescheduleAppointmentData(staffAppointment);
+        setShowRescheduleModal(true);
         break;
       case 'details':
         handleAppointmentPress(staffAppointment);
@@ -211,6 +213,14 @@ export default function StaffAppointmentScreen() {
         showToast('Appointment cancelled successfully.', 'success');
         await refreshAppointments();
         handleCloseModal();
+      } else if (newStatus === 'RESCHEDULED') {
+        // Close details modal and open reschedule modal
+        handleCloseModal();
+        // Since we are in handleStatusUpdate, selectedAppointment should be the one
+        if (selectedAppointment) {
+          setRescheduleAppointmentData(selectedAppointment);
+          setShowRescheduleModal(true);
+        }
       } else {
         await updateStatus(appointmentId, newStatus as any);
         updateAppointment(appointmentId, { status: newStatus as AppointmentStatus } as any);
@@ -224,6 +234,26 @@ export default function StaffAppointmentScreen() {
       setIsUpdatingStatus(null);
     }
   }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, showToast, updateAppointment]);
+
+  const handleReschedule = useCallback(async (newDate: string) => {
+    if (!rescheduleAppointmentData) return;
+    
+    setIsRescheduling(true);
+    try {
+      await appointmentService.rescheduleStaffAppointment(rescheduleAppointmentData.id, newDate);
+      updateAppointment(rescheduleAppointmentData.id, { 
+        status: AppointmentStatus.APPROVED,
+        appointmentDate: newDate 
+      } as any);
+      showToast('Appointment rescheduled successfully.', 'success');
+      await refreshAppointments();
+      setShowRescheduleModal(false);
+    } catch (error: any) {
+      showToast(error.message || 'Failed to reschedule appointment.', 'error');
+    } finally {
+      setIsRescheduling(false);
+    }
+  }, [rescheduleAppointmentData, updateAppointment, refreshAppointments, showToast]);
 
   const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
     setFilters(newFilters);
@@ -517,6 +547,13 @@ export default function StaffAppointmentScreen() {
         }}
       />
 
+      <RescheduleModal
+        visible={showRescheduleModal}
+        onClose={() => setShowRescheduleModal(false)}
+        appointment={rescheduleAppointmentData}
+        onReschedule={handleReschedule}
+        loading={isRescheduling}
+      />
 
     </View>
   );

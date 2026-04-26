@@ -4,13 +4,13 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text, View } from 'react-native';
 // @ts-ignore - getFocusedRouteNameFromRoute is deprecated but still used
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
-import { Ticket, Calendar, Users, MessageCircle, User } from 'lucide-react-native';
+import { Ticket, Calendar, Users, MessageCircle, User, LayoutDashboard } from 'lucide-react-native';
 import { TabIcon } from '../shared';
 import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
 import { useChatContext } from '../../context/ChatContext';
 
 // Import STAFF screens
-import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
+import { StaffDashboard, StaffAppointmentScreen } from '../../screens/STAFF';
 import { StaffMessagesScreen, StaffChatScreen } from '../../screens/STAFF/messages';
 import { StaffChangePasswordScreen, StaffPersonalInformationScreen, StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
@@ -102,6 +102,14 @@ export default function StaffBottomTabNavigator() {
         lazy: false, // Disable lazy loading for instant navigation
       }}
     >
+      <Tab.Screen 
+        name="Dashboard" 
+        component={StaffDashboard}
+        options={{
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={LayoutDashboard} focused={focused} />,
+          tabBarLabel: 'Dashboard',
+        }}
+      />
       <Tab.Screen 
         name="Queue" 
         component={StaffQueueScreen}

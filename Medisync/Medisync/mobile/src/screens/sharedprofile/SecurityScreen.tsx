@@ -13,10 +13,11 @@ import {
   StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Input from '../auth/sharedUI/components/Input';
 import { useAuth } from '../../context/AuthContext';
+import { secureStorage } from '../../utils/secureStorage';
 
 import { useToast } from '../../context/ToastContext';
 import axios from 'axios';
@@ -157,6 +158,14 @@ export default function SecurityScreen() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const route = useRoute() as any;
+
+  // Handle params on mount
+  React.useEffect(() => {
+    if (route.params?.openPasswordModal) {
+      setPasswordModalVisible(true);
+    }
+  }, [route.params]);
 
   // Calculate security score
   const calculateSecurityScore = () => {
@@ -201,9 +210,7 @@ export default function SecurityScreen() {
 
     setChangingPassword(true);
     try {
-      const token = Platform.OS === 'web' 
-        ? localStorage.getItem('access_token')
-        : await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
         
       await axios.post(
         getApiUrl('/auth/change-password'),

@@ -1129,6 +1129,108 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
   }
 };
 
+// Reschedule appointment by staff
+export const rescheduleAppointmentByStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { id } = req.params;
+    const { appointmentDate, newDate } = req.body;
+    const targetDate = appointmentDate || newDate;
+
+    if (!targetDate) {
+      return res.status(400).json({ message: 'New date is required' });
+    }
+
+    // Check staff authorization (same logic as updateAppointmentStatus)
+    if (user.role === 'STAFF') {
+      const appointmentCheck = await pool.query(`
+        SELECT d.user_id as doctor_user_id, a.patient_id
+        FROM appointments a
+        JOIN doctors d ON a.doctor_id = d.id
+        WHERE a.id = $1
+      `, [id]);
+
+      if (appointmentCheck.rowCount === 0) {
+        return res.status(404).json({ message: 'Appointment not found' });
+      }
+
+      const doctorUserId = appointmentCheck.rows[0].doctor_user_id;
+
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId && staffAssignedDoctorUserId !== doctorUserId) {
+        return res.status(403).json({ message: 'You are not authorized to handle this doctor\'s appointments' });
+      }
+    }
+
+    // Conflict check for the same patient on the new date
+    const patientInfo = await pool.query('SELECT patient_id FROM appointments WHERE id = $1', [id]);
+    const patientId = patientInfo.rows[0]?.patient_id;
+
+    if (patientId) {
+      const conflict = await pool.query(
+        `SELECT 1 FROM appointments 
+         WHERE patient_id = $1 AND appointment_date = $2::date AND id != $3
+           AND status NOT IN ('CANCELLED', 'REJECTED')
+         LIMIT 1`,
+        [patientId, targetDate, id]
+      );
+      if (conflict.rowCount && conflict.rowCount > 0) {
+        return res.status(400).json({ message: `Patient already has an appointment on ${targetDate}.` });
+      }
+    }
+
+    const result = await pool.query(
+      `UPDATE appointments 
+       SET appointment_date = $1::date, 
+           status = 'APPROVED', -- Staff rescheduling usually means it's approved for the new date
+           updated_at = NOW() 
+       WHERE id = $2
+       RETURNING *`,
+      [targetDate, id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+
+    // Notify via socket
+    const io = (global as any).io;
+    if (io) {
+      const fullQuery = await pool.query(`
+        SELECT 
+          a.*,
+          p.user_id as patient_user_id,
+          d.user_id as doctor_user_id
+        FROM appointments a
+        JOIN patients p ON a.patient_id = p.id
+        JOIN doctors d ON a.doctor_id = d.id
+        WHERE a.id = $1
+      `, [id]);
+      
+      if (fullQuery.rows.length > 0) {
+        const full = fullQuery.rows[0];
+        if (full.patient_user_id) io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
+        if (full.doctor_user_id) io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
+        io.to('staff:all').emit('appointment:updated', { appointment: full });
+      }
+    }
+
+    res.json({ message: 'Appointment rescheduled successfully', appointment: result.rows[0] });
+  } catch (error: any) {
+    console.error('Error rescheduling appointment by staff:', error);
+    res.status(500).json({ message: 'Failed to reschedule appointment', error: error.message });
+  }
+};
+
 // Create appointment by staff (auto-approve + realtime emit)
 export const createAppointmentByStaff = async (req: Request, res: Response) => {
     const { user } = req as any;

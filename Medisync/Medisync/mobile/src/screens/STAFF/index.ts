@@ -1,3 +1,6 @@
+// Staff Dashboard
+export { default as StaffDashboard } from './dashboard/StaffDashboard';
+
 // Staff Appointment Screens
 export { StaffAppointmentScreen } from './appointment';
 

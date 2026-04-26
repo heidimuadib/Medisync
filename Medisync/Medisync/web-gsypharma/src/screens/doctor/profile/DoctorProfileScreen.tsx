@@ -110,6 +110,7 @@ export const DoctorProfileScreen: React.FC = () => {
   });
 
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [passwordData, setPasswordData] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -176,6 +177,11 @@ export const DoctorProfileScreen: React.FC = () => {
     setToast({ open: true, message, severity });
   };
 
+  const handleLogout = () => {
+    localStorage.clear();
+    window.location.href = '/';
+  };
+
   const handleChangePassword = async () => {
     if (!passwordData.oldPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
       showToast('Please fill in all password fields.', 'warning');
@@ -205,6 +211,17 @@ export const DoctorProfileScreen: React.FC = () => {
     }
   };
 
+  const handleCancelEdit = () => {
+    setFormData({
+      firstName: user.first_name || '',
+      lastName: user.last_name || '',
+      phone: user.phone_number || '',
+      gender: user.gender || '',
+      address: user.address || '',
+    });
+    setIsEditing(false);
+  };
+
   const handleToggleEdit = async () => {
     if (isEditing) {
       try {
@@ -225,6 +242,7 @@ export const DoctorProfileScreen: React.FC = () => {
       } catch (err: any) {
         console.error('Update failed', err);
         showToast(err.response?.data?.message || 'Failed to update profile.', 'error');
+        return; // Don't exit edit mode on failure
       }
     }
     setIsEditing(!isEditing);
@@ -259,35 +277,65 @@ export const DoctorProfileScreen: React.FC = () => {
             </Typography>
           </Box>
           <Stack direction="row" spacing={2}>
-            <Button
-              variant="contained"
-              startIcon={<Edit2 size={18} />}
-              onClick={handleToggleEdit}
-              sx={{
-                borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
-                bgcolor: isEditing ? 'success.main' : 'primary.main',
-                boxShadow: isEditing ? '0 8px 24px rgba(16,185,129,0.3)' : '0 8px 24px rgba(59,130,246,0.3)',
-                '&:hover': { bgcolor: isEditing ? 'success.dark' : 'primary.dark' }
-              }}
-            >
-              {isEditing ? 'Save Changes' : 'Edit Profile'}
-            </Button>
-            <Button
-              variant="outlined"
-              color="error"
-              startIcon={<LogOut size={18} />}
-              onClick={() => {
-                localStorage.clear();
-                window.location.href = '/';
-              }}
-              sx={{
-                borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
-                borderWidth: 2,
-                '&:hover': { borderWidth: 2 }
-              }}
-            >
-              Log Out
-            </Button>
+            {isEditing ? (
+              <>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  onClick={handleCancelEdit}
+                  sx={{
+                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    borderWidth: 2,
+                    borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)',
+                    '&:hover': { borderWidth: 2, bgcolor: 'rgba(255,255,255,0.05)' }
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<CheckCircle2 size={18} />}
+                  onClick={handleToggleEdit}
+                  sx={{
+                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    bgcolor: 'success.main',
+                    boxShadow: '0 8px 24px rgba(16,185,129,0.3)',
+                    '&:hover': { bgcolor: 'success.dark' }
+                  }}
+                >
+                  Save Changes
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="contained"
+                  startIcon={<Edit2 size={18} />}
+                  onClick={handleToggleEdit}
+                  sx={{
+                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    bgcolor: 'primary.main',
+                    boxShadow: '0 8px 24px rgba(59,130,246,0.3)',
+                    '&:hover': { bgcolor: 'primary.dark' }
+                  }}
+                >
+                  Edit Profile
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  startIcon={<LogOut size={18} />}
+                  onClick={() => setShowLogoutDialog(true)}
+                  sx={{
+                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    borderWidth: 2,
+                    '&:hover': { borderWidth: 2 }
+                  }}
+                >
+                  Log Out
+                </Button>
+              </>
+            )}
           </Stack>
         </Stack>
       </Box>
@@ -613,6 +661,40 @@ export const DoctorProfileScreen: React.FC = () => {
             sx={{ fontWeight: 900, borderRadius: 2, px: 3 }}
           >
             {passwordLoading ? 'Updating...' : 'Update Password'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Logout Confirmation Dialog */}
+      <Dialog
+        open={showLogoutDialog}
+        onClose={() => setShowLogoutDialog(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 950, letterSpacing: -1, display: 'flex', alignItems: 'center', gap: 1.5, color: 'error.main' }}>
+          <LogOut size={20} /> Confirm Log Out
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" sx={{ fontWeight: 600, color: 'text.secondary', mt: 1 }}>
+            Are you sure you want to log out? Any unsaved changes in other tabs may be lost.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, gap: 1 }}>
+          <Button onClick={() => setShowLogoutDialog(false)} sx={{ fontWeight: 700, color: 'text.secondary' }}>Cancel</Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ 
+              fontWeight: 900, 
+              borderRadius: 2, 
+              px: 3,
+              boxShadow: '0 4px 12px rgba(239, 68, 68, 0.2)'
+            }}
+          >
+            Yes, Log Out
           </Button>
         </DialogActions>
       </Dialog>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
@@ -276,7 +277,14 @@ export default function useProfileLogic(): UseProfileLogicResult {
   useEffect(() => { storage.set('pref_sms_enabled', String(smsEnabled)); }, [smsEnabled]);
 
   // Security actions
-  const onChangePassword = () => showFeatureComingSoon('Change Password');
+  const navigation = useNavigation() as any;
+  const onChangePassword = () => {
+    if (navigation && typeof navigation.navigate === 'function') {
+      navigation.navigate('SecurityScreen', { openPasswordModal: true });
+    } else {
+      showFeatureComingSoon('Change Password');
+    }
+  };
   const onViewLoginHistory = () => showFeatureComingSoon('Login History');
 
   // Role-specific manage stubs

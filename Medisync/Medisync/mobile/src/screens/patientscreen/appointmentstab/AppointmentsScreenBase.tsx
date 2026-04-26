@@ -22,6 +22,7 @@ import { useToast } from '../../../context/ToastContext';
 import {
   AppointmentList,
   AppointmentStatsComponent as PatientAppointmentStats,
+  RescheduleModal,
 } from '../../shared_appointments';
 import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
 // Replace AppointmentTabs with custom View Toggle below
@@ -50,6 +51,9 @@ export default function AppointmentsScreenBase() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showPatientSelector, setShowPatientSelector] = useState(false);
   const [selectedPatientForBooking, setSelectedPatientForBooking] = useState<any>(null);
+  const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [rescheduleData, setRescheduleData] = useState<PatientAppointment | null>(null);
+  const [isRescheduling, setIsRescheduling] = useState(false);
   
   // Modern unified state for filters and views
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
@@ -67,7 +71,16 @@ export default function AppointmentsScreenBase() {
 
   // Default to pending but allow tracking of active visually
   const [activeStat, setActiveStat] = useState<string>('all');
-  const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
+  const { handleAppointmentPress, handleAppointmentAction: baseHandleAppointmentAction } = useAppointmentHandlers();
+
+  const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
+    if (action === 'reschedule') {
+      setRescheduleData(appointment as PatientAppointment);
+      setShowRescheduleModal(true);
+    } else {
+      baseHandleAppointmentAction(action, appointment);
+    }
+  }, [baseHandleAppointmentAction]);
 
   // Enable real-time socket updates
   useAppointmentSocket();
@@ -164,6 +177,26 @@ export default function AppointmentsScreenBase() {
       setIsUpdatingStatus(null);
     }
   }, [refreshAppointments, handleCloseModal, showToast]);
+
+  const handleReschedulePatient = useCallback(async (newDate: string) => {
+    if (!rescheduleData) return;
+    
+    setIsRescheduling(true);
+    try {
+      await appointmentService.rescheduleAppointment(rescheduleData.id, newDate, '');
+      updateAppointment(rescheduleData.id, { 
+        status: AppointmentStatus.PENDING,
+        appointmentDate: newDate 
+      });
+      showToast('Appointment rescheduled successfully. Pending approval.', 'success');
+      await refreshAppointments();
+      setShowRescheduleModal(false);
+    } catch (error: any) {
+      showToast(error.message || 'Failed to reschedule appointment.', 'error');
+    } finally {
+      setIsRescheduling(false);
+    }
+  }, [rescheduleData, updateAppointment, refreshAppointments, showToast]);
 
   const handleStatPress = useCallback((key: any) => {
     setActiveStat(key);
@@ -322,6 +355,11 @@ export default function AppointmentsScreenBase() {
         onClose={handleCloseModal}
         onStatusUpdate={handleStatusUpdate}
         isUpdatingStatus={isUpdatingStatus}
+        onReschedule={(appt) => {
+          handleCloseModal();
+          setRescheduleData(appt as PatientAppointment);
+          setShowRescheduleModal(true);
+        }}
       />
       
       {/* Profile Completion Modal */}
@@ -342,6 +380,14 @@ export default function AppointmentsScreenBase() {
         onSelectPatient={handlePatientSelect}
         title="Book Appointment"
         subtitle="Choose which patient to book the appointment for"
+      />
+
+      <RescheduleModal
+        visible={showRescheduleModal}
+        onClose={() => setShowRescheduleModal(false)}
+        appointment={rescheduleData}
+        onReschedule={handleReschedulePatient}
+        loading={isRescheduling}
       />
     </SafeAreaView>
   );

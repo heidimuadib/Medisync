@@ -439,6 +439,27 @@ class AppointmentService {
     }
   }
 
+  // Reschedule appointment (Staff version)
+  async rescheduleStaffAppointment(
+    appointmentId: string,
+    newDate: string
+  ): Promise<AppointmentUpdateResponse<StaffAppointment>> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.patch<AppointmentUpdateResponse<StaffAppointment>>(
+        `${this.baseUrl}/staff/appointments/${appointmentId}/reschedule`,
+        { 
+          appointmentDate: newDate
+        },
+        headers
+      );
+
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
   // Check in to appointment
   async checkInToAppointment(appointmentId: string): Promise<AppointmentUpdateResponse<PatientAppointment>> {
     try {
