@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Box, Typography, Stack, Grid, Avatar, Button, Chip,
   TextField, useTheme, alpha, Divider,
@@ -9,8 +9,9 @@ import {
   Mail, Phone, Edit2,
   User as UserIcon, Lock,
   CheckCircle2, ShieldCheck,
-  LogOut, Stethoscope, MapPin
+  LogOut, Stethoscope, MapPin, Camera
 } from 'lucide-react';
+import { IconButton } from '@mui/material';
 import api from '../../../api';
 import PhilippineAddressSelector from '../../shared_queueandappointment/PhilippineAddressSelector';
 
@@ -113,6 +114,37 @@ export const StaffProfileScreen: React.FC = () => {
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [passwordData, setPasswordData] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('avatar', file);
+
+    try {
+      setLoading(true);
+      const res = await api.post('/users/me/profile-picture', formDataUpload, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      if (res.data && res.data.profile_picture_url) {
+        const updatedUser = {
+          ...user,
+          profile_picture_url: res.data.profile_picture_url
+        };
+        setUser(updatedUser);
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        showToast('Profile picture updated successfully!', 'success');
+      }
+    } catch (err: any) {
+      console.error('Avatar upload failed', err);
+      showToast('Failed to upload profile picture', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const fetchStaffProfile = async () => {
     try {
@@ -233,6 +265,13 @@ export const StaffProfileScreen: React.FC = () => {
     }
   };
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    window.location.href = '/';
+  };
+
   return (
     <Box sx={{
       p: { xs: 2, md: 4 },
@@ -241,6 +280,36 @@ export const StaffProfileScreen: React.FC = () => {
       position: 'relative',
       minHeight: '100vh'
     }}>
+      {/* Logout Confirmation Dialog */}
+      <Dialog
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 950, letterSpacing: -1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <LogOut size={20} color={theme.palette.error.main} /> Sign Out
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            Are you sure you want to log out? You will need to sign in again to access the staff portal.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, gap: 1 }}>
+          <Button onClick={() => setShowLogoutConfirm(false)} sx={{ fontWeight: 700, borderRadius: 2 }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+          >
+            Sign Out
+          </Button>
+        </DialogActions>
+      </Dialog>
       {/* --- Dynamic Background --- */}
       <Box sx={{
         position: 'fixed', top: 0, left: 0, right: 0, height: 400,
@@ -304,10 +373,7 @@ export const StaffProfileScreen: React.FC = () => {
               variant="outlined"
               color="error"
               startIcon={<LogOut size={18} />}
-              onClick={() => {
-                localStorage.clear();
-                window.location.href = '/';
-              }}
+              onClick={() => setShowLogoutConfirm(true)}
               sx={{
                 borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
                 borderWidth: 2,
@@ -337,22 +403,40 @@ export const StaffProfileScreen: React.FC = () => {
                 : 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.9) 100%)',
             }}>
               <Box sx={{ position: 'relative' }}>
-                <Avatar sx={{
-                  width: 120, height: 120,
-                  bgcolor: 'primary.main',
-                  fontSize: '3rem',
-                  fontWeight: 900,
-                  boxShadow: '0 8px 32px rgba(59,130,246,0.4)',
-                  border: '4px solid rgba(255,255,255,0.1)'
-                }}>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  style={{ display: 'none' }}
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                />
+                <Avatar 
+                  src={user.profile_picture_url}
+                  sx={{
+                    width: 120, height: 120,
+                    bgcolor: 'primary.main',
+                    fontSize: '3rem',
+                    fontWeight: 900,
+                    boxShadow: '0 8px 32px rgba(59,130,246,0.4)',
+                    border: '4px solid rgba(255,255,255,0.1)'
+                  }}
+                >
                   {initials}
                 </Avatar>
-                <Box sx={{
-                  position: 'absolute', bottom: 5, right: 5,
-                  width: 24, height: 24, bgcolor: '#10b981',
-                  borderRadius: '50%', border: `4px solid ${isDark ? '#0f172a' : '#fff'}`,
-                  boxShadow: '0 0 10px rgba(16,185,129,0.5)'
-                }} />
+                <IconButton
+                  onClick={() => fileInputRef.current?.click()}
+                  sx={{
+                    position: 'absolute', bottom: 0, right: 0,
+                    bgcolor: 'primary.main', color: '#fff',
+                    p: 1, border: `3px solid ${isDark ? '#0f172a' : '#fff'}`,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                    '&:hover': { bgcolor: 'primary.dark', transform: 'scale(1.1)' },
+                    transition: '0.2s',
+                    zIndex: 2
+                  }}
+                >
+                  <Camera size={16} />
+                </IconButton>
               </Box>
               <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
                 <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: -1, mb: 0.5 }}>

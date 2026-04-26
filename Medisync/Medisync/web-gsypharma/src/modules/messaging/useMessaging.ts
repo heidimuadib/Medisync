@@ -62,7 +62,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
     isCalling,
     isRinging,
     callType,
-    initiateCall,
+    initiateCall: baseInitiateCall,
     answerCall,
     endCall,
     incomingOffer,
@@ -70,8 +70,6 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
     toggleVideo
   } = useWebRTC({
     userId: currentUserId,
-    targetId: activeConversation?.id || null,
-    roomId: activeConversation ? `chat_${[currentUserId, activeConversation.id].sort().join('-')}` : null,
     onCallEnded: (details) => {
       const typeLabel = details.type === 'video' ? 'Video call' : 'Audio call';
       let logMsg = '';
@@ -97,6 +95,12 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
       }
     }
   });
+
+  const initiateCall = useCallback((type: 'audio' | 'video' = 'video') => {
+    if (!activeConversation) return;
+    const room = activeConversation.roomId || `chat_${[currentUserId, activeConversation.id].sort().join('-')}`;
+    baseInitiateCall(activeConversation.id, room, type);
+  }, [activeConversation, currentUserId, baseInitiateCall]);
 
   // 3. Logic & Callbacks
   const fetchConversations = useCallback(async () => {
@@ -135,6 +139,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
         lastMessageTime: c.lastMessageTime || null,
         unreadCount: c.unreadCount || 0,
         sentViaStaffId: c.sentViaStaffId ?? c.sent_via_staff_id,
+        roomId: c.roomId || `chat_${[currentUserId, c.id].sort().join('-')}`,
       }));
 
       const fetchedItems = role === 'PATIENT'
@@ -145,6 +150,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
           name: [s.first_name, s.last_name].filter(Boolean).join(' ') || s.email || 'Unknown',
           profile_picture_url: s.profile_picture_url,
           lastMessage: '', unreadCount: 0,
+          roomId: `chat_${[currentUserId, s.id].sort().join('-')}`
         }))
         : (dirRes.data?.patients || []).map((p: any) => ({
           id: p.id,
@@ -153,6 +159,7 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
           name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unknown',
           profile_picture_url: p.profile_picture_url,
           lastMessage: '', unreadCount: 0,
+          roomId: `chat_${[currentUserId, p.id].sort().join('-')}`
         }));
 
       if (fetchedItems.length > 0) setDirectoryList(fetchedItems);

@@ -48,6 +48,8 @@ export default function DoctorCallScreen({ route, navigation }: any) {
     initialOffer,
     initialType,
     sentViaStaffId: route?.params?.sentViaStaffId,
+    callerName: user ? `Dr. ${user.first_name} ${user.last_name}`.trim() || user.email : 'Doctor',
+    callerAvatar: user?.profile_picture_url,
     onCallEnded: async (duration, wasInitiator) => {
       console.log(`📞 [DoctorCallScreen] Call ended. Duration: ${duration}, wasInitiator: ${wasInitiator}, initialOffer: ${!!initialOffer}`);
       if (hasHandledEndRef.current) return;

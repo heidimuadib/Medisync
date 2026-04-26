@@ -26,9 +26,11 @@ interface UseCallProps {
   onCallEnded?: (duration?: number, initiator?: boolean) => void;
   sentViaStaffId?: string;
   roomId?: string;
+  callerName?: string;
+  callerAvatar?: string;
 }
 
-export function useCall({ socket, userId, targetId, initialOffer, initialType = 'video', onCallEnded, sentViaStaffId, roomId }: UseCallProps) {
+export function useCall({ socket, userId, targetId, initialOffer, initialType = 'video', onCallEnded, sentViaStaffId, roomId, callerName, callerAvatar }: UseCallProps) {
   // Use a safer way to access navigation that won't crash on web/outside NavigationContainer
   const navigation = (() => {
     try {
@@ -208,7 +210,9 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     onRemoteTrackStateChange: onRemoteTrackStateChangeCallback,
     callType,
     sentViaStaffId,
-    roomId: finalRoomId
+    roomId: finalRoomId,
+    callerName,
+    callerAvatar
   });
 
   const toggleMute = useCallback(() => {

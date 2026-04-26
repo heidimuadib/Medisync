@@ -1,15 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box, Typography, Stack, Grid, Avatar, Button, Chip,
   TextField, useTheme, alpha, Divider,
   Dialog, DialogTitle, DialogContent, DialogActions,
-  Snackbar, Alert, Slide, MenuItem
+  Snackbar, Alert, Slide, MenuItem, IconButton
 } from '@mui/material';
 import {
   Mail, Phone, Edit2,
   User as UserIcon, Lock,
   CheckCircle2, ShieldCheck,
-  LogOut, Award, MapPin
+  LogOut, Award, MapPin, Camera
 } from 'lucide-react';
 import api from '../../../api';
 import PhilippineAddressSelector from '../../shared_queueandappointment/PhilippineAddressSelector';
@@ -112,6 +112,34 @@ export const DoctorProfileScreen: React.FC = () => {
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [passwordData, setPasswordData] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('avatar', file);
+
+    try {
+      const res = await api.post('/users/me/profile-picture', formDataUpload, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      if (res.data && res.data.profile_picture_url) {
+        const updatedUser = {
+          ...user,
+          profile_picture_url: res.data.profile_picture_url
+        };
+        setUser(updatedUser);
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        showToast('Profile picture updated successfully!', 'success');
+      }
+    } catch (err: any) {
+      console.error('Avatar upload failed', err);
+      showToast('Failed to upload profile picture', 'error');
+    }
+  };
 
   // Fetch full profile data on mount
   useEffect(() => {
@@ -281,22 +309,40 @@ export const DoctorProfileScreen: React.FC = () => {
                 : 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.9) 100%)',
             }}>
               <Box sx={{ position: 'relative' }}>
-                <Avatar sx={{
-                  width: 120, height: 120,
-                  bgcolor: 'primary.main',
-                  fontSize: '3rem',
-                  fontWeight: 900,
-                  boxShadow: '0 8px 32px rgba(59,130,246,0.4)',
-                  border: '4px solid rgba(255,255,255,0.1)'
-                }}>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  style={{ display: 'none' }}
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                />
+                <Avatar 
+                  src={user.profile_picture_url}
+                  sx={{
+                    width: 120, height: 120,
+                    bgcolor: 'primary.main',
+                    fontSize: '3rem',
+                    fontWeight: 900,
+                    boxShadow: '0 8px 32px rgba(59,130,246,0.4)',
+                    border: '4px solid rgba(255,255,255,0.1)'
+                  }}
+                >
                   {initials}
                 </Avatar>
-                <Box sx={{
-                  position: 'absolute', bottom: 5, right: 5,
-                  width: 24, height: 24, bgcolor: '#10b981',
-                  borderRadius: '50%', border: `4px solid ${isDark ? '#0f172a' : '#fff'}`,
-                  boxShadow: '0 0 10px rgba(16,185,129,0.5)'
-                }} />
+                <IconButton
+                  onClick={() => fileInputRef.current?.click()}
+                  sx={{
+                    position: 'absolute', bottom: 0, right: 0,
+                    bgcolor: 'primary.main', color: '#fff',
+                    p: 1, border: `3px solid ${isDark ? '#0f172a' : '#fff'}`,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                    '&:hover': { bgcolor: 'primary.dark', transform: 'scale(1.1)' },
+                    transition: '0.2s',
+                    zIndex: 2
+                  }}
+                >
+                  <Camera size={16} />
+                </IconButton>
               </Box>
               <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
                 <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: -1, mb: 0.5 }}>

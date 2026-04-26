@@ -37,9 +37,10 @@ const PatientCard = styled(Box)(({ theme }) => ({
 interface Props {
   patients: DoctorQueueEntry[];
   onSelectPatient: (patient: DoctorQueueEntry) => void;
+  currentFilter: string;
 }
 
-export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) => {
+export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient, currentFilter }) => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -57,12 +58,14 @@ export const DoctorQueueList: React.FC<Props> = ({ patients, onSelectPatient }) 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 900, letterSpacing: 3 }}>
-            NEXT IN LINE
+            {currentFilter === 'ALL' ? 'ALL PATIENTS' : 
+             currentFilter === 'SERVING' ? 'SERVING PATIENTS' :
+             currentFilter === 'DONE' ? 'DONE PATIENTS' : 'NEXT IN LINE'}
           </Typography>
           <Chip
-            label={`${patients.length} Count`}
+            label={patients.length}
             size="small"
-            sx={{ bgcolor: alpha('#3b82f6', 0.1), color: '#3b82f6', fontWeight: 900, fontSize: '0.7rem', height: 20 }}
+            sx={{ bgcolor: alpha('#3b82f6', 0.1), color: '#3b82f6', fontWeight: 900, fontSize: '0.75rem', height: 22, px: 0.5 }}
           />
         </Stack>
       </Box>

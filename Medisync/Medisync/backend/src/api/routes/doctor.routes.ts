@@ -19,6 +19,7 @@ import {
   addPatientMedicalRecord,
   updatePatientMedicalRecord,
   getAllPatients,
+  getPatientById,
   getPatientAppointments,
   startServingPatient,
   markPatientAsDone,
@@ -54,6 +55,7 @@ router.post('/availability/toggle', protect, toggleDoctorAvailability);
 
 // Patient management routes (doctor access)
 router.get('/patients', protect, getAllPatients);
+router.get('/patients/:patientId', protect, getPatientById);
 router.get('/patients/:patientId/medical-records', protect, getPatientMedicalRecords);
 router.get('/patients/:patientId/appointments', protect, getPatientAppointments);
 router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.array('attachments', 10), addPatientMedicalRecord);

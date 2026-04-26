@@ -15,11 +15,10 @@ import {
   Close as CloseIcon,
   ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
-import { useMessaging } from './useMessaging';
+import { useMessaging } from './MessagingContext';
 import { ConversationList } from './ConversationList';
 import { ChatThread } from './ChatThread';
 import type { UserRole } from './types';
-import { CallOverlay } from './CallOverlay';
 
 /**
  * MessagingFAB — Floating Action Button + Full-Screen Overlay using MUI
@@ -58,18 +57,8 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
     sendAudio,
     sendFile,
     emitTyping,
-    localStream,
-    remoteStream,
-    isCalling,
-    isRinging,
-    callType,
     initiateCall,
-    answerCall,
-    endCall,
-    incomingOffer,
-    toggleMute,
-    toggleVideo,
-  } = useMessaging({ userRole, isOpen });
+  } = useMessaging();
 
   const handleOpen = useCallback(() => {
     setIsOpen(true);
@@ -196,22 +185,6 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
           </Box>
         </Paper>
       </Slide>
-
-      {/* Call Overlay */}
-      <CallOverlay
-        isCalling={isCalling}
-        isRinging={isRinging}
-        callType={callType}
-        localStream={localStream}
-        remoteStream={remoteStream}
-        partnerName={activeConversation?.name || (isRinging && incomingOffer ? 'Incoming Call' : 'Unknown')}
-        partnerAvatar={activeConversation?.profile_picture_url}
-        onAnswer={answerCall}
-        onReject={endCall}
-        onEndCall={endCall}
-        onToggleMute={toggleMute}
-        onToggleVideo={toggleVideo}
-      />
     </>
   );
 };

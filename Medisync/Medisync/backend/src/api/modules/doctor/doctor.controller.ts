@@ -951,6 +951,21 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     // Get paginated records
     const result = await pool.query(
       `SELECT 
+        mr.record_id,
+        mr.case_id,
+        mr.visit_date,
+        mr.visit_time,
+        mr.chief_complaint,
+        mr.subjective,
+        mr.objective,
+        mr.assessment,
+        mr.diagnosis,
+        mr.diagnosis_icd_codes,
+        mr.plan_diagnostics,
+        mr.plan_medications,
+        mr.plan_instructions,
+        mr.plan_notes,
+        mr.follow_up_date,
         mr.plan_medications as treatment_prescription,
         mr.plan_diagnostics as lab_requests,
         mr.plan_notes as notes,
@@ -959,6 +974,7 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
         mr.updated_at,
         mr.case_id as parent_record_id,
         mr.laboratory_results_urls as attachment_urls,
+        mr.vitals_id,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -1429,6 +1445,70 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
   }
 };
 
+
+// Get a single patient by ID for doctor access
+export const getPatientById = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user.id;
+    const { patientId } = req.params;
+
+    // Verify the user is a doctor
+    const doctorCheck = await pool.query(
+      'SELECT id FROM doctors WHERE user_id = $1',
+      [doctorUserId]
+    );
+    if (doctorCheck.rowCount === 0) {
+      return res.status(403).json({ message: 'Access denied. Only doctors can view patient info.' });
+    }
+
+    const result = await pool.query(
+      `SELECT 
+        p.id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.phone_number,
+        p.date_of_birth,
+        p.gender,
+        p.address,
+        p.relationship_to_user,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        pu.email as patient_email,
+        pu.profile_picture_url
+      FROM patients p
+      LEFT JOIN users pu ON p.user_id = pu.id
+      WHERE p.id = $1`,
+      [patientId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const row = result.rows[0];
+    const patient = {
+      id: row.id,
+      firstName: row.first_name,
+      middleName: row.middle_name,
+      lastName: row.last_name,
+      email: row.patient_email || row.patient_email_direct || null,
+      phoneNumber: row.phone_number,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      profilePictureUrl: row.profile_picture_url,
+      relationshipToUser: row.relationship_to_user,
+      userId: row.patient_user_id,
+      fullName: `${row.first_name}${row.middle_name ? ' ' + row.middle_name : ''} ${row.last_name}`.trim()
+    };
+
+    res.status(200).json(patient);
+  } catch (error: any) {
+    console.error('Error in getPatientById:', error);
+    res.status(500).json({ message: 'Failed to fetch patient', error: error.message });
+  }
+};
 
 // Get all patients for doctor (system-wide access) - includes primary and dependents
 export const getAllPatients = async (req: Request, res: Response) => {

@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Box, Paper, useTheme, useMediaQuery } from '@mui/material';
-import { useMessaging } from './useMessaging';
+import { useMessaging } from './MessagingContext';
 import { ConversationList } from './ConversationList';
 import { ChatThread } from './ChatThread';
 import { CallOverlay } from './CallOverlay';
@@ -40,17 +40,8 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
     sendAudio,
     sendFile,
     emitTyping,
-    localStream,
-    remoteStream,
-    isCalling,
-    isRinging,
-    callType,
     initiateCall,
-    answerCall,
-    endCall,
-    toggleMute,
-    toggleVideo,
-  } = useMessaging({ userRole, isOpen: true });
+  } = useMessaging();
 
   const [mobileShowThread, setMobileShowThread] = useState(false);
 
@@ -145,22 +136,6 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
           />
         </Box>
       </Paper>
-
-      {/* Call Overlay */}
-      <CallOverlay
-        isCalling={isCalling}
-        isRinging={isRinging}
-        callType={callType}
-        localStream={localStream}
-        remoteStream={remoteStream}
-        partnerName={activeConversation?.name || 'Unknown'}
-        partnerAvatar={activeConversation?.profile_picture_url}
-        onAnswer={answerCall}
-        onReject={endCall}
-        onEndCall={endCall}
-        onToggleMute={toggleMute}
-        onToggleVideo={toggleVideo}
-      />
     </Box>
   );
 };

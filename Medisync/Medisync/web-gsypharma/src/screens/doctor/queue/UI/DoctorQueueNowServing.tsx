@@ -158,7 +158,7 @@ export const DoctorQueueNowServing: React.FC<Props> = ({
           </Button>
           <Button 
             fullWidth variant="outlined" size="medium" startIcon={<ClipboardList size={16} />}
-            onClick={() => navigate(`/doctor/records?id=${currentPatientEntry.patient?.id || ''}`)}
+            onClick={() => navigate(`/doctor/records?id=${currentPatientEntry.patient_id}`)}
             sx={{ flex: 1, py: 1.5, borderRadius: 3, color: '#fff', borderColor: alpha('#fff', 0.2), fontSize: '0.85rem', fontWeight: 900, '&:hover': { bgcolor: alpha('#fff', 0.05), borderColor: '#fff' } }}>
             Records
           </Button>

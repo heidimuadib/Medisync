@@ -117,9 +117,12 @@ export const useRecordsState = () => {
       setOffset(mappedPatients.length);
       setHasMore(mappedPatients.length > 0 && mappedPatients.length >= PAGE_SIZE);
       
-      // Only auto-select on first load
+      // Only auto-select on first load IF no ID param exists
       if (!hasLoadedOnce && mappedPatients.length > 0) {
-        setSelectedId(mappedPatients[0].id);
+        const idParam = new URLSearchParams(window.location.search).get('id');
+        if (!idParam) {
+          setSelectedId(mappedPatients[0].id);
+        }
         setHasLoadedOnce(true);
       }
       setLoading(false);
@@ -129,7 +132,32 @@ export const useRecordsState = () => {
       setError('Failed to load patient records');
       setLoading(false);
     }
-  }, [hasLoadedOnce]); // Added hasLoadedOnce to dependencies
+  }, [hasLoadedOnce]);
+
+  const fetchSpecificPatient = useCallback(async (id: string) => {
+    try {
+      const response = await api.get(`/doctor/patients/${id}`);
+      if (response.data) {
+        const p = response.data;
+        const mapped: PatientRecord = {
+          id: p.id || 'N/A',
+          name: p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unknown Patient',
+          age: p.dateOfBirth ? (new Date().getFullYear() - new Date(p.dateOfBirth).getFullYear()) : 0,
+          gender: p.gender || 'Other',
+          bloodType: p.bloodType || 'Unknown',
+          allergies: p.allergies || [],
+          contact: p.phoneNumber || 'N/A',
+          address: p.address || 'N/A'
+        };
+        setPatients(prev => {
+          if (prev.some(x => x.id === id)) return prev;
+          return [mapped, ...prev];
+        });
+      }
+    } catch (err) {
+      console.error('Error fetching specific patient:', err);
+    }
+  }, []);
 
   const debouncedFetch = useMemo(
     () => debounce((q: string) => fetchPatients(q), 600), // Increased from 500ms
@@ -254,7 +282,30 @@ export const useRecordsState = () => {
   const fetchQueue = useCallback(async () => {
     try {
       const response = await api.get('/doctor/queue');
-      setQueueEntries(response.data || []);
+      const data = response.data || [];
+      setQueueEntries(data);
+      
+      // If we have a selectedId from URL, try to find it in queue and add to patients list
+      const idParam = new URLSearchParams(window.location.search).get('id');
+      if (idParam) {
+        const inQueue = data.find((q: any) => q.patient_id === idParam);
+        if (inQueue) {
+          const mapped: PatientRecord = {
+            id: inQueue.patient_id,
+            name: inQueue.patient_name || 'Unknown Patient',
+            age: inQueue.patient?.dateOfBirth ? (new Date().getFullYear() - new Date(inQueue.patient.dateOfBirth).getFullYear()) : 0,
+            gender: inQueue.patient?.gender || 'Other',
+            bloodType: 'Unknown',
+            allergies: [],
+            contact: 'N/A',
+            address: 'N/A'
+          };
+          setPatients(prev => {
+            if (prev.some(x => x.id === idParam)) return prev;
+            return [mapped, ...prev];
+          });
+        }
+      }
     } catch (err) {
       console.error('Error fetching doctor queue:', err);
     }
@@ -322,12 +373,16 @@ export const useRecordsState = () => {
   // ── PATIENT SELECTION → FETCH HISTORY ──
   useEffect(() => {
     if (selectedId) {
+      // If patient not in list, fetch them specifically
+      if (!patients.some(p => p.id === selectedId)) {
+        fetchSpecificPatient(selectedId);
+      }
       // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchHistory(selectedId);
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveSession(false);
     }
-  }, [selectedId, fetchHistory]);
+  }, [selectedId, fetchHistory, patients, fetchSpecificPatient]);
 
   const updateForm = useCallback((field: keyof ConsultationState, value: string | string[] | ICDCode[] | null) => {
     setForm(prev => ({ ...prev, [field]: value }));

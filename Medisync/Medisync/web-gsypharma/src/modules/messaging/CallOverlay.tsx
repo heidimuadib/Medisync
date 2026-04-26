@@ -42,18 +42,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
 }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoEnabled, setIsVideoEnabled] = useState(callType === 'video');
-  const [isEnded] = useState(false);
-  const [showOverlay, setShowOverlay] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-
-  // Sync internal visibility with props
-  useEffect(() => {
-    if (isCalling || isRinging) {
-      setShowOverlay(true);
-    } else {
-      setShowOverlay(false);
-    }
-  }, [isCalling, isRinging]);
 
   const handleToggleMute = () => {
     const next = !isMuted;
@@ -67,10 +56,10 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     if (onToggleVideo) onToggleVideo(next);
   };
 
-  if (!showOverlay) return null;
+  if (!isCalling && !isRinging) return null;
 
   // ── RINGING STATE (INCOMING) ──
-  if (isRinging && !isEnded) {
+  if (isRinging) {
     return (
       <Box sx={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -116,7 +105,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     );
   }
 
-  // ── ACTIVE OR ENDED STATE ──
+  // ── ACTIVE STATE ──
   return (
     <Box sx={{
       position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -137,93 +126,84 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
         }}>
           {/* Main Video Area */}
           <Box sx={{ flex: 1, position: 'relative', bgcolor: '#0a0a0a' }}>
-            {isEnded ? (
-              <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, backdropFilter: 'blur(20px)' }}>
-                <Avatar src={partnerAvatar} sx={{ width: 120, height: 120, opacity: 0.5 }}>{partnerName.charAt(0)}</Avatar>
-                <Typography variant="h4" sx={{ color: '#fff', fontWeight: 800, fontFamily: 'Outfit' }}>Call Ended</Typography>
-                <Typography sx={{ color: 'rgba(255,255,255,0.5)' }}>Duration: --:--</Typography>
-              </Box>
-            ) : (
-              <>
-                {callType === 'video' && remoteStream ? (
+            <>
+              {callType === 'video' && remoteStream ? (
+                <video
+                  autoPlay
+                  playsInline
+                  ref={v => { if (v) v.srcObject = remoteStream; }}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <Box sx={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 3 }}>
+                  <Avatar className="pulse-avatar" src={partnerAvatar} sx={{ width: 180, height: 180, fontSize: 70, border: '4px solid rgba(255,255,255,0.1)' }}>
+                    {partnerName.charAt(0)}
+                  </Avatar>
+                  <Box sx={{ textAlign: 'center' }}>
+                    <Typography variant="h4" sx={{ color: '#fff', fontWeight: 700, fontFamily: 'Outfit' }}>{partnerName}</Typography>
+                    <Typography sx={{ color: '#3b82f6', fontWeight: 600 }}>{remoteStream ? 'CONNECTED' : 'CONNECTING...'}</Typography>
+                  </Box>
+                </Box>
+              )}
+
+              {/* Local Video (Floating Messenger style) */}
+              {callType === 'video' && localStream && (
+                <Box sx={{
+                  position: 'absolute', top: 24, right: 24, width: isFullscreen ? 200 : 160, height: isFullscreen ? 280 : 220,
+                  borderRadius: '16px', overflow: 'hidden', border: '2px solid rgba(255,255,255,0.2)',
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.6)', zIndex: 10
+                }}>
                   <video
                     autoPlay
                     playsInline
-                    ref={v => { if (v) v.srcObject = remoteStream; }}
+                    muted
+                    ref={v => { if (v) v.srcObject = localStream; }}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
-                ) : (
-                  <Box sx={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 3 }}>
-                    <Avatar className="pulse-avatar" src={partnerAvatar} sx={{ width: 180, height: 180, fontSize: 70, border: '4px solid rgba(255,255,255,0.1)' }}>
-                      {partnerName.charAt(0)}
-                    </Avatar>
-                    <Box sx={{ textAlign: 'center' }}>
-                      <Typography variant="h4" sx={{ color: '#fff', fontWeight: 700, fontFamily: 'Outfit' }}>{partnerName}</Typography>
-                      <Typography sx={{ color: '#3b82f6', fontWeight: 600 }}>{remoteStream ? 'CONNECTED' : 'CONNECTING...'}</Typography>
-                    </Box>
-                  </Box>
-                )}
-
-                {/* Local Video (Floating Messenger style) */}
-                {callType === 'video' && localStream && (
-                  <Box sx={{
-                    position: 'absolute', top: 24, right: 24, width: isFullscreen ? 200 : 160, height: isFullscreen ? 280 : 220,
-                    borderRadius: '16px', overflow: 'hidden', border: '2px solid rgba(255,255,255,0.2)',
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.6)', zIndex: 10
-                  }}>
-                    <video
-                      autoPlay
-                      playsInline
-                      muted
-                      ref={v => { if (v) v.srcObject = localStream; }}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  </Box>
-                )}
-
-                {/* Top Controls (Messenger style) */}
-                <Box sx={{ position: 'absolute', top: 24, left: 24, display: 'flex', gap: 1 }}>
-                  <IconButton onClick={() => setIsFullscreen(!isFullscreen)} sx={{ color: '#fff', bgcolor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(10px)' }}>
-                    {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
-                  </IconButton>
                 </Box>
-              </>
-            )}
+              )}
+
+              {/* Top Controls (Messenger style) */}
+              <Box sx={{ position: 'absolute', top: 24, left: 24, display: 'flex', gap: 1 }}>
+                <IconButton onClick={() => setIsFullscreen(!isFullscreen)} sx={{ color: '#fff', bgcolor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(10px)' }}>
+                  {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+                </IconButton>
+              </Box>
+            </>
+            )&rbrace;
           </Box>
 
           {/* Messenger Style Controls Bar */}
-          {!isEnded && (
+          <Box sx={{
+            height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+            background: 'linear-gradient(to top, rgba(0,0,0,0.8), transparent)',
+            position: 'absolute', bottom: 0, left: 0, right: 0, p: 4
+          }}>
             <Box sx={{
-              height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
-              background: 'linear-gradient(to top, rgba(0,0,0,0.8), transparent)',
-              position: 'absolute', bottom: 0, left: 0, right: 0, p: 4
+              display: 'flex', alignItems: 'center', gap: 3,
+              bgcolor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(20px)',
+              px: 4, py: 1.5, borderRadius: '40px', border: '1px solid rgba(255,255,255,0.1)'
             }}>
-              <Box sx={{
-                display: 'flex', alignItems: 'center', gap: 3,
-                bgcolor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(20px)',
-                px: 4, py: 1.5, borderRadius: '40px', border: '1px solid rgba(255,255,255,0.1)'
-              }}>
-                <IconButton
-                  onClick={handleToggleMute}
-                  sx={{ color: '#fff', bgcolor: isMuted ? '#ef4444' : 'transparent', '&:hover': { bgcolor: isMuted ? '#dc2626' : 'rgba(255,255,255,0.1)' } }}
-                >
-                  {isMuted ? <MicOffIcon /> : <MicIcon />}
-                </IconButton>
-                <IconButton
-                  onClick={handleToggleVideo}
-                  sx={{ color: '#fff', bgcolor: !isVideoEnabled ? '#ef4444' : 'transparent', '&:hover': { bgcolor: !isVideoEnabled ? '#dc2626' : 'rgba(255,255,255,0.1)' } }}
-                >
-                  {!isVideoEnabled ? <VideocamOffIcon /> : <VideocamIcon />}
-                </IconButton>
-                <IconButton
-                  onClick={onEndCall}
-                  sx={{ bgcolor: '#ef4444', color: '#fff', p: 1.5, '&:hover': { bgcolor: '#dc2626', transform: 'scale(1.1)' }, transition: '0.2s' }}
-                >
-                  <CallEndIcon fontSize="large" />
-                </IconButton>
-              </Box>
+              <IconButton
+                onClick={handleToggleMute}
+                sx={{ color: '#fff', bgcolor: isMuted ? '#ef4444' : 'transparent', '&:hover': { bgcolor: isMuted ? '#dc2626' : 'rgba(255,255,255,0.1)' } }}
+              >
+                {isMuted ? <MicOffIcon /> : <MicIcon />}
+              </IconButton>
+              <IconButton
+                onClick={handleToggleVideo}
+                sx={{ color: '#fff', bgcolor: !isVideoEnabled ? '#ef4444' : 'transparent', '&:hover': { bgcolor: !isVideoEnabled ? '#dc2626' : 'rgba(255,255,255,0.1)' } }}
+              >
+                {!isVideoEnabled ? <VideocamOffIcon /> : <VideocamIcon />}
+              </IconButton>
+              <IconButton
+                onClick={onEndCall}
+                sx={{ bgcolor: '#ef4444', color: '#fff', p: 1.5, '&:hover': { bgcolor: '#dc2626', transform: 'scale(1.1)' }, transition: '0.2s' }}
+              >
+                <CallEndIcon fontSize="large" />
+              </IconButton>
             </Box>
-          )}
+          </Box>
         </Paper>
       </Fade>
       <style>{`

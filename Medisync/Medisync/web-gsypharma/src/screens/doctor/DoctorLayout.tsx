@@ -1,26 +1,56 @@
 import React, { useContext, useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Box, Typography, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, useTheme, IconButton, Tooltip, Drawer, AppBar, Toolbar } from '@mui/material';
+import { Box, Typography, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, useTheme, IconButton, Tooltip, Drawer, AppBar, Toolbar, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { LayoutDashboard, Users, User, LogOut, Sun, Moon, ChevronLeft, ChevronRight, Stethoscope, Calendar, FileText, MessageSquare, Menu as MenuIcon } from 'lucide-react';
 import { ColorModeContext } from '../../ThemeContext';
-import { MessagingFAB } from '../../modules/messaging';
+import { MessagingFAB, MessagingProvider, useMessaging } from '../../modules/messaging';
+import { CallOverlay } from '../../modules/messaging/CallOverlay';
 
 const navItems = [
   { path: '/doctor/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+  { path: '/doctor/queue', label: 'Queue', icon: <Users size={20} /> },
   { path: '/doctor/appointments', label: 'Appointments', icon: <Calendar size={20} /> },
-  { path: '/doctor/queue', label: 'Queue Status', icon: <Users size={20} /> },
   { path: '/doctor/records', label: 'Medical Records', icon: <FileText size={20} /> },
   { path: '/doctor/messages', label: 'Messages', icon: <MessageSquare size={20} /> },
   { path: '/doctor/profile', label: 'My Profile', icon: <User size={20} /> },
 ];
 
-export const DoctorLayout: React.FC = () => {
+const DoctorLayoutInner: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const { toggleColorMode } = useContext(ColorModeContext);
   const isDarkMode = theme.palette.mode === 'dark';
-  
+
+  const {
+    isCalling,
+    isRinging,
+    callType,
+    localStream,
+    remoteStream,
+    activeConversation,
+    answerCall,
+    endCall,
+    toggleMute,
+    toggleVideo,
+    incomingOffer,
+    conversations
+  } = useMessaging();
+
+  const callPartner = React.useMemo(() => {
+    if (isRinging && incomingOffer?.from) {
+      const convo = conversations.find(c => String(c.id) === String(incomingOffer.from));
+      if (convo) return convo;
+      // Fallback to data provided in the call signal (Mobile -> Web)
+      return {
+        name: incomingOffer.fromName || 'Unknown',
+        profile_picture_url: incomingOffer.fromAvatar
+      };
+    }
+    return activeConversation;
+  }, [isRinging, incomingOffer, activeConversation, conversations]);
+
+
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -43,7 +73,7 @@ export const DoctorLayout: React.FC = () => {
 
   const renderSidebarContent = (isMobile: boolean = false) => {
     const isCollapsed = collapsed && !isMobile;
-    
+
     return (
       <Box sx={{
         display: 'flex', flexDirection: 'column', height: '100%',
@@ -59,24 +89,14 @@ export const DoctorLayout: React.FC = () => {
         {/* Header & Toggle */}
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'space-between', mb: 3, pt: 1, height: 44 }}>
           {(!isCollapsed) && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box sx={{
-                width: 32, height: 32, borderRadius: 1.5,
-                background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 4px 14px rgba(59,130,246,0.35)',
-              }}>
-                <Stethoscope size={18} color="#fff" />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1, letterSpacing: -0.3 }}>
-                  GSY Pharma
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.55rem', letterSpacing: 1.5, textTransform: 'uppercase' }}>
-                  Doctor Portal
-                </Typography>
-              </Box>
-            </Box>
+            <><Box component="img" src="/gsypharma_logo.png" sx={{ width: 32, height: 32, objectFit: 'contain' }} /><Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1, letterSpacing: -0.3 }}>
+                GSY Pharma
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.55rem', letterSpacing: 1.5, textTransform: 'uppercase' }}>
+                Doctor Portal
+              </Typography>
+            </Box></>
           )}
           {!isMobile && (
             <IconButton
@@ -186,7 +206,7 @@ export const DoctorLayout: React.FC = () => {
         {/* Logout */}
         <Tooltip title={isCollapsed ? "Logout" : ""} placement="right" arrow disableHoverListener={!isCollapsed}>
           <ListItemButton
-            onClick={handleLogout}
+            onClick={() => setShowLogoutConfirm(true)}
             sx={{
               borderRadius: 2.5,
               justifyContent: isCollapsed ? 'center' : 'flex-start',
@@ -222,6 +242,8 @@ export const DoctorLayout: React.FC = () => {
     );
   };
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   return (
     <Box component="div" sx={{
       display: 'flex',
@@ -231,10 +253,44 @@ export const DoctorLayout: React.FC = () => {
       boxSizing: 'border-box',
       bgcolor: isDarkMode ? '#030711' : '#eef2ff',
       backgroundImage: isDarkMode
-        ? 'radial-gradient(ellipse at 15% 50%, rgba(59,130,246,0.08) 0%, transparent 50%), radial-gradient(ellipse at 85% 20%, rgba(139,92,246,0.06) 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, rgba(6,182,212,0.04) 0%, transparent 50%)'
+        ? 'radial-gradient(ellipse at 15% 50%, rgba(59,130,246,0.08) 0%, transparent 50%), radial-gradient(ellipse at 85% 20%, rgba(139,92,246,0.12) 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, rgba(6,182,212,0.04) 0%, transparent 50%)'
         : 'radial-gradient(ellipse at 10% 30%, rgba(59,130,246,0.15) 0%, transparent 45%), radial-gradient(ellipse at 90% 15%, rgba(139,92,246,0.12) 0%, transparent 45%), radial-gradient(ellipse at 50% 85%, rgba(6,182,212,0.1) 0%, transparent 45%), radial-gradient(ellipse at 70% 50%, rgba(244,114,182,0.06) 0%, transparent 40%)',
     }}>
-      
+
+      {/* Logout Confirmation Dialog */}
+      <Dialog
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <LogOut size={20} color={theme.palette.error.main} /> Sign Out
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            Are you sure you want to log out? You will need to sign in again to access the doctor portal.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, gap: 1 }}>
+          <Button
+            onClick={() => setShowLogoutConfirm(false)}
+            sx={{ fontWeight: 700, borderRadius: 2 }}
+          >
+            Stay Logged In
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+          >
+            Sign Out
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* ─── MOBILE APP BAR ──────────────────────────────────────── */}
       <AppBar
         position="fixed"
@@ -252,13 +308,7 @@ export const DoctorLayout: React.FC = () => {
       >
         <Toolbar disableGutters sx={{ justifyContent: 'space-between', minHeight: '64px !important', px: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{
-              width: 28, height: 28, borderRadius: 1.5,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Stethoscope size={16} color="#fff" />
-            </Box>
+            <Box component="img" src="/gsypharma_logo.png" sx={{ width: 28, height: 28, objectFit: 'contain' }} />
             <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary' }}>
               GSY Pharma
             </Typography>
@@ -268,7 +318,7 @@ export const DoctorLayout: React.FC = () => {
             aria-label="open drawer"
             edge="end"
             onClick={handleDrawerToggle}
-            sx={{ 
+            sx={{
               color: 'text.primary',
               bgcolor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
               borderRadius: 2
@@ -287,8 +337,8 @@ export const DoctorLayout: React.FC = () => {
         ModalProps={{ keepMounted: true }} // Better open performance on mobile.
         sx={{
           display: { xs: 'block', lg: 'none' },
-          '& .MuiDrawer-paper': { 
-            boxSizing: 'border-box', 
+          '& .MuiDrawer-paper': {
+            boxSizing: 'border-box',
             width: mobileDrawerWidth,
             borderRight: 'none',
             bgcolor: 'transparent',
@@ -364,6 +414,33 @@ export const DoctorLayout: React.FC = () => {
         {/* Mobile-only FAB — desktop uses sidebar route */}
         <MessagingFAB userRole="DOCTOR" hideOnDesktop />
       </Box>
+
+      {/* Global Call Overlay */}
+      <CallOverlay
+        isCalling={isCalling}
+        isRinging={isRinging}
+        callType={callType}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        partnerName={callPartner?.name || 'Unknown'}
+        partnerAvatar={callPartner?.profile_picture_url}
+        onAnswer={answerCall}
+        onReject={endCall}
+        onEndCall={endCall}
+        onToggleMute={toggleMute}
+        onToggleVideo={toggleVideo}
+      />
     </Box>
   );
 };
+
+export const DoctorLayout: React.FC = () => (
+  <MessagingProvider userRole="DOCTOR">
+    <DoctorLayoutInner />
+  </MessagingProvider>
+);
+
+export default DoctorLayout;
+
+
+

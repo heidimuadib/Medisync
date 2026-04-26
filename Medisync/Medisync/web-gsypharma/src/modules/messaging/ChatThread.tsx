@@ -10,7 +10,9 @@ import {
   Paper,
   Tooltip,
   Chip,
-  Popover
+  Popover,
+  Fade,
+  Stack
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon,
@@ -25,12 +27,14 @@ import {
   SentimentSatisfiedAlt as EmojiIcon,
   Close as CancelIcon,
   Call as CallIcon,
-  Videocam as VideocamIcon
+  Videocam as VideocamIcon,
+  InfoOutlined as InfoIcon
 } from '@mui/icons-material';
 import type { Conversation, ChatMessage, UserRole } from './types';
 
 /**
  * ChatThread — Right panel showing the active conversation messages using MUI
+ * Enhanced with Messenger-style info sidebar (Media, Files)
  */
 
 interface Props {
@@ -96,6 +100,7 @@ export const ChatThread: React.FC<Props> = React.memo(({
   userRole,
 }) => {
   const [text, setText] = useState('');
+  const [showInfo, setShowInfo] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -113,12 +118,15 @@ export const ChatThread: React.FC<Props> = React.memo(({
 
   const [emojiAnchor, setEmojiAnchor] = useState<HTMLElement | null>(null);
 
-  // Ensure messages are always sorted chronologically (oldest at top)
   const sortedMessages = useMemo(() => {
     return [...messages].sort((a, b) =>
       new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
   }, [messages]);
+
+  // Shared Media & Files
+  const sharedMedia = useMemo(() => messages.filter(m => m.image_url), [messages]);
+  const sharedFiles = useMemo(() => messages.filter(m => m.file_url && !m.image_url), [messages]);
 
   const commonEmojis = ['😊', '😂', '❤️', '👍', '🙏', '🔥', '👏', '😢', '😍', '🤔', '😎', '🙌', '✨', '🎉', '💡', '✅'];
 
@@ -213,221 +221,348 @@ export const ChatThread: React.FC<Props> = React.memo(({
   const isPartnerTyping = typingUsers.has(conversation.id);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-      {/* Header */}
-      <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}>
-        <IconButton size="small" onClick={onBack} sx={{ display: { xs: 'flex', md: 'none' } }}>
-          <ArrowBackIcon />
-        </IconButton>
-        <Avatar src={conversation.profile_picture_url} variant="rounded" sx={{ width: 40, height: 40, borderRadius: 1.5, bgcolor: 'primary.main', fontWeight: 800, fontSize: '0.9rem' }}>
-          {getInitials(conversation.name)}
-        </Avatar>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, fontFamily: 'Outfit', lineHeight: 1.2 }}>{conversation.name}</Typography>
-          {isPartnerTyping ? (
-            <Typography variant="caption" sx={{ color: 'primary.main', fontStyle: 'italic', fontWeight: 600 }}>typing...</Typography>
-          ) : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Chip label={roleLabel} size="small" sx={{ height: 16, fontSize: '0.6rem', fontWeight: 800, bgcolor: `${roleColors[conversation.role || 'PATIENT']}20`, color: roleColors[conversation.role || 'PATIENT'] }} />
-              <Typography variant="caption" color="text.secondary" noWrap>{conversation.email}</Typography>
+    <Box sx={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
+      {/* Main Conversation Thread */}
+      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', borderRight: showInfo ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+        {/* Header */}
+        <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)', zIndex: 10 }}>
+          <IconButton size="small" onClick={onBack} sx={{ display: { xs: 'flex', md: 'none' } }}>
+            <ArrowBackIcon />
+          </IconButton>
+          <Box 
+            onClick={() => setShowInfo(!showInfo)}
+            sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
+          >
+            <Avatar src={conversation.profile_picture_url} variant="rounded" sx={{ width: 40, height: 40, borderRadius: 1.5, bgcolor: 'primary.main', fontWeight: 800, fontSize: '0.9rem' }}>
+              {getInitials(conversation.name)}
+            </Avatar>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, fontFamily: 'Outfit', lineHeight: 1.2 }}>{conversation.name}</Typography>
+              {isPartnerTyping ? (
+                <Typography variant="caption" sx={{ color: 'primary.main', fontStyle: 'italic', fontWeight: 600 }}>typing...</Typography>
+              ) : (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Chip label={roleLabel} size="small" sx={{ height: 16, fontSize: '0.6rem', fontWeight: 800, bgcolor: `${roleColors[conversation.role || 'PATIENT']}20`, color: roleColors[conversation.role || 'PATIENT'] }} />
+                  <Typography variant="caption" color="text.secondary" noWrap sx={{ display: { xs: 'none', sm: 'block' } }}>{conversation.email}</Typography>
+                </Box>
+              )}
             </Box>
-          )}
+          </Box>
+
+          {/* Action Buttons */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Tooltip title="Voice Call">
+              <IconButton onClick={onCallAudio} color="primary" size="small" sx={{ bgcolor: 'rgba(59, 130, 246, 0.08)', mx: 0.5 }}>
+                <CallIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Video Call">
+              <IconButton onClick={onCallVideo} color="primary" size="small" sx={{ bgcolor: 'rgba(59, 130, 246, 0.08)', mx: 0.5 }}>
+                <VideocamIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Conversation Info">
+              <IconButton onClick={() => setShowInfo(!showInfo)} color={showInfo ? 'primary' : 'default'} size="small" sx={{ ml: 0.5 }}>
+                <InfoIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
         </Box>
 
-        {/* Call Buttons */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Tooltip title="Voice Call">
-            <IconButton onClick={onCallAudio} color="primary" sx={{ bgcolor: 'rgba(59, 130, 246, 0.08)', '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.15)' } }}>
-              <CallIcon fontSize="small" />
+        {/* Messages Area */}
+        <Box sx={{
+          flex: 1,
+          overflowY: 'auto',
+          p: 2,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          bgcolor: 'rgba(255,255,255,0.01)',
+          '&::-webkit-scrollbar': { width: 6 },
+          '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
+          '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 3 },
+        }}>
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress size={24} /></Box>
+          ) : sortedMessages.length === 0 ? (
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4, gap: 1.5 }}>
+              <Box sx={{ p: 2, bgcolor: 'rgba(59, 130, 246, 0.08)', borderRadius: 4, color: 'primary.main' }}><ChatIcon sx={{ fontSize: 32 }} /></Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>No messages yet</Typography>
+              <Typography variant="caption" color="text.secondary">Send a message to start conversation</Typography>
+            </Box>
+          ) : (
+            sortedMessages.map((msg, idx) => {
+              const isLoggedAsTeam = userRole === 'DOCTOR' || userRole === 'STAFF';
+              const isSentByTeam = msg.sender_role === 'DOCTOR' || msg.sender_role === 'STAFF' || msg.sender_role?.toLowerCase() === 'doctor' || msg.sender_role?.toLowerCase() === 'staff';
+
+              let isSent = msg.sender_id === currentUserId;
+              if (isLoggedAsTeam && conversation?.role === 'PATIENT' && isSentByTeam) {
+                isSent = true;
+              }
+
+              const showDate = shouldShowDateSeparator(sortedMessages, idx);
+              const isLastOfGroup = idx === sortedMessages.length - 1 ||
+                (sortedMessages[idx + 1].sender_id !== msg.sender_id &&
+                  !(isLoggedAsTeam && conversation?.role === 'PATIENT' && isSentByTeam && (sortedMessages[idx + 1].sender_role?.toUpperCase() === 'DOCTOR' || sortedMessages[idx + 1].sender_role?.toUpperCase() === 'STAFF')));
+
+              return (
+                <React.Fragment key={msg.id || idx}>
+                  {showDate && (
+                    <Box sx={{ textAlign: 'center', my: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
+                      <Divider sx={{ flex: 1, opacity: 0.1 }} />
+                      <Typography variant="caption" sx={{ color: 'text.disabled', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.6rem' }}>
+                        {formatDateSeparator(msg.created_at)}
+                      </Typography>
+                      <Divider sx={{ flex: 1, opacity: 0.1 }} />
+                    </Box>
+                  )}
+                  <Box sx={{
+                    display: 'flex',
+                    justifyContent: isSent ? 'flex-end' : 'flex-start',
+                    mb: isLastOfGroup ? 1.5 : 0.2,
+                    alignItems: 'flex-end',
+                    gap: 1
+                  }}>
+                    {!isSent && (
+                      <Avatar
+                        src={conversation.profile_picture_url}
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          visibility: isLastOfGroup ? 'visible' : 'hidden',
+                          bgcolor: 'primary.main',
+                          fontSize: '0.65rem'
+                        }}
+                      >
+                        {getInitials(conversation.name)}
+                      </Avatar>
+                    )}
+
+                    <Box sx={{
+                      maxWidth: '70%',
+                      p: 1.2,
+                      px: 2,
+                      borderRadius: isSent ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                      bgcolor: isSent ? 'primary.main' : 'rgba(255,255,255,0.08)',
+                      color: isSent ? '#fff' : 'text.primary',
+                      position: 'relative'
+                    }}>
+                      {msg.image_url && (
+                        <Box sx={{ mb: 1, borderRadius: 2, overflow: 'hidden', cursor: 'pointer' }} onClick={() => window.open(msg.image_url!, '_blank')}>
+                          <img src={msg.image_url} alt="Shared" style={{ width: '100%', maxHeight: 300, display: 'block' }} />
+                        </Box>
+                      )}
+                      {msg.audio_url && (
+                        <Box sx={{ minWidth: 200, py: 0.5 }}>
+                          <audio controls src={msg.audio_url} style={{ height: 32, width: '100%', filter: isSent ? 'invert(1) brightness(2)' : 'none' }} />
+                        </Box>
+                      )}
+                      {msg.file_url && !msg.image_url && (
+                        <Paper component="a" href={msg.file_url} target="_blank" elevation={0} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, mb: 1, borderRadius: 1.5, bgcolor: 'rgba(0,0,0,0.1)', color: 'inherit', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.05)' }}>
+                          <DocIcon fontSize="small" />
+                          <Typography variant="caption" noWrap sx={{ fontWeight: 600 }}>{msg.file_name || 'Attachment'}</Typography>
+                        </Paper>
+                      )}
+                      {msg.call_log ? (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
+                          {msg.call_log.status === 'missed' ? (
+                            <CallIcon sx={{ fontSize: 16, color: '#ef4444' }} />
+                          ) : msg.call_log.type === 'video' ? (
+                            <VideocamIcon sx={{ fontSize: 16, color: isSent ? '#fff' : 'primary.main' }} />
+                          ) : (
+                            <CallIcon sx={{ fontSize: 16, color: isSent ? '#fff' : 'primary.main' }} />
+                          )}
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                            {msg.content}
+                          </Typography>
+                        </Box>
+                      ) : (
+                        msg.content && <Typography variant="body2" sx={{ lineHeight: 1.4, fontSize: '0.92rem' }}>{msg.content}</Typography>
+                      )}
+
+                      {isLastOfGroup && (
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, mt: 0.5, opacity: 0.5 }}>
+                          <Typography variant="caption" sx={{ fontSize: '0.6rem' }}>{formatMessageTime(msg.created_at)}</Typography>
+                          {isSent && (msg.is_read ? <DoneAllIcon sx={{ fontSize: 11 }} /> : <CheckIcon sx={{ fontSize: 11 }} />)}
+                        </Box>
+                      )}
+                    </Box>
+                  </Box>
+                </React.Fragment>
+              );
+            })
+          )}
+          <div ref={messagesEndRef} />
+        </Box>
+
+        {/* Input Area */}
+        <Box sx={{ p: 1.5, borderTop: '1px solid rgba(255,255,255,0.06)', bgcolor: 'background.paper' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            {!isRecording && (
+              <>
+                <IconButton size="small" onClick={() => fileInputRef.current?.click()} color="primary"><ImageIcon fontSize="medium" /></IconButton>
+                <IconButton size="small" onClick={() => docInputRef.current?.click()} color="primary"><DocIcon fontSize="medium" /></IconButton>
+                <IconButton size="small" onClick={(e) => setEmojiAnchor(e.currentTarget)} color="primary"><EmojiIcon fontSize="medium" /></IconButton>
+              </>
+            )}
+
+            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 5, px: 2, minHeight: 40, ml: 0.5 }}>
+              {isRecording ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
+                  <Box sx={{ width: 8, height: 8, bgcolor: 'error.main', borderRadius: '50%', animation: 'pulse 1s infinite' }} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: 'error.main' }}>Recording Audio...</Typography>
+                  <Box sx={{ flex: 1 }} />
+                  <Tooltip title="Cancel">
+                    <IconButton size="small" onClick={() => { setIsRecording(false); mediaRecorder?.stop(); setMediaRecorder(null); }}><CancelIcon fontSize="small" /></IconButton>
+                  </Tooltip>
+                </Box>
+              ) : (
+                <InputBase
+                  multiline
+                  maxRows={4}
+                  fullWidth
+                  placeholder="Aa"
+                  value={text}
+                  onChange={handleTextChange}
+                  onKeyDown={handleKeyDown}
+                  sx={{ flex: 1, py: 1, fontSize: '0.95rem' }}
+                />
+              )}
+            </Box>
+
+            <IconButton
+              size="small"
+              onClick={isRecording ? stopRecording : text.trim() ? handleSend : startRecording}
+              sx={{
+                bgcolor: isRecording || text.trim() ? 'primary.main' : 'transparent',
+                color: isRecording || text.trim() ? '#fff' : 'primary.main',
+                '&:hover': { bgcolor: isRecording || text.trim() ? 'primary.dark' : 'rgba(59, 130, 246, 0.1)' },
+                borderRadius: '50%',
+                p: 1.2,
+                transition: 'all 0.2s'
+              }}
+            >
+              {text.trim() ? <SendIcon fontSize="small" /> : isRecording ? <StopIcon fontSize="small" /> : <MicIcon fontSize="small" />}
             </IconButton>
-          </Tooltip>
-          <Tooltip title="Video Call">
-            <IconButton onClick={onCallVideo} color="primary" sx={{ bgcolor: 'rgba(59, 130, 246, 0.08)', '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.15)' } }}>
-              <VideocamIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          </Box>
         </Box>
       </Box>
 
-      {/* Messages Area */}
-      <Box sx={{
-        flex: 1,
-        overflowY: 'auto',
-        p: 2,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1.5,
-        bgcolor: 'rgba(255,255,255,0.01)',
-        '&::-webkit-scrollbar': { width: 6 },
-        '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
-        '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 3 },
-      }}>
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress size={24} /></Box>
-        ) : sortedMessages.length === 0 ? (
-          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4, gap: 1.5 }}>
-            <Box sx={{ p: 2, bgcolor: 'rgba(59, 130, 246, 0.08)', borderRadius: 4, color: 'primary.main' }}><ChatIcon sx={{ fontSize: 32 }} /></Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>No messages yet</Typography>
-            <Typography variant="caption" color="text.secondary">Send a message to start conversation</Typography>
-          </Box>
-        ) : (
-          sortedMessages.map((msg, idx) => {
-            const isLoggedAsTeam = userRole === 'DOCTOR' || userRole === 'STAFF';
-            const isSentByTeam = msg.sender_role === 'DOCTOR' || msg.sender_role === 'STAFF' || msg.sender_role?.toLowerCase() === 'doctor' || msg.sender_role?.toLowerCase() === 'staff';
+      {/* Info Sidebar (Media, Files, etc.) */}
+      {showInfo && (
+        <Fade in={showInfo}>
+          <Box sx={{
+            width: { xs: '100%', sm: 320 },
+            height: '100%',
+            bgcolor: 'background.paper',
+            borderLeft: '1px solid rgba(255,255,255,0.06)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflowY: 'auto',
+            '&::-webkit-scrollbar': { width: 6 },
+            '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
+          }}>
+            {/* User Profile Info */}
+            <Box sx={{ p: 4, pt: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+              <Avatar 
+                src={conversation.profile_picture_url} 
+                sx={{ 
+                  width: 90, height: 90, borderRadius: 4, bgcolor: 'primary.main', fontSize: '1.8rem', fontWeight: 800,
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.2)'
+                }}
+              >
+                {getInitials(conversation.name)}
+              </Avatar>
+              <Box sx={{ textAlign: 'center' }}>
+                <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'Outfit' }}>{conversation.name}</Typography>
+                <Chip 
+                  label={roleLabel} 
+                  size="small" 
+                  sx={{ mt: 1, fontWeight: 700, bgcolor: `${roleColors[conversation.role || 'PATIENT']}20`, color: roleColors[conversation.role || 'PATIENT'] }} 
+                />
+              </Box>
+            </Box>
 
-            let isSent = msg.sender_id === currentUserId;
-            // If logged in as Team (Doctor/Staff) and chatting with a Patient, all Team messages align right.
-            if (isLoggedAsTeam && conversation?.role === 'PATIENT' && isSentByTeam) {
-              isSent = true;
-            }
+            <Divider sx={{ mx: 2, opacity: 0.1 }} />
 
-            const showDate = shouldShowDateSeparator(sortedMessages, idx);
-            const isLastOfGroup = idx === sortedMessages.length - 1 ||
-              (sortedMessages[idx + 1].sender_id !== msg.sender_id &&
-                // Don't break groups if same team side
-                !(isLoggedAsTeam && conversation?.role === 'PATIENT' && isSentByTeam && (sortedMessages[idx + 1].sender_role?.toUpperCase() === 'DOCTOR' || sortedMessages[idx + 1].sender_role?.toUpperCase() === 'STAFF')));
-
-            return (
-              <React.Fragment key={msg.id || idx}>
-                {showDate && (
-                  <Box sx={{ textAlign: 'center', my: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Divider sx={{ flex: 1, opacity: 0.1 }} />
-                    <Typography variant="caption" sx={{ color: 'text.disabled', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.6rem' }}>
-                      {formatDateSeparator(msg.created_at)}
-                    </Typography>
-                    <Divider sx={{ flex: 1, opacity: 0.1 }} />
-                  </Box>
-                )}
-                <Box sx={{
-                  display: 'flex',
-                  justifyContent: isSent ? 'flex-end' : 'flex-start',
-                  mb: isLastOfGroup ? 1.5 : 0.2,
-                  alignItems: 'flex-end',
-                  gap: 1
-                }}>
-                  {!isSent && (
-                    <Avatar
-                      src={conversation.profile_picture_url}
-                      sx={{
-                        width: 28,
-                        height: 28,
-                        visibility: isLastOfGroup ? 'visible' : 'hidden',
-                        bgcolor: 'primary.main',
-                        fontSize: '0.65rem'
+            {/* Shared Media Section */}
+            <Box sx={{ p: 2.5 }}>
+              <Typography variant="overline" sx={{ px: 1, color: 'text.secondary', fontWeight: 800, letterSpacing: 1.2 }}>Shared Media</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, mt: 1.5 }}>
+                {sharedMedia.length > 0 ? (
+                  sharedMedia.map((m, idx) => (
+                    <Box 
+                      key={idx} 
+                      onClick={() => window.open(m.image_url!, '_blank')}
+                      sx={{ 
+                        aspectRatio: '1/1', 
+                        borderRadius: 1.5, 
+                        overflow: 'hidden', 
+                        cursor: 'pointer',
+                        bgcolor: 'rgba(255,255,255,0.02)',
+                        border: '1px solid rgba(255,255,255,0.05)',
+                        '&:hover img': { transform: 'scale(1.1)' }
                       }}
                     >
-                      {getInitials(conversation.name)}
-                    </Avatar>
-                  )}
-
-                  <Box sx={{
-                    maxWidth: '70%',
-                    p: 1.2,
-                    px: 2,
-                    borderRadius: isSent ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                    bgcolor: isSent ? 'primary.main' : 'rgba(255,255,255,0.08)',
-                    color: isSent ? '#fff' : 'text.primary',
-                    position: 'relative'
-                  }}>
-                    {msg.image_url && (
-                      <Box sx={{ mb: 1, borderRadius: 2, overflow: 'hidden', cursor: 'pointer' }} onClick={() => window.open(msg.image_url!, '_blank')}>
-                        <img src={msg.image_url} alt="Shared" style={{ width: '100%', maxHeight: 300, display: 'block' }} />
-                      </Box>
-                    )}
-                    {msg.audio_url && (
-                      <Box sx={{ minWidth: 200, py: 0.5 }}>
-                        <audio controls src={msg.audio_url} style={{ height: 32, width: '100%', filter: isSent ? 'invert(1) brightness(2)' : 'none' }} />
-                      </Box>
-                    )}
-                    {msg.file_url && !msg.image_url && (
-                      <Paper component="a" href={msg.file_url} target="_blank" elevation={0} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, mb: 1, borderRadius: 1.5, bgcolor: 'rgba(0,0,0,0.1)', color: 'inherit', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.05)' }}>
-                        <DocIcon fontSize="small" />
-                        <Typography variant="caption" noWrap sx={{ fontWeight: 600 }}>{msg.file_name || 'Attachment'}</Typography>
-                      </Paper>
-                    )}
-                    {msg.call_log ? (
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
-                        {msg.call_log.status === 'missed' ? (
-                          <CallIcon sx={{ fontSize: 16, color: '#ef4444' }} />
-                        ) : msg.call_log.type === 'video' ? (
-                          <VideocamIcon sx={{ fontSize: 16, color: isSent ? '#fff' : 'primary.main' }} />
-                        ) : (
-                          <CallIcon sx={{ fontSize: 16, color: isSent ? '#fff' : 'primary.main' }} />
-                        )}
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>
-                          {msg.content}
-                        </Typography>
-                      </Box>
-                    ) : (
-                      msg.content && <Typography variant="body2" sx={{ lineHeight: 1.4, fontSize: '0.92rem' }}>{msg.content}</Typography>
-                    )}
-
-                    {isLastOfGroup && (
-                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, mt: 0.5, opacity: 0.5 }}>
-                        <Typography variant="caption" sx={{ fontSize: '0.6rem' }}>{formatMessageTime(msg.created_at)}</Typography>
-                        {isSent && (msg.is_read ? <DoneAllIcon sx={{ fontSize: 11 }} /> : <CheckIcon sx={{ fontSize: 11 }} />)}
-                      </Box>
-                    )}
+                      <img src={m.image_url} alt="Media" style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} />
+                    </Box>
+                  ))
+                ) : (
+                  <Box sx={{ gridColumn: 'span 3', textAlign: 'center', py: 4, bgcolor: 'rgba(255,255,255,0.02)', borderRadius: 2 }}>
+                    <ImageIcon sx={{ opacity: 0.2, mb: 1 }} />
+                    <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled' }}>No media shared</Typography>
                   </Box>
-                </Box>
-              </React.Fragment>
-            );
-          })
-        )}
-        <div ref={messagesEndRef} />
-      </Box>
-
-      {/* Input Area */}
-      <Box sx={{ p: 1.5, borderTop: '1px solid rgba(255,255,255,0.06)', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          {!isRecording && (
-            <>
-              <IconButton size="small" onClick={() => fileInputRef.current?.click()} color="primary"><ImageIcon fontSize="medium" /></IconButton>
-              <IconButton size="small" onClick={() => docInputRef.current?.click()} color="primary"><DocIcon fontSize="medium" /></IconButton>
-              <IconButton size="small" onClick={(e) => setEmojiAnchor(e.currentTarget)} color="primary"><EmojiIcon fontSize="medium" /></IconButton>
-            </>
-          )}
-
-          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 5, px: 2, minHeight: 40, ml: 0.5 }}>
-            {isRecording ? (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
-                <Box sx={{ width: 8, height: 8, bgcolor: 'error.main', borderRadius: '50%', animation: 'pulse 1s infinite' }} />
-                <Typography variant="body2" sx={{ fontWeight: 600, color: 'error.main' }}>Recording Audio...</Typography>
-                <Box sx={{ flex: 1 }} />
-                <Tooltip title="Cancel">
-                  <IconButton size="small" onClick={() => { setIsRecording(false); mediaRecorder?.stop(); setMediaRecorder(null); }}><CancelIcon fontSize="small" /></IconButton>
-                </Tooltip>
+                )}
               </Box>
-            ) : (
-              <InputBase
-                multiline
-                maxRows={4}
-                fullWidth
-                placeholder="Aa"
-                value={text}
-                onChange={handleTextChange}
-                onKeyDown={handleKeyDown}
-                sx={{ flex: 1, py: 1, fontSize: '0.95rem' }}
-              />
-            )}
-          </Box>
+            </Box>
 
-          <IconButton
-            size="small"
-            onClick={isRecording ? stopRecording : text.trim() ? handleSend : startRecording}
-            sx={{
-              bgcolor: isRecording || text.trim() ? 'primary.main' : 'transparent',
-              color: isRecording || text.trim() ? '#fff' : 'primary.main',
-              '&:hover': { bgcolor: isRecording || text.trim() ? 'primary.dark' : 'rgba(59, 130, 246, 0.1)' },
-              borderRadius: '50%',
-              p: 1.2,
-              transition: 'all 0.2s'
-            }}
-          >
-            {text.trim() ? <SendIcon fontSize="small" /> : isRecording ? <StopIcon fontSize="small" /> : <MicIcon fontSize="small" />}
-          </IconButton>
-        </Box>
-      </Box>
+            <Divider sx={{ mx: 2, opacity: 0.1 }} />
+
+            {/* Shared Files Section */}
+            <Box sx={{ p: 2.5 }}>
+              <Typography variant="overline" sx={{ px: 1, color: 'text.secondary', fontWeight: 800, letterSpacing: 1.2 }}>Shared Files</Typography>
+              <Stack spacing={1} sx={{ mt: 1.5 }}>
+                {sharedFiles.length > 0 ? (
+                  sharedFiles.map((m, idx) => (
+                    <Paper 
+                      key={idx} 
+                      component="a" 
+                      href={m.file_url} 
+                      target="_blank" 
+                      elevation={0} 
+                      sx={{ 
+                        p: 1.5, 
+                        borderRadius: 2, 
+                        bgcolor: 'rgba(255,255,255,0.03)', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: 1.5, 
+                        textDecoration: 'none', 
+                        color: 'inherit',
+                        border: '1px solid rgba(255,255,255,0.05)',
+                        '&:hover': { bgcolor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(59, 130, 246, 0.2)' }
+                      }}
+                    >
+                      <Box sx={{ width: 36, height: 36, borderRadius: 1.5, bgcolor: 'rgba(59, 130, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'primary.main' }}>
+                        <DocIcon fontSize="small" />
+                      </Box>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }} noWrap>{m.file_name || 'Attachment'}</Typography>
+                        <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.7rem' }}>{formatMessageTime(m.created_at)}</Typography>
+                      </Box>
+                    </Paper>
+                  ))
+                ) : (
+                  <Box sx={{ textAlign: 'center', py: 4, bgcolor: 'rgba(255,255,255,0.02)', borderRadius: 2 }}>
+                    <DocIcon sx={{ opacity: 0.2, mb: 1 }} />
+                    <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled' }}>No files shared</Typography>
+                  </Box>
+                )}
+              </Stack>
+            </Box>
+          </Box>
+        </Fade>
+      )}
 
       {/* Emoji Picker Popover */}
       <Popover

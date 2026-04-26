@@ -120,6 +120,7 @@ export const DoctorQueueDirector: React.FC = () => {
           <DoctorQueueList 
             patients={nextInLine}
             onSelectPatient={setSelectedEntry}
+            currentFilter={filterStatus}
           />
         </Grid>
       </Grid>

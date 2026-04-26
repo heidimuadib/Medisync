@@ -1,35 +1,66 @@
 import React, { useContext, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { 
-  Box, Typography, List, ListItem, ListItemButton, ListItemIcon, 
-  ListItemText, Divider, useTheme, IconButton, Tooltip, Drawer, AppBar, Toolbar, alpha, Stack 
+import {
+  Box, Typography, List, ListItem, ListItemButton, ListItemIcon,
+  ListItemText, Divider, useTheme, IconButton, Tooltip, Drawer, AppBar, Toolbar, alpha, Stack,
+  Button, Dialog, DialogActions, DialogContent, DialogTitle
 } from '@mui/material';
-import { 
-  LayoutDashboard, Calendar, Users, Activity, User, LogOut, Sun, Moon, 
-  ChevronLeft, ChevronRight, MessageSquare, Menu as MenuIcon 
+import {
+  LayoutDashboard, Calendar, Users, Activity, User, LogOut, Sun, Moon,
+  ChevronLeft, ChevronRight, MessageSquare, Menu as MenuIcon
 } from 'lucide-react';
 import { ColorModeContext } from '../../ThemeContext';
-import { MessagingFAB } from '../../modules/messaging';
+import { MessagingFAB, MessagingProvider, useMessaging } from '../../modules/messaging';
+import { CallOverlay } from '../../modules/messaging/CallOverlay';
 
 const navItems = [
   { path: '/staff/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+  { path: '/staff/queue', label: 'Queue', icon: <Users size={20} /> },
   { path: '/staff/appointment', label: 'Appointments', icon: <Calendar size={20} /> },
-  { path: '/staff/queue', label: 'Queue Status', icon: <Users size={20} /> },
   { path: '/staff/vitals', label: 'Vitals Entry', icon: <Activity size={20} /> },
   { path: '/staff/messages', label: 'Messages', icon: <MessageSquare size={20} /> },
   { path: '/staff/profile', label: 'My Profile', icon: <User size={20} /> },
 ];
 
-export const StaffLayout: React.FC = () => {
+const StaffLayoutInner: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const { toggleColorMode } = useContext(ColorModeContext);
   const isDarkMode = theme.palette.mode === 'dark';
-  
+
+  const {
+    isCalling,
+    isRinging,
+    callType,
+    localStream,
+    remoteStream,
+    activeConversation,
+    answerCall,
+    endCall,
+    toggleMute,
+    toggleVideo,
+    incomingOffer,
+    conversations
+  } = useMessaging();
+
+  // Determine caller info for incoming calls
+  const callPartner = React.useMemo(() => {
+    if (isRinging && incomingOffer?.from) {
+      const convo = conversations.find(c => String(c.id) === String(incomingOffer.from));
+      if (convo) return convo;
+      // Fallback to data provided in the call signal (Mobile -> Web)
+      return {
+        name: incomingOffer.fromName || 'Unknown',
+        profile_picture_url: incomingOffer.fromAvatar
+      };
+    }
+    return activeConversation;
+  }, [isRinging, incomingOffer, activeConversation, conversations]);
+
   // Desktop Sidebar State
   const [collapsed, setCollapsed] = useState(false);
-  
+
   // Mobile Drawer State
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -55,31 +86,21 @@ export const StaffLayout: React.FC = () => {
       }}
     >
       {/* Header & Toggle (Desktop only) */}
-      <Box sx={{ 
-        display: { xs: 'none', lg: 'flex' }, 
-        alignItems: 'center', 
-        justifyContent: collapsed ? 'center' : 'space-between', 
-        mb: 3, pt: 1, height: 44 
+      <Box sx={{
+        display: { xs: 'none', lg: 'flex' },
+        alignItems: 'center',
+        justifyContent: collapsed ? 'center' : 'space-between',
+        mb: 3, pt: 1, height: 44
       }}>
         {!collapsed && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{
-              width: 32, height: 32, borderRadius: 1.5,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(59,130,246,0.35)',
-            }}>
-              <Typography sx={{ color: '#fff', fontWeight: 900, fontSize: '0.75rem' }}>M</Typography>
-            </Box>
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1, letterSpacing: -0.3 }}>
+          <><Box component="img" src="/gsypharma_logo.png" sx={{ width: 32, height: 32, objectFit: 'contain' }} /><Box>
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1, letterSpacing: -0.3 }}>
               GSY Pharma
-              </Typography>
-              <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.55rem', letterSpacing: 1.5, textTransform: 'uppercase' }}>
-                Staff Portal
-              </Typography>
-            </Box>
-          </Box>
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.55rem', letterSpacing: 1.5, textTransform: 'uppercase' }}>
+              Staff Portal
+            </Typography>
+          </Box></>
         )}
         <IconButton
           onClick={() => setCollapsed(!collapsed)}
@@ -97,13 +118,7 @@ export const StaffLayout: React.FC = () => {
 
       {/* Mobile Header (Drawer only) */}
       <Box sx={{ display: { xs: 'flex', lg: 'none' }, alignItems: 'center', gap: 2, mb: 4, px: 1 }}>
-        <Box sx={{
-          width: 40, height: 40, borderRadius: 2,
-          background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center'
-        }}>
-          <Typography sx={{ color: '#fff', fontWeight: 900 }}>M</Typography>
-        </Box>
+        <Box component="img" src="/gsypharma_logo.png" sx={{ width: 40, height: 40, objectFit: 'contain' }} />
         <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: 'Outfit, sans-serif' }}>GSY Pharma</Typography>
       </Box>
 
@@ -159,7 +174,7 @@ export const StaffLayout: React.FC = () => {
         </ListItemButton>
 
         <ListItemButton
-          onClick={handleLogout}
+          onClick={() => setShowLogoutConfirm(true)}
           sx={{ borderRadius: 2.5, px: 2, color: '#ef4444', '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.08)' } }}
         >
           <ListItemIcon sx={{ minWidth: 38, color: 'inherit' }}>
@@ -171,6 +186,8 @@ export const StaffLayout: React.FC = () => {
     </Box>
   );
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   return (
     <Box component="div" sx={{
       display: 'flex',
@@ -180,6 +197,39 @@ export const StaffLayout: React.FC = () => {
       boxSizing: 'border-box',
       bgcolor: isDarkMode ? '#030711' : '#eef2ff',
     }}>
+      {/* Logout Confirmation Dialog */}
+      <Dialog
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <LogOut size={20} color={theme.palette.error.main} /> Sign Out
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            Are you sure you want to log out? You will need to sign in again to access the staff portal.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, gap: 1 }}>
+          <Button
+            onClick={() => setShowLogoutConfirm(false)}
+            sx={{ fontWeight: 700, borderRadius: 2 }}
+          >
+            Stay Logged In
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+          >
+            Sign Out
+          </Button>
+        </DialogActions>
+      </Dialog>
       {/* ─── MOBILE APP BAR ────────────────────────────────────── */}
       <AppBar
         position="fixed"
@@ -197,13 +247,7 @@ export const StaffLayout: React.FC = () => {
       >
         <Toolbar disableGutters sx={{ justifyContent: 'space-between', px: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{
-              width: 32, height: 32, borderRadius: 1.2,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              <Typography sx={{ color: '#fff', fontWeight: 900, fontSize: '0.8rem' }}>M</Typography>
-            </Box>
+            <Box component="img" src="/gsypharma_logo.png" sx={{ width: 32, height: 32, objectFit: 'contain' }} />
             <Typography variant="subtitle1" sx={{ fontWeight: 900, color: 'text.primary', fontFamily: 'Outfit, sans-serif' }}>
               GSY Pharma
             </Typography>
@@ -222,8 +266,8 @@ export const StaffLayout: React.FC = () => {
         ModalProps={{ keepMounted: true }}
         sx={{
           display: { xs: 'block', lg: 'none' },
-          '& .MuiDrawer-paper': { 
-            boxSizing: 'border-box', 
+          '& .MuiDrawer-paper': {
+            boxSizing: 'border-box',
             width: 280,
             bgcolor: isDarkMode ? '#030711' : '#fff',
             backgroundImage: 'none',
@@ -279,8 +323,30 @@ export const StaffLayout: React.FC = () => {
         {/* Mobile-only FAB — desktop uses sidebar route */}
         <MessagingFAB userRole="STAFF" hideOnDesktop />
       </Box>
+
+      {/* Global Call Overlay */}
+      <CallOverlay
+        isCalling={isCalling}
+        isRinging={isRinging}
+        callType={callType}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        partnerName={callPartner?.name || 'Unknown'}
+        partnerAvatar={callPartner?.profile_picture_url}
+        onAnswer={answerCall}
+        onReject={endCall}
+        onEndCall={endCall}
+        onToggleMute={toggleMute}
+        onToggleVideo={toggleVideo}
+      />
     </Box>
   );
 };
+
+export const StaffLayout: React.FC = () => (
+  <MessagingProvider userRole="STAFF">
+    <StaffLayoutInner />
+  </MessagingProvider>
+);
 
 export default StaffLayout;

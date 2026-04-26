@@ -155,7 +155,7 @@ export const useDoctorQueue = () => {
   const allCount = queue.length;
   const activeCount = queue.filter(q => ['WAITING', 'ARRIVED', 'CALLING'].includes(q.status?.toUpperCase())).length;
   const servingCount = queue.filter(q => q.status?.toUpperCase() === 'SERVING').length;
-  const doneCount = (statsData?.done || 0) + (statsData?.cancelled || 0);
+  const doneCount = queue.filter(q => ['DONE', 'SKIPPED', 'CANCELLED', 'NO_SHOW'].includes(q.status?.toUpperCase())).length;
 
   const stats: DoctorQueueStats = {
     all: allCount,
@@ -180,7 +180,7 @@ export const useDoctorQueue = () => {
         break;
       case 'ALL':
       default:
-        baseSet = queue.filter(q => ['WAITING', 'ARRIVED', 'CALLING'].includes(q.status?.toUpperCase()));
+        baseSet = queue;
         break;
     }
 

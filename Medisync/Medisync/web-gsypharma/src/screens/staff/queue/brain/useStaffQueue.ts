@@ -108,12 +108,8 @@ export const useStaffQueue = () => {
     const events = ['queue:updated', 'queue:global_update', 'queue:status_update', 'queue:patient_joined', 'queue:patient:joined', 'queue:update'];
     events.forEach(event => socket.on(event, handleUpdate));
 
-    // Periodic Refresh every 20s
-    const interval = setInterval(fetchQueue, 20000);
-
     return () => {
       events.forEach(event => socket.off(event, handleUpdate));
-      clearInterval(interval);
       socket.disconnect();
     };
   }, []);

@@ -29,6 +29,7 @@ export interface Conversation {
   lastMessageFileUrl?: string | null;
   sentViaStaffId?: string | null;
   unreadCount: number;
+  roomId?: string | null;
 }
 
 export interface ChatMessage {
@@ -40,6 +41,7 @@ export interface ChatMessage {
   audio_url?: string | null;
   video_url?: string | null;
   file_url?: string | null;
+  file_name?: string | null;
   created_at: string;
   updated_at?: string;
   is_read?: boolean;

@@ -50,6 +50,8 @@ export default function PatientCallScreen({ route, navigation }: any) {
     initialOffer,
     initialType,
     sentViaStaffId,
+    callerName: user ? `${user.first_name} ${user.last_name}`.trim() || user.email : 'Patient',
+    callerAvatar: user?.profile_picture_url,
     onCallEnded: async (duration, wasInitiator) => {
       if (hasHandledEndRef.current) return;
       hasHandledEndRef.current = true;

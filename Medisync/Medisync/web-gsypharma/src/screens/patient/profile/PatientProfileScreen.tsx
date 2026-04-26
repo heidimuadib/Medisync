@@ -394,6 +394,7 @@ export const PatientProfileScreen: React.FC = () => {
       setPasswordLoading(false);
     }
   };
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   if (loading) {
     return (
@@ -417,6 +418,29 @@ export const PatientProfileScreen: React.FC = () => {
           </Typography>
         </Box>
         <Stack direction="row" spacing={2}>
+          {isEditing && (
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => {
+                if (primaryPatient) {
+                  setFormData({
+                    first_name: primaryPatient.first_name || '',
+                    middle_name: primaryPatient.middle_name || '',
+                    last_name: primaryPatient.last_name || '',
+                    phone_number: primaryPatient.phone_number || '',
+                    address: primaryPatient.address || '',
+                    gender: primaryPatient.gender || 'MALE',
+                    date_of_birth: primaryPatient.date_of_birth || '',
+                  });
+                }
+                setIsEditing(false);
+              }}
+              sx={{ borderRadius: 3, fontWeight: 800, px: 3, py: 1, border: '1px solid rgba(0,0,0,0.1)' }}
+            >
+              Cancel
+            </Button>
+          )}
           <Button
             variant={isEditing ? "contained" : "outlined"}
             onClick={() => isEditing ? handleSave() : setIsEditing(true)}
@@ -428,7 +452,7 @@ export const PatientProfileScreen: React.FC = () => {
           <Button
             variant="outlined"
             color="error"
-            onClick={handleLogout}
+            onClick={() => setShowLogoutConfirm(true)}
             startIcon={<LogOut size={18} />}
             sx={{ borderRadius: 3, fontWeight: 800 }}
           >
@@ -547,13 +571,59 @@ export const PatientProfileScreen: React.FC = () => {
                     }}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth label="Date of Birth" type="date" variant="filled"
-                    slotProps={{ inputLabel: { shrink: true } }}
-                    value={formData.date_of_birth ? formData.date_of_birth.split('T')[0] : ''} disabled={!isEditing}
-                    onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
-                  />
+                <Grid size={12}>
+                  <Box>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, mb: 1, display: 'block' }}>
+                      Date of Birth
+                    </Typography>
+                    <Grid container spacing={1.5}>
+                      <Grid size={5}>
+                        <TextField
+                          select fullWidth label="Month" variant="filled"
+                          value={formData.date_of_birth ? formData.date_of_birth.split('T')[0].split('-')[1] || '' : ''}
+                          disabled={!isEditing}
+                          onChange={(e) => {
+                            const parts = (formData.date_of_birth || '1990-01-01').split('T')[0].split('-');
+                            setFormData({ ...formData, date_of_birth: `${parts[0] || '1990'}-${e.target.value}-${parts[2] || '01'}` });
+                          }}
+                        >
+                          {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
+                            <MenuItem key={m} value={(i + 1).toString().padStart(2, '0')}>{m}</MenuItem>
+                          ))}
+                        </TextField>
+                      </Grid>
+                      <Grid size={3}>
+                        <TextField
+                          select fullWidth label="Day" variant="filled"
+                          value={formData.date_of_birth ? formData.date_of_birth.split('T')[0].split('-')[2] || '' : ''}
+                          disabled={!isEditing}
+                          onChange={(e) => {
+                            const parts = (formData.date_of_birth || '1990-01-01').split('T')[0].split('-');
+                            setFormData({ ...formData, date_of_birth: `${parts[0] || '1990'}-${parts[1] || '01'}-${e.target.value}` });
+                          }}
+                        >
+                          {Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0')).map(d => (
+                            <MenuItem key={d} value={d}>{d}</MenuItem>
+                          ))}
+                        </TextField>
+                      </Grid>
+                      <Grid size={4}>
+                        <TextField
+                          select fullWidth label="Year" variant="filled"
+                          value={formData.date_of_birth ? formData.date_of_birth.split('T')[0].split('-')[0] || '' : ''}
+                          disabled={!isEditing}
+                          onChange={(e) => {
+                            const parts = (formData.date_of_birth || '1990-01-01').split('T')[0].split('-');
+                            setFormData({ ...formData, date_of_birth: `${e.target.value}-${parts[1] || '01'}-${parts[2] || '01'}` });
+                          }}
+                        >
+                          {Array.from({ length: 100 }, (_, i) => (new Date().getFullYear() - i).toString()).map(y => (
+                            <MenuItem key={y} value={y}>{y}</MenuItem>
+                          ))}
+                        </TextField>
+                      </Grid>
+                    </Grid>
+                  </Box>
                 </Grid>
                 <Grid size={12}>
                   <TextField
@@ -697,6 +767,40 @@ export const PatientProfileScreen: React.FC = () => {
         </Grid>
       </Grid>
 
+      {/* Logout Confirmation Dialog */}
+      <Dialog
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <LogOut size={20} color={theme.palette.error.main} /> Sign Out
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            Are you sure you want to log out? You will need to sign in again to access your medical records and appointments.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, gap: 1 }}>
+          <Button 
+            onClick={() => setShowLogoutConfirm(false)} 
+            sx={{ fontWeight: 700, borderRadius: 2 }}
+          >
+            Stay Logged In
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+          >
+            Sign Out
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Add Dependant Dialog */}
       <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} maxWidth="xs" fullWidth slotProps={{ paper: { sx: { borderRadius: 4 } } }}>
         <DialogTitle sx={{ fontWeight: 900, fontFamily: 'Outfit' }}>Add Family Member</DialogTitle>
@@ -738,13 +842,44 @@ export const PatientProfileScreen: React.FC = () => {
                   }}
                 />
               </Grid>
-              <Grid size={6}>
-                <TextField
-                  fullWidth label="Date of Birth" type="date" size="small"
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  value={newDependent.dob ? newDependent.dob.split('T')[0] : ''}
-                  onChange={(e) => setNewDependent({ ...newDependent, dob: e.target.value })}
-                />
+              <Grid size={12}>
+                <Box>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, mb: 1, display: 'block' }}>
+                    Date of Birth
+                  </Typography>
+                  <Grid container spacing={1}>
+                    <Grid size={5}>
+                      <TextField select fullWidth label="Month" size="small" value={newDependent.dob ? newDependent.dob.split('-')[1] || '' : ''} onChange={(e) => {
+                        const parts = (newDependent.dob || '2000-01-01').split('-');
+                        setNewDependent({ ...newDependent, dob: `${parts[0] || '2000'}-${e.target.value}-${parts[2] || '01'}` });
+                      }}>
+                        {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
+                          <MenuItem key={m} value={(i + 1).toString().padStart(2, '0')}>{m}</MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
+                    <Grid size={3}>
+                      <TextField select fullWidth label="Day" size="small" value={newDependent.dob ? newDependent.dob.split('-')[2] || '' : ''} onChange={(e) => {
+                        const parts = (newDependent.dob || '2000-01-01').split('-');
+                        setNewDependent({ ...newDependent, dob: `${parts[0] || '2000'}-${parts[1] || '01'}-${e.target.value}` });
+                      }}>
+                        {Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0')).map(d => (
+                          <MenuItem key={d} value={d}>{d}</MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
+                    <Grid size={4}>
+                      <TextField select fullWidth label="Year" size="small" value={newDependent.dob ? newDependent.dob.split('-')[0] || '' : ''} onChange={(e) => {
+                        const parts = (newDependent.dob || '2000-01-01').split('-');
+                        setNewDependent({ ...newDependent, dob: `${e.target.value}-${parts[1] || '01'}-${parts[2] || '01'}` });
+                      }}>
+                        {Array.from({ length: 100 }, (_, i) => (new Date().getFullYear() - i).toString()).map(y => (
+                          <MenuItem key={y} value={y}>{y}</MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
+                  </Grid>
+                </Box>
               </Grid>
             </Grid>
 
@@ -832,8 +967,44 @@ export const PatientProfileScreen: React.FC = () => {
                   <Grid size={{ xs: 6 }}>
                     <TextField fullWidth label="Phone Number" size="small" value={editDependentData.phone_number} disabled={!isEditingDependent} onChange={(e) => setEditDependentData({ ...editDependentData, phone_number: e.target.value })} />
                   </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <TextField fullWidth label="Date of Birth" type="date" size="small" slotProps={{ inputLabel: { shrink: true } }} value={editDependentData.dob ? editDependentData.dob.split('T')[0] : ''} disabled={!isEditingDependent} onChange={(e) => setEditDependentData({ ...editDependentData, dob: e.target.value })} />
+                  <Grid size={12}>
+                    <Box>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, mb: 1, display: 'block' }}>
+                        Date of Birth
+                      </Typography>
+                      <Grid container spacing={1}>
+                        <Grid size={5}>
+                          <TextField select fullWidth label="Month" size="small" disabled={!isEditingDependent} value={editDependentData.dob ? editDependentData.dob.split('T')[0].split('-')[1] || '' : ''} onChange={(e) => {
+                            const parts = (editDependentData.dob || '1990-01-01').split('T')[0].split('-');
+                            setEditDependentData({ ...editDependentData, dob: `${parts[0] || '1990'}-${e.target.value}-${parts[2] || '01'}` });
+                          }}>
+                            {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
+                              <MenuItem key={m} value={(i + 1).toString().padStart(2, '0')}>{m}</MenuItem>
+                            ))}
+                          </TextField>
+                        </Grid>
+                        <Grid size={3}>
+                          <TextField select fullWidth label="Day" size="small" disabled={!isEditingDependent} value={editDependentData.dob ? editDependentData.dob.split('T')[0].split('-')[2] || '' : ''} onChange={(e) => {
+                            const parts = (editDependentData.dob || '1990-01-01').split('T')[0].split('-');
+                            setEditDependentData({ ...editDependentData, dob: `${parts[0] || '1990'}-${parts[1] || '01'}-${e.target.value}` });
+                          }}>
+                            {Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0')).map(d => (
+                              <MenuItem key={d} value={d}>{d}</MenuItem>
+                            ))}
+                          </TextField>
+                        </Grid>
+                        <Grid size={4}>
+                          <TextField select fullWidth label="Year" size="small" disabled={!isEditingDependent} value={editDependentData.dob ? editDependentData.dob.split('T')[0].split('-')[0] || '' : ''} onChange={(e) => {
+                            const parts = (editDependentData.dob || '1990-01-01').split('T')[0].split('-');
+                            setEditDependentData({ ...editDependentData, dob: `${e.target.value}-${parts[1] || '01'}-${parts[2] || '01'}` });
+                          }}>
+                            {Array.from({ length: 100 }, (_, i) => (new Date().getFullYear() - i).toString()).map(y => (
+                              <MenuItem key={y} value={y}>{y}</MenuItem>
+                            ))}
+                          </TextField>
+                        </Grid>
+                      </Grid>
+                    </Box>
                   </Grid>
                 </Grid>
 

@@ -48,6 +48,8 @@ interface UseWebRTCOptions {
   callType?: 'audio' | 'video';
   sentViaStaffId?: string;
   roomId: string | null;
+  callerName?: string;
+  callerAvatar?: string;
 }
 
 function preferVideoCodecInSdp(sdp: string, codecName: string) {
@@ -119,7 +121,9 @@ export function useWebRTC({
   onRemoteTrackStateChange,
   callType = 'video',
   sentViaStaffId,
-  roomId
+  roomId,
+  callerName,
+  callerAvatar
 }: UseWebRTCOptions) {
   const { showToast } = useToast();
   const [localStream, setLocalStream] = useState<any>(null);
@@ -203,6 +207,18 @@ export function useWebRTC({
     setConnectionState('closed');
     reconnectAttempts.current = 0;
   }, []);
+
+  const endCall = useCallback(() => {
+    const target = currentTargetIdRef.current;
+    if (socket && target) {
+      console.log('[WebRTC] Emitting call:end to', target, 'Room:', roomId);
+      socket.emit('call:end', { 
+        targetId: target, 
+        roomId: roomId 
+      });
+    }
+    cleanup();
+  }, [socket, cleanup, roomId]);
 
   const createPeerConnection = useCallback(async () => {
     // Reset intentional end flag for new connection
@@ -727,7 +743,10 @@ export function useWebRTC({
           targetId,
           offer: offer,
           type: callType,
-          sentViaStaffId
+          sentViaStaffId,
+          roomId: roomId,
+          fromName: callerName,
+          fromAvatar: callerAvatar
         });
       } catch (error) {
         console.error('[WebRTC] Error creating offer:', error);
@@ -735,7 +754,7 @@ export function useWebRTC({
     } catch (error) {
       console.error('[WebRTC] Error creating offer:', error);
     }
-  }, [targetId, socket, cleanup, startLocalStream, createPeerConnection, sentViaStaffId, callType]);
+  }, [targetId, socket, cleanup, startLocalStream, createPeerConnection, sentViaStaffId, callType, roomId, callerName, callerAvatar]);
 
   const handleOffer = useCallback(async (offer: any) => {
     if (!socket || !targetId) return;
@@ -1008,7 +1027,7 @@ export function useWebRTC({
     remoteStream,
     trackUpdateTrigger,
     initiateCall,
-    endCall: cleanup,
+    endCall,
     cleanup,
   };
 }

@@ -82,6 +82,8 @@ export default function StaffCallScreen({ route, navigation }: any) {
     initialOffer,
     initialType,
     sentViaStaffId: route.params?.sentViaStaffId || user?.id,
+    callerName: user ? `${user.first_name} ${user.last_name}`.trim() || user.email : 'Staff',
+    callerAvatar: user?.profile_picture_url,
     onCallEnded: handleEndCall
   });
 

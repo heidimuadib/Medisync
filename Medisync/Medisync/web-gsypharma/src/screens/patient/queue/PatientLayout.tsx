@@ -2,23 +2,58 @@ import React, { useContext, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Box, Typography, List, ListItem, ListItemButton, ListItemIcon,
-  ListItemText, Divider, useTheme, IconButton, Drawer, AppBar, Toolbar, Stack, useMediaQuery
+  ListItemText, Divider, useTheme, IconButton, Drawer, AppBar, Toolbar, Stack, useMediaQuery,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle
 } from '@mui/material';
 import {
   LayoutDashboard, Calendar, Users, LogOut, Sun, Moon,
   ChevronLeft, ChevronRight, MessageSquare, Menu as MenuIcon
 } from 'lucide-react';
 import { ColorModeContext } from '../../../ThemeContext';
-import { MessagingFAB } from '../../../modules/messaging';
+import { MessagingFAB, MessagingProvider, useMessaging } from '../../../modules/messaging';
+import { CallOverlay } from '../../../modules/messaging/CallOverlay';
 import api from '../../../api';
 
-export const PatientLayout: React.FC = () => {
+const PatientLayoutInner: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const { toggleColorMode } = useContext(ColorModeContext);
   const isDarkMode = theme.palette.mode === 'dark';
+
+  const {
+    isCalling,
+    isRinging,
+    callType,
+    localStream,
+    remoteStream,
+    activeConversation,
+    answerCall,
+    endCall,
+    toggleMute,
+    toggleVideo,
+    incomingOffer,
+    conversations
+  } = useMessaging();
+
+  const callPartner = React.useMemo(() => {
+    if (isRinging && incomingOffer?.from) {
+      const convo = conversations.find(c => String(c.id) === String(incomingOffer.from));
+      if (convo) return convo;
+      // Fallback to data provided in the call signal (Mobile -> Web)
+      return {
+        name: incomingOffer.fromName || 'Unknown',
+        profile_picture_url: incomingOffer.fromAvatar
+      };
+    }
+    return activeConversation;
+  }, [isRinging, incomingOffer, activeConversation, conversations]);
+
 
   // Desktop Sidebar State
   const [collapsed, setCollapsed] = useState(false);
@@ -88,18 +123,18 @@ export const PatientLayout: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box sx={{
               width: 32, height: 32, borderRadius: 1.2,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
+              overflow: 'hidden',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(59,130,246,0.3)',
+              boxShadow: '0 4px 14px rgba(0,0,0,0.1)',
             }}>
-              <Typography sx={{ color: '#fff', fontWeight: 950, fontSize: '0.8rem' }}>M</Typography>
+              <Box component="img" src="/gsypharma_logo.png" sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             </Box>
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1 }}>
-              GSY Pharma
+                GSY Pharma
               </Typography>
               <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.6rem', letterSpacing: 1, textTransform: 'uppercase' }}>
-                Health Portal
+                Patient Portal
               </Typography>
             </Box>
           </Box>
@@ -120,12 +155,15 @@ export const PatientLayout: React.FC = () => {
       <Box sx={{ display: { xs: 'flex', lg: 'none' }, alignItems: 'center', gap: 2, mb: 4, px: 1 }}>
         <Box sx={{
           width: 40, height: 40, borderRadius: 2,
-          background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
+          overflow: 'hidden',
           display: 'flex', alignItems: 'center', justifyContent: 'center'
         }}>
-          <Typography sx={{ color: '#fff', fontWeight: 900 }}>M</Typography>
+          <Box component="img" src="/gsypharma_logo.png" sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </Box>
-        <Typography variant="h6" sx={{ fontWeight: 900 }}>GSY Pharma</Typography>
+        <Box>
+          <Typography variant="h6" sx={{ fontWeight: 900, lineHeight: 1 }}>GSY Pharma</Typography>
+          <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, fontSize: '0.65rem', letterSpacing: 0.5, textTransform: 'uppercase' }}>Patient Portal</Typography>
+        </Box>
       </Box>
 
       <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
@@ -182,7 +220,7 @@ export const PatientLayout: React.FC = () => {
         </ListItemButton>
 
         <ListItemButton
-          onClick={handleLogout}
+          onClick={() => setShowLogoutConfirm(true)}
           sx={{ borderRadius: 3, px: 2, color: '#ef4444' }}
         >
           <ListItemIcon sx={{ minWidth: 38, color: 'inherit' }}>
@@ -194,6 +232,8 @@ export const PatientLayout: React.FC = () => {
     </Box>
   );
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   return (
     <Box component="div" sx={{
       display: 'flex',
@@ -203,6 +243,39 @@ export const PatientLayout: React.FC = () => {
       boxSizing: 'border-box',
       bgcolor: isDarkMode ? '#030711' : '#eef2ff',
     }}>
+      {/* Logout Confirmation Dialog */}
+      <Dialog
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <LogOut size={20} color={theme.palette.error.main} /> Sign Out
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            Are you sure you want to log out? You will need to sign in again to access your dashboard.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, gap: 1 }}>
+          <Button
+            onClick={() => setShowLogoutConfirm(false)}
+            sx={{ fontWeight: 700, borderRadius: 2 }}
+          >
+            Stay Logged In
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+          >
+            Sign Out
+          </Button>
+        </DialogActions>
+      </Dialog>
       {/* MOBILE BAR */}
       <AppBar
         position="fixed"
@@ -222,14 +295,17 @@ export const PatientLayout: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box sx={{
               width: 32, height: 32, borderRadius: 1,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
+              overflow: 'hidden',
               display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Typography sx={{ color: '#fff', fontWeight: 950, fontSize: '0.8rem' }}>M</Typography>
+              <Box component="img" src="/gsypharma_logo.png" sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             </Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 950, color: 'text.primary' }}>
-              GSY Pharma
-            </Typography>
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 950, color: 'text.primary', lineHeight: 1 }}>
+                GSY Pharma
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, fontSize: '0.6rem', display: 'block' }}>PATIENT PORTAL</Typography>
+            </Box>
           </Box>
           <IconButton onClick={handleDrawerToggle} edge="end" sx={{ color: 'text.primary' }}>
             <MenuIcon size={24} />
@@ -303,8 +379,30 @@ export const PatientLayout: React.FC = () => {
         {/* Patient FAB — HIDDEN on desktop to clean up UI, remains on mobile as a floating window */}
         <MessagingFAB userRole="PATIENT" hideOnDesktop={true} />
       </Box>
+
+      {/* Global Call Overlay */}
+      <CallOverlay
+        isCalling={isCalling}
+        isRinging={isRinging}
+        callType={callType}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        partnerName={callPartner?.name || 'Unknown'}
+        partnerAvatar={callPartner?.profile_picture_url}
+        onAnswer={answerCall}
+        onReject={endCall}
+        onEndCall={endCall}
+        onToggleMute={toggleMute}
+        onToggleVideo={toggleVideo}
+      />
     </Box>
   );
 };
+
+export const PatientLayout: React.FC = () => (
+  <MessagingProvider userRole="PATIENT">
+    <PatientLayoutInner />
+  </MessagingProvider>
+);
 
 export default PatientLayout;
