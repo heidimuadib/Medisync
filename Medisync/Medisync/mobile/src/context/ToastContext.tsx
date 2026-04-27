@@ -11,7 +11,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [visible, setVisible] = useState(false);
   const [message, setMessage] = useState('');
   const [type, setType] = useState<'success'|'error'|'info'>('success');
-  const [timer, setTimer] = useState<NodeJS.Timeout|null>(null);
+  const [timer, setTimer] = useState<ReturnType<typeof setTimeout>|null>(null);
 
   const showToast = useCallback((message: string, toastType: 'success'|'error'|'info' = 'success') => {
     setMessage(message);

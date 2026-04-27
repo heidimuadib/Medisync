@@ -235,32 +235,27 @@ export default function StaffAppointmentScreen() {
         handleCloseModal();
       } else if (newStatus === 'RESCHEDULED') {
         const apt = selectedAppointment || appointments.find(a => a.id === appointmentId);
-        if (!apt) return;
+        if (!apt) {
+          console.error('❌ Reschedule failed: Appointment not found', { appointmentId });
+          showToast('Could not find appointment data', 'error');
+          return;
+        }
         
-        Alert.alert(
-          'Reschedule Appointment',
-          'This will cancel the current appointment and help you book a new one. Proceed?',
-          [
-            { text: 'No', style: 'cancel' },
-            { 
-              text: 'Yes, Reschedule', 
-              onPress: async () => {
-                try {
-                  setModalVisible(false);
-                  await cancelAppointment(appointmentId, 'Rescheduling by staff');
-                  updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED } as any);
-                  
-                  // Open stepper
-                  setRescheduleData(apt as StaffAppointment);
-                  setCreateModalVisible(true);
-                  refreshAppointments();
-                } catch (err) {
-                  showToast('Failed to initiate reschedule', 'error');
-                }
-              }
-            }
-          ]
-        );
+        try {
+          // Close the details modal first for a clean transition
+          handleCloseModal();
+          
+          // Cancel current appointment
+          await cancelAppointment(appointmentId, reason || 'Rescheduling by staff');
+          updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED } as any);
+          
+          // Pre-fill and open stepper
+          setRescheduleData(apt as StaffAppointment);
+          setCreateModalVisible(true);
+          refreshAppointments();
+        } catch (err) {
+          showToast('Failed to initiate reschedule', 'error');
+        }
       } else {
         await updateStatus(appointmentId, newStatus as any);
         updateAppointment(appointmentId, { status: newStatus as AppointmentStatus } as any);
@@ -273,7 +268,7 @@ export default function StaffAppointmentScreen() {
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, showToast, updateAppointment]);
+  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, showToast, updateAppointment, selectedAppointment, appointments]);
 
   const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
     setFilters(newFilters);

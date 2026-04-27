@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useLayoutEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -743,8 +743,3 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 });
-
-function useEffect(arg0: () => void, arg1: (string | boolean | ((query: string) => Promise<void>))[]) {
-  throw new Error('Function not implemented.');
-}
-

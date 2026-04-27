@@ -35,6 +35,13 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
     }
   };
 
+  const [showRescheduleConfirm, setShowRescheduleConfirm] = useState(false);
+
+  const confirmReschedule = async (reason: string) => {
+    setShowRescheduleConfirm(false);
+    onStatusUpdate(appointment!.id, 'RESCHEDULED', reason);
+  };
+
   const actions = useMemo((): AppointmentAction[] => {
     if (!appointment) return [];
     
@@ -64,7 +71,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
             label: 'Reschedule',
             icon: 'schedule',
             variant: 'primary',
-            onPress: () => onStatusUpdate(appointment.id, 'RESCHEDULED'),
+            onPress: () => setShowRescheduleConfirm(true),
             isLoading,
           },
           {
@@ -115,6 +122,17 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
         loading={cancelLoading}
         onCancel={() => !cancelLoading && setShowCancelModal(false)}
         onSubmit={handleCancelAppointment}
+      />
+      <ReasonPromptModal
+        visible={showRescheduleConfirm}
+        title="Reschedule Appointment"
+        description="To reschedule, we will cancel the current appointment and help you book a new one. Proceed?"
+        placeholder="Optional note for rescheduling..."
+        loading={isUpdatingStatus === appointment.id}
+        confirmLabel="Yes, Reschedule"
+        cancelLabel="Keep it"
+        onCancel={() => setShowRescheduleConfirm(false)}
+        onSubmit={confirmReschedule}
       />
     </>
   );

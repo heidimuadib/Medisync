@@ -16,6 +16,7 @@ import {
   GetStartedScreen
 } from '../screens/auth/screens';
 import PatientProfileSettingsScreen from '../screens/sharedprofile/PatientProfileSettingsScreen';
+import StaffPersonalInformationScreen from '../screens/STAFF/profile/StaffPersonalInformationScreen';
 import DoctorBottomTabNavigator from './native/DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './native/PatientBottomTabNavigator';
 import StaffBottomTabNavigator from './native/StaffBottomTabNavigator';
@@ -133,6 +134,7 @@ export default function RootNavigator() {
                   <Stack.Screen name="Login" component={LoginScreen} />
                 )}
                 <Stack.Screen name="ProfileInformation" component={ProfileInformationScreen} />
+                <Stack.Screen name="StaffPersonalInformationScreen" component={StaffPersonalInformationScreen} options={{ headerShown: false }} />
                 <Stack.Screen name="SecurityScreen" component={SecurityScreen} options={{ headerShown: false }} />
                 <Stack.Screen name="PreferencesScreen" component={PreferencesScreen} options={{ headerShown: false }} />
                 <Stack.Screen name="SupportScreen" component={SupportScreen} options={{ headerShown: false }} />

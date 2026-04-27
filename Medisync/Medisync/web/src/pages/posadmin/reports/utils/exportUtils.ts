@@ -3,6 +3,21 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { formatPHP } from '../../../../services/currencyUtils';
 
+/**
+ * Helper for PDF currency formatting since standard PDF fonts 
+ * (like Helvetica) don't support the Philippine Peso symbol (₱).
+ */
+const formatPDFCurrency = (amount: number | string | undefined | null): string => {
+  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (numericAmount === undefined || numericAmount === null || isNaN(numericAmount)) {
+    return 'PHP 0.00';
+  }
+  return `PHP ${numericAmount.toLocaleString('en-PH', { 
+    minimumFractionDigits: 2, 
+    maximumFractionDigits: 2 
+  })}`;
+};
+
 export interface SaleRecord {
   id: string;
   saleDate: string;
@@ -117,11 +132,11 @@ export const exportToPDF = (data: ExportData) => {
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   startY += 6;
-  doc.text(`Total Sales: ${formatPHP(data.summaryStats.totalRevenue)}`, 14, startY);
+  doc.text(`Total Sales: ${formatPDFCurrency(data.summaryStats.totalRevenue)}`, 14, startY);
   
   if (data.isAdmin) {
     startY += 5;
-    doc.text(`Gross Profit: ${formatPHP(data.summaryStats.totalProfit)}`, 14, startY);
+    doc.text(`Gross Profit: ${formatPDFCurrency(data.summaryStats.totalProfit)}`, 14, startY);
     startY += 5;
     doc.text(`Overall Margin: ${data.summaryStats.profitMargin.toFixed(1)}%`, 14, startY);
   }
@@ -131,7 +146,7 @@ export const exportToPDF = (data: ExportData) => {
   startY += 5;
   doc.text(`Items Sold: ${data.summaryStats.totalQuantity.toLocaleString()}`, 14, startY);
   startY += 5;
-  doc.text(`Average Ticket: ${formatPHP(data.summaryStats.avgTicket)}`, 14, startY);
+  doc.text(`Average Ticket: ${formatPDFCurrency(data.summaryStats.avgTicket)}`, 14, startY);
   startY += 8;
   
   // Add products table
@@ -157,8 +172,8 @@ export const exportToPDF = (data: ExportData) => {
     category: p.category,
     timesSold: p.timesSold,
     totalQuantity: p.totalQuantity,
-    totalRevenue: formatPHP(p.totalRevenue),
-    totalProfit: formatPHP(p.totalProfit),
+    totalRevenue: formatPDFCurrency(p.totalRevenue),
+    totalProfit: formatPDFCurrency(p.totalProfit),
   }));
   
   autoTable(doc, {
@@ -197,8 +212,8 @@ export const exportToPDF = (data: ExportData) => {
     const periodData = data.timePeriods.slice(0, 10).map(p => ({
       periodLabel: p.periodLabel,
       transactionCount: p.transactionCount,
-      totalRevenue: formatPHP(p.totalRevenue),
-      avgTransactionValue: formatPHP(p.avgTransactionValue),
+      totalRevenue: formatPDFCurrency(p.totalRevenue),
+      avgTransactionValue: formatPDFCurrency(p.avgTransactionValue),
     }));
     
     autoTable(doc, {
@@ -446,7 +461,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
   doc.setFont('helvetica', 'normal');
   doc.text(`Total Sales:`, 20, 78);
   doc.setFont('helvetica', 'bold');
-  doc.text(formatPHP(totalSales), 55, 78);
+  doc.text(formatPDFCurrency(totalSales), 55, 78);
   
   doc.setFont('helvetica', 'normal');
   doc.text(`Transactions:`, 20, 84);
@@ -461,7 +476,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
   doc.setFont('helvetica', 'normal');
   doc.text(`Avg Ticket:`, 110, 84);
   doc.setFont('helvetica', 'bold');
-  doc.text(formatPHP(avgTicket), 140, 84);
+  doc.text(formatPDFCurrency(avgTicket), 140, 84);
 
   // Transactions Table
   doc.setTextColor(50, 50, 50);
@@ -484,7 +499,7 @@ export const exportSalesHistoryToPDF = (data: SalesHistoryExportData) => {
     cashierName: s.cashierName,
     items: s.items?.map(item => `${item.productName} (x${item.quantity})`).join(', ') || 'N/A',
     paymentType: s.paymentType.toUpperCase(),
-    totalAmount: formatPHP(s.totalAmount),
+    totalAmount: formatPDFCurrency(s.totalAmount),
   }));
 
   autoTable(doc, {

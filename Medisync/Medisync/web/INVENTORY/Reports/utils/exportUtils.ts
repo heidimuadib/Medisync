@@ -4,6 +4,21 @@ import * as XLSX from 'xlsx';
 import { ReportType } from '../brain/useReports';
 import { formatPHP } from '../../../src/services/currencyUtils';
 
+/**
+ * Helper for PDF currency formatting since standard PDF fonts 
+ * (like Helvetica) don't support the Philippine Peso symbol (₱).
+ */
+const formatPDFCurrency = (amount: number | string | undefined | null): string => {
+  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (numericAmount === undefined || numericAmount === null || isNaN(numericAmount)) {
+    return 'PHP 0.00';
+  }
+  return `PHP ${numericAmount.toLocaleString('en-PH', { 
+    minimumFractionDigits: 2, 
+    maximumFractionDigits: 2 
+  })}`;
+};
+
 interface ExportData {
   reportType: ReportType;
   data: any[];
@@ -149,7 +164,7 @@ export const exportToPDF = ({ reportType, data, dateFrom, dateTo, kpiData }: Exp
     doc.text(`Total Products: ${kpiData.totalProducts}`, 14, startY);
     startY += 5;
     if (kpiData.totalStockValue !== undefined) {
-      doc.text(`Total Stock Value: ₱${kpiData.totalStockValue.toLocaleString()}`, 14, startY);
+      doc.text(`Total Stock Value: ${formatPDFCurrency(kpiData.totalStockValue)}`, 14, startY);
       startY += 5;
     }
     doc.text(`Low Stock Items: ${kpiData.lowStockItems}`, 14, startY);
@@ -169,7 +184,7 @@ export const exportToPDF = ({ reportType, data, dateFrom, dateTo, kpiData }: Exp
       if (col.dataKey.includes('cost') || col.dataKey.includes('value') || 
           col.dataKey.includes('revenue') || col.dataKey.includes('spent') || 
           col.dataKey.includes('Loss')) {
-        value = formatPHP(value || 0);
+        value = formatPDFCurrency(value || 0);
       }
       
       // Format dates
@@ -546,9 +561,9 @@ export const exportAdminMISReportToPDF = (data: any, dateFrom: string, dateTo: s
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   const potentialProfit = data.stats.total_retail_value - data.stats.total_cost_value;
-  doc.text(`Cost Value: ${formatPHP(data.stats.total_cost_value)}`, 14, 60);
-  doc.text(`Retail Value: ${formatPHP(data.stats.total_retail_value)}`, 14, 66);
-  doc.text(`Potential Profit: ${formatPHP(potentialProfit)}`, 14, 72);
+  doc.text(`Cost Value: ${formatPDFCurrency(data.stats.total_cost_value)}`, 14, 60);
+  doc.text(`Retail Value: ${formatPDFCurrency(data.stats.total_retail_value)}`, 14, 66);
+  doc.text(`Potential Profit: ${formatPDFCurrency(potentialProfit)}`, 14, 72);
 
   // 2. Stock Movement
   doc.setFontSize(14);
