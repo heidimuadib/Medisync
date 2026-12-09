@@ -193,10 +193,20 @@ export const useDoctorQueue = () => {
     });
   }, [queue, searchQuery, filterType, filterStatus]);
 
+  // Retry after a fatal error (404/401/403): the error state stops
+  // polling, so a retry must clear the stop flag first, or the
+  // "Try again" button would do nothing.
+  const retry = () => {
+    fatalErrorRef.current = false;
+    setLoading(true);
+    void loadQueue();
+  };
+
   return {
     queue,
     loading,
     error,
+    retry,
     currentPatientEntry,
     nextInLine,
     stats,

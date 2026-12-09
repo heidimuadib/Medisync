@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   Box, useTheme, useMediaQuery, Drawer, IconButton,
   Typography, Alert, Snackbar, Slide, AppBar, Toolbar,
-  Button, alpha,
+  Button,
   Stack
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -15,30 +15,22 @@ import PatientListPanel from '../UI/PatientListPanel';
 import VitalsInputPanel from '../UI/VitalsInputPanel';
 import VitalsHistoryPanel from '../UI/VitalsHistoryPanel';
 
-// ─── Static background ───────────────────────────────────────────────
-const VitalsBackground: React.FC<{ isDark: boolean }> = React.memo(({ isDark }) => (
-  <Box sx={{
-    position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
-    bgcolor: isDark ? '#060b16' : '#f0f4f8',
-    backgroundImage: isDark
-      ? 'radial-gradient(ellipse 70% 50% at 15% 25%, rgba(59,130,246,0.09) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 80% 70%, rgba(139,92,246,0.07) 0%, transparent 55%)'
-      : 'radial-gradient(ellipse 70% 50% at 15% 25%, rgba(59,130,246,0.04) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 80% 70%, rgba(139,92,246,0.03) 0%, transparent 55%)',
-  }} />
-));
-
 const SIDEBAR_WIDTH = 300;
 
-// ─── Director ────────────────────────────────────────────────────────
+/**
+ * Vitals director (spec §4.18). Plain white layout — the old one had
+ * radial-gradient background blobs (including purple), a glass right
+ * panel with blur(20px), and a blurred mobile AppBar.
+ */
 const VitalsDirector: React.FC = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const {
     patients, selectedPatient, handleSelectPatient,
     searchQuery, setSearchQuery,
-    patientsLoading, historyLoading, saving, toast,
+    patientsLoading, historyLoading, saving, toast, formError,
     vitalsForm, bmi, bmiStatus,
     handleInputChange, handleSave, handleClear,
     history, historyFilter, setHistoryFilter,
@@ -51,8 +43,6 @@ const VitalsDirector: React.FC = () => {
     if (isMobile) setDrawerOpen(false);
   };
 
-
-
   // ── Sidebar content (shared between permanent + drawer) ──────────
   const sidebarContent = (
     <PatientListPanel
@@ -62,7 +52,6 @@ const VitalsDirector: React.FC = () => {
       search={searchQuery}
       onSearchChange={setSearchQuery}
       loading={patientsLoading}
-      isDark={isDark}
     />
   );
 
@@ -75,15 +64,13 @@ const VitalsDirector: React.FC = () => {
       flexDirection: 'column',
       overflow: 'hidden',
       zIndex: 1,
+      background: '#ffffff',
     }}>
-      <VitalsBackground isDark={isDark} />
-
       {/* ── Mobile AppBar ── */}
       {isMobile && (
         <AppBar position="static" elevation={0} sx={{
-          bgcolor: isDark ? 'rgba(6,11,22,0.95)' : 'rgba(255,255,255,0.95)',
-          borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)'}`,
-          backdropFilter: 'blur(12px)',
+          bgcolor: '#ffffff',
+          borderBottom: '1px solid rgba(0,0,0,0.07)',
           flexShrink: 0,
         }}>
           <Toolbar sx={{ gap: 1.5 }}>
@@ -102,7 +89,7 @@ const VitalsDirector: React.FC = () => {
                 <IconButton
                   size="small"
                   onClick={() => setShowInput(!showInput)}
-                  sx={{ color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) }}
+                  sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)' }}
                 >
                   {showInput ? <KeyboardArrowUpIcon fontSize="small" /> : <KeyboardArrowDownIcon fontSize="small" />}
                 </IconButton>
@@ -126,11 +113,7 @@ const VitalsDirector: React.FC = () => {
             width: SIDEBAR_WIDTH,
             flexShrink: 0,
             height: '100%',
-            borderRadius: '16px 0 0 16px',
             overflow: 'hidden',
-            boxShadow: isDark
-              ? '4px 0 24px rgba(0,0,0,0.4)'
-              : '4px 0 24px rgba(0,0,0,0.06)',
           }}>
             {sidebarContent}
           </Box>
@@ -145,13 +128,13 @@ const VitalsDirector: React.FC = () => {
               paper: {
                 sx: {
                   width: '85vw', maxWidth: 320,
-                  bgcolor: isDark ? '#0f172a' : '#fff',
+                  bgcolor: '#ffffff',
                   backgroundImage: 'none',
                 }
               }
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)'}` }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Patients</Typography>
               <IconButton onClick={() => setDrawerOpen(false)} size="small"><CloseIcon /></IconButton>
             </Box>
@@ -167,20 +150,16 @@ const VitalsDirector: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          borderRadius: isMobile ? 0 : '0 16px 16px 0',
-          bgcolor: isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.92)',
-          backdropFilter: 'blur(20px)',
-          boxShadow: isDark
-            ? '0 8px 40px rgba(0,0,0,0.5)'
-            : '0 8px 40px rgba(0,0,0,0.1)',
-          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.8)'}`,
+          bgcolor: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: isMobile ? 0 : '6px',
         }}>
           {/* Desktop Header */}
           {!isMobile && (
             <Box sx={{
               px: 3, py: 2, flexShrink: 0,
               display: 'flex', alignItems: 'center', gap: 1.5,
-              borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+              borderBottom: '1px solid rgba(0,0,0,0.06)',
             }}>
               <MonitorHeartIcon sx={{ color: 'primary.main', fontSize: 22 }} />
               <Box>
@@ -199,13 +178,10 @@ const VitalsDirector: React.FC = () => {
                   startIcon={showInput ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
                   sx={{
                     fontWeight: 800,
-                    borderRadius: 2,
+                    borderRadius: '6px',
                     textTransform: 'none',
                     color: showInput ? 'text.secondary' : 'primary.main',
-                    bgcolor: showInput ? 'transparent' : alpha(theme.palette.primary.main, 0.1),
-                    '&:hover': {
-                      bgcolor: showInput ? alpha(theme.palette.divider, 0.05) : alpha(theme.palette.primary.main, 0.15)
-                    }
+                    bgcolor: showInput ? 'transparent' : 'rgba(59,130,246,0.1)',
                   }}
                 >
                   {showInput ? 'Hide Form' : 'Show Form'}
@@ -219,12 +195,12 @@ const VitalsDirector: React.FC = () => {
             flex: 1,
             overflowY: 'auto',
             '&::-webkit-scrollbar': { width: 4 },
-            '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 }
+            '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(0,0,0,0.1)', borderRadius: 10 }
           }}>
             {showInput && (
               <Box sx={{
-                borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
-                bgcolor: isDark ? 'rgba(255,255,255,0.01)' : 'rgba(0,0,0,0.01)'
+                borderBottom: '1px solid rgba(0,0,0,0.06)',
+                bgcolor: 'rgba(0,0,0,0.01)'
               }}>
                 <VitalsInputPanel
                   patient={selectedPatient}
@@ -235,7 +211,7 @@ const VitalsDirector: React.FC = () => {
                   onSave={handleSave}
                   onClear={handleClear}
                   saving={saving}
-                  isDark={isDark}
+                  error={formError}
                 />
               </Box>
             )}
@@ -244,7 +220,6 @@ const VitalsDirector: React.FC = () => {
               loading={historyLoading}
               filter={historyFilter}
               onFilterChange={setHistoryFilter}
-              isDark={isDark}
             />
           </Box>
         </Box>
@@ -261,8 +236,7 @@ const VitalsDirector: React.FC = () => {
           severity={toast?.type || 'success'}
           variant="filled"
           sx={{
-            borderRadius: 3, fontWeight: 700,
-            boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
+            borderRadius: '6px', fontWeight: 700,
             '& .MuiAlert-icon': { alignItems: 'center' }
           }}
         >
@@ -274,4 +248,3 @@ const VitalsDirector: React.FC = () => {
 };
 
 export default VitalsDirector;
-

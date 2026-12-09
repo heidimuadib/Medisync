@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import './Card.css';
 
 interface CardProps {
@@ -7,13 +7,15 @@ interface CardProps {
   glowOnHover?: boolean;
 }
 
-export const Card: React.FC<CardProps> = ({ 
-  children, 
+export const Card: React.FC<CardProps> = ({
+  children,
   className = '',
-  glowOnHover = false
+  // Kept so existing callers keep compiling. It no longer adds any shadow (spec §3).
+  glowOnHover = false,
 }) => {
+  void glowOnHover;
   return (
-    <div className={`card glass-panel ${glowOnHover ? 'card-glow' : ''} ${className}`}>
+    <div className={`card ${className}`}>
       {children}
     </div>
   );

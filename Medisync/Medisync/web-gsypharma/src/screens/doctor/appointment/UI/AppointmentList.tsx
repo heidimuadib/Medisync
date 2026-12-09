@@ -1,8 +1,11 @@
 import React from 'react';
-import { Box, Typography, Grid } from '@mui/material';
+import { Box, Typography, Stack } from '@mui/material';
 import { Calendar } from 'lucide-react';
 import { type DoctorAppointment } from '../brain/types';
-import { getSubtle } from './glassStyles';
+
+/**
+ * Appointment list (spec §4.12) — a plain list of rows, not a card grid.
+ */
 
 interface Props {
   appointments: DoctorAppointment[];
@@ -14,9 +17,9 @@ interface Props {
 
 import { AppointmentCard } from './AppointmentCard';
 
-export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onSelect, isDark, listTitle }) => {
-  const subtle = (o: number) => getSubtle(isDark, o);
+const subtle = (o: number) => `rgba(15, 23, 42, ${o})`;
 
+export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onSelect, isDark, listTitle }) => {
   return (
     <Box
       sx={{
@@ -28,7 +31,7 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
         '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.12), borderRadius: 10 }
       }}
     >
-      <Typography variant="overline" sx={{ fontWeight: 950, color: 'text.secondary', letterSpacing: 2, mb: 2, display: 'block', px: 1 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', mb: 2, display: 'block', px: 1 }}>
         {listTitle}
       </Typography>
 
@@ -36,8 +39,8 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
         <Box sx={{
           p: 6,
           textAlign: 'center',
-          borderRadius: 4,
-          bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
+          borderRadius: '6px',
+          bgcolor: '#f8fafc',
           border: `1px dashed ${subtle(0.15)}`,
           display: 'flex',
           flexDirection: 'column',
@@ -52,13 +55,13 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
             <Typography variant="subtitle1" sx={{ color: 'text.primary', fontWeight: 900 }}>
               No appointments scheduled.
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
               All caught up for this schedule filter.
             </Typography>
           </Box>
         </Box>
       ) : (
-        <Grid container spacing={2}>
+        <Stack component="ul" spacing={2} sx={{ listStyle: 'none', m: 0, p: 0 }}>
           {appointments.map((apt) => (
             <AppointmentCard
               key={apt.id}
@@ -66,10 +69,9 @@ export const AppointmentList: React.FC<Props> = ({ appointments, selectedId, onS
               isSelected={selectedId === apt.id}
               onSelect={onSelect}
               isDark={isDark}
-              subtle={subtle}
             />
           ))}
-        </Grid>
+        </Stack>
       )}
     </Box>
   );

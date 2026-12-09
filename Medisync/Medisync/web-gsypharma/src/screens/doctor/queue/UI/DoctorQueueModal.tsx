@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Box, Typography, IconButton, Stack, Grid, Button, CircularProgress, alpha, Divider } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Box, Typography, IconButton, Stack, Grid, Button, CircularProgress, Divider } from '@mui/material';
 import { X, UserCheck, ArrowLeft, User, Calendar, Heart, Activity, Clock } from 'lucide-react';
 import type { DoctorQueueEntry } from '../brain/doctorQueueTypes';
+
+/**
+ * Doctor queue patient dialog — plain white, navy text, labelled
+ * actions. Patient details and vitals are shown as plain labelled rows;
+ * status is a word, not a colour.
+ */
 
 interface Props {
   entry: DoctorQueueEntry | null;
@@ -22,7 +28,7 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
 
   if (!entry) return null;
 
-  const calculateAge = (dob: any) => {
+  const calculateAge = (dob: string | undefined) => {
     if (!dob) return 'N/A';
     try {
       const birthDate = new Date(dob);
@@ -37,28 +43,18 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'WAITING': return '#f59e0b';
-      case 'ARRIVED': return '#3b82f6';
-      case 'CALLING': return '#8b5cf6';
-      default: return '#64748b';
-    }
-  };
-
   const age = calculateAge(entry.patient?.dateOfBirth);
   const gender = entry.patient?.gender || 'N/A';
-  const statusColor = getStatusColor(entry.status || '');
 
   const InfoCard = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string }) => (
-    <Box sx={{ p: 2, borderRadius: 3, bgcolor: alpha('#fff', 0.02), border: '1px solid rgba(255,255,255,0.05)' }}>
+    <Box sx={{ p: 2, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 0.5 }}>
         <Box sx={{ color: '#3b82f6', display: 'flex' }}>{icon}</Box>
-        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', fontSize: '0.65rem' }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, fontSize: '0.65rem' }}>
           {label}
         </Typography>
       </Stack>
-      <Typography variant="body1" sx={{ fontWeight: 800, color: '#fff', pl: 4 }}>
+      <Typography variant="body1" sx={{ fontWeight: 800, pl: 4 }}>
         {value}
       </Typography>
     </Box>
@@ -70,40 +66,39 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
       slotProps={{
         paper: {
           sx: {
-            background: '#1e293b',
-            backgroundImage: 'linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05))',
-            borderRadius: 6,
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 24px 70px rgba(0,0,0,0.5)'
+            background: '#ffffff',
+            backgroundImage: 'none',
+            borderRadius: '6px',
+            border: '1px solid #e2e8f0',
+            boxShadow: 'none',
           }
         }
       }}>
       <DialogTitle sx={{ p: 4, pb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           {showProfile && (
-            <IconButton onClick={() => setShowProfile(false)} sx={{ color: 'text.secondary', mr: -0.5 }}>
+            <IconButton onClick={() => setShowProfile(false)} sx={{ color: 'text.secondary', mr: -0.5 }} aria-label="Back">
               <ArrowLeft size={20} />
             </IconButton>
           )}
           <Box sx={{
-            width: 56, height: 56, borderRadius: 3,
-            bgcolor: alpha(statusColor, 0.1),
-            color: statusColor,
+            width: 56, height: 56, borderRadius: '6px',
+            border: '1px solid #e2e8f0',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 900, fontSize: '1.2rem'
           }}>
             {showProfile ? entry.patient_name.charAt(0) : entry.queue_number}
           </Box>
           <Box>
-            <Typography component="span" variant="h5" sx={{ fontWeight: 900, color: '#fff', display: 'block' }}>
+            <Typography component="span" variant="h5" sx={{ fontWeight: 900, display: 'block' }}>
               {entry.patient_name}
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              {showProfile ? 'Patient Profile' : `${age}Y • ${gender}`}
+              {showProfile ? 'Patient Profile' : `${age}Y • ${gender} • ${entry.status}`}
             </Typography>
           </Box>
         </Box>
-        <IconButton onClick={handleClose} sx={{ color: 'text.secondary' }}>
+        <IconButton onClick={handleClose} sx={{ color: 'text.secondary' }} aria-label="Close">
           <X size={20} />
         </IconButton>
       </DialogTitle>
@@ -143,10 +138,10 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
 
             {entry.vitals && (
               <>
-                <Divider sx={{ borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.08)' }} />
+                <Divider sx={{ borderStyle: 'dashed' }} />
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 2 }}>
-                    VITALS
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 2 }}>
+                    Vitals
                   </Typography>
                   <Grid container spacing={2}>
                     <Grid size={{ xs: 6 }}>
@@ -167,10 +162,10 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
             )}
 
             <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 1.5 }}>
-                REASON FOR VISIT
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1.5 }}>
+                Reason for visit
               </Typography>
-              <Typography variant="body1" sx={{ color: 'text.primary', bgcolor: alpha('#fff', 0.02), p: 3, borderRadius: 4, border: '1px solid rgba(255,255,255,0.05)' }}>
+              <Typography variant="body1" sx={{ color: 'text.primary', p: 3, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                 {entry.reason_for_visit || "No reason specified."}
               </Typography>
             </Box>
@@ -179,28 +174,28 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
           /* ─── Default View ─── */
           <Stack spacing={4}>
             <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 1.5 }}>
-                EXPECTED VISIT DETAILS
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1.5 }}>
+                Expected visit details
               </Typography>
-              <Typography variant="body1" sx={{ color: 'text.primary', bgcolor: alpha('#fff', 0.02), p: 3, borderRadius: 4, border: '1px solid rgba(255,255,255,0.05)' }}>
+              <Typography variant="body1" sx={{ color: 'text.primary', p: 3, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                 {entry.reason_for_visit || "No reason specified."}
               </Typography>
             </Box>
             <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: 1, display: 'block', mb: 2 }}>
-                QUICK SUMMARY
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 2 }}>
+                Quick summary
               </Typography>
               <Grid container spacing={2}>
                 <Grid size={{ xs: 6 }}>
-                  <Box sx={{ p: 2, borderRadius: 3, bgcolor: alpha('#fff', 0.02), border: '1px solid rgba(255,255,255,0.05)' }}>
+                  <Box sx={{ p: 2, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                     <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>Relationship</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 800, color: '#fff' }}>{entry.patient?.relationshipToUser || 'N/A'}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800 }}>{entry.patient?.relationshipToUser || 'N/A'}</Typography>
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
-                  <Box sx={{ p: 2, borderRadius: 3, bgcolor: alpha('#fff', 0.02), border: '1px solid rgba(255,255,255,0.05)' }}>
+                  <Box sx={{ p: 2, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                     <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>Type</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 800, color: '#3b82f6' }}>{entry.queue_type?.toUpperCase()}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800 }}>{entry.queue_type?.toUpperCase()}</Typography>
                   </Box>
                 </Grid>
               </Grid>
@@ -211,9 +206,9 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
 
       <DialogActions sx={{ p: 4, pt: 0, gap: 2, flexDirection: 'column' }}>
         {hasActivePatient && (
-          <Box sx={{ width: '100%', p: 2, borderRadius: 3, bgcolor: alpha('#f59e0b', 0.1), border: `1px solid ${alpha('#f59e0b', 0.2)}`, mb: 1 }}>
-            <Typography variant="body2" sx={{ color: '#f59e0b', fontWeight: 800, textAlign: 'center' }}>
-              ⚠️ You must end the current consultation before serving another patient.
+          <Box sx={{ width: '100%', p: 2, borderRadius: '6px', border: '1px solid #e2e8f0', borderLeft: '4px solid #f59e0b', mb: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 800, textAlign: 'center' }}>
+              You must end the current consultation before serving another patient.
             </Typography>
           </Box>
         )}
@@ -221,27 +216,27 @@ export const DoctorQueueModal: React.FC<Props> = ({ entry, onClose, onStartServi
           {!showProfile ? (
             <>
               <Button
-                fullWidth variant="contained" 
-                disabled={isActionLoading || hasActivePatient} 
+                fullWidth variant="contained"
+                disabled={isActionLoading || hasActivePatient}
                 onClick={() => { onStartServing(entry.id); handleClose(); }}
                 startIcon={isActionLoading ? <CircularProgress size={20} color="inherit" /> : <UserCheck size={20} />}
-                sx={{ py: 2, borderRadius: 4, bgcolor: hasActivePatient ? '#64748b' : '#3b82f6', fontWeight: 800, '&:hover': { bgcolor: hasActivePatient ? '#64748b' : '#2563eb' } }}>
+                sx={{ py: 2, borderRadius: '6px', fontWeight: 800 }}>
                 Start Serving
               </Button>
               <Button
                 fullWidth variant="outlined"
                 onClick={() => setShowProfile(true)}
-                sx={{ py: 2, borderRadius: 4, color: '#fff', borderColor: alpha('#fff', 0.2), fontWeight: 800, '&:hover': { bgcolor: alpha('#fff', 0.05), borderColor: alpha('#fff', 0.4) } }}>
+                sx={{ py: 2, borderRadius: '6px', fontWeight: 800 }}>
                 Open Profile
               </Button>
             </>
           ) : (
             <Button
-              fullWidth variant="contained" 
-              disabled={isActionLoading || hasActivePatient} 
+              fullWidth variant="contained"
+              disabled={isActionLoading || hasActivePatient}
               onClick={() => { onStartServing(entry.id); handleClose(); }}
               startIcon={isActionLoading ? <CircularProgress size={20} color="inherit" /> : <UserCheck size={20} />}
-              sx={{ py: 2, borderRadius: 4, bgcolor: hasActivePatient ? '#64748b' : '#3b82f6', fontWeight: 800, '&:hover': { bgcolor: hasActivePatient ? '#64748b' : '#2563eb' } }}>
+              sx={{ py: 2, borderRadius: '6px', fontWeight: 800 }}>
               Start Serving
             </Button>
           )}

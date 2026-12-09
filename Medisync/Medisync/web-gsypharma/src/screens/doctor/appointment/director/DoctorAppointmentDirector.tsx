@@ -9,14 +9,13 @@ import { useDoctorAppointmentState } from '../brain/useDoctorAppointmentState';
 import { SummaryBoard } from '../UI/SummaryBoard';
 import { AppointmentList } from '../UI/AppointmentList';
 import { DoctorCalendar } from '../UI/DoctorCalendar';
-import { AppointmentBackground } from '../UI/AppointmentBackground';
 import { DoctorAppointmentMultiModal } from '../UI/DoctorAppointmentMultiModal';
-import { getSubtle } from '../UI/glassStyles';
+
+const subtle = (o: number) => `rgba(15, 23, 42, ${o})`;
 
 export const DoctorAppointmentDirector: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const subtle = (o: number) => getSubtle(isDark, o);
 
   const {
     viewMode,
@@ -75,8 +74,6 @@ export const DoctorAppointmentDirector: React.FC = () => {
       boxSizing: 'border-box',
       overflowX: 'hidden'
     }}>
-      <AppointmentBackground />
-
       {/* Header */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
@@ -90,24 +87,18 @@ export const DoctorAppointmentDirector: React.FC = () => {
       >
         <Box>
           <Typography variant="h4" sx={{
-            fontWeight: 950,
-            letterSpacing: -1.5,
+            fontWeight: 900,
+            letterSpacing: -1,
             fontFamily: 'Outfit, sans-serif',
             fontSize: { xs: '1.75rem', md: '2.125rem' },
-            background: isDark ? 'linear-gradient(to bottom, #ffffff 0%, #94a3b8 100%)' : 'linear-gradient(to bottom, #1e293b 0%, #475569 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
+            color: 'text.primary',
           }}>
             Appointments
           </Typography>
           <Typography variant="body2" sx={{
-            color: 'primary.main',
-            fontWeight: 800,
+            color: 'text.secondary',
+            fontWeight: 700,
             mt: 0.5,
-            textTransform: 'uppercase',
-            letterSpacing: 1.5,
-            fontSize: '0.7rem',
-            opacity: 0.8
           }}>
             {new Date().toLocaleDateString(undefined, { dateStyle: 'full' })}
           </Typography>

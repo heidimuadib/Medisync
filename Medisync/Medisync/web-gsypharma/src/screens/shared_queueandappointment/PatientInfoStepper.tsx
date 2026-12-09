@@ -253,7 +253,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
     } catch (err: any) {
       console.error(`${mode} creation failed (Full Info):`, err.response?.data || err);
       if (err.response?.data?.code === 'ALREADY_IN_QUEUE') {
-        showToast('⚠️ This patient is already joined in today\'s queue.', 'warning');
+        showToast('This patient is already joined in today\'s queue.', 'warning');
       } else {
         showToast(`Error: ${err.response?.data?.message || err.response?.data?.error || `Failed to create ${mode}.`}`, 'error');
       }
@@ -270,21 +270,23 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
       sx={{
         '& .MuiDialog-paper': {
           bgcolor: isDark ? '#1e293b' : '#ffffff',
-          borderRadius: 4,
+          borderRadius: '6px',
           backgroundImage: 'none',
           minHeight: 320,
           overflow: 'hidden',
         }
       }}>
-      {/* Step indicator */}
+      {/* Step indicator — plain text, same 4 steps in the same order */}
       <Box sx={{ px: 3, pt: 3, pb: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', mb: 1.5 }}>
+          Step {['search', 'confirm', 'form', 'final'].indexOf(step) + 1} of 4 — {step === 'search' ? 'Find patient' : step === 'confirm' ? 'Confirm' : step === 'form' ? 'Patient details' : mode === 'queue' ? 'Queue details' : 'Appointment details'}
+        </Typography>
         <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
           {['search', 'confirm', 'form', 'final'].map((s, i) => (
             <Box key={s} sx={{
-              flex: 1, height: 3, borderRadius: 2,
+              flex: 1, height: 3, borderRadius: '6px',
               bgcolor: (['search', 'confirm', 'form', 'final'].indexOf(step) >= i)
                 ? 'primary.main' : subtle(0.08),
-              transition: 'all 0.3s',
             }} />
           ))}
         </Stack>
@@ -307,7 +309,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setSearchResults([]); }}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: subtle(0.02) } }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px', bgcolor: subtle(0.02) } }}
             />
 
             {searchResults.length > 0 && (
@@ -315,7 +317,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                 maxHeight: 300, overflow: 'auto', mt: 1, pr: 1,
                 display: 'flex', flexDirection: 'column', gap: 1.5,
                 '&::-webkit-scrollbar': { width: 4 },
-                '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: 2 }
+                '&::-webkit-scrollbar-thumb': { bgcolor: subtle(0.1), borderRadius: '6px' }
               }}>
                 {searchResults.map((p) => {
                   if (!p) return null;
@@ -329,14 +331,13 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                       onClick={() => handleSelectPatient(p)}
                       sx={{
                         p: 2, display: 'flex', alignItems: 'center', gap: 2,
-                        cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                        borderRadius: 3,
+                        cursor: 'pointer',
+                        borderRadius: '6px',
                         border: `1px solid ${subtle(0.06)}`,
-                        bgcolor: subtle(0.02),
-                        '&:hover': { 
-                          bgcolor: 'rgba(59,130,246,0.06)', 
+                        bgcolor: '#ffffff',
+                        '&:hover': {
+                          bgcolor: '#f8fafc',
                           borderColor: 'primary.main',
-                          transform: 'translateX(4px)'
                         },
                       }}>
                       <Avatar sx={{ 
@@ -389,7 +390,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
             </Button>
             <Stack direction="row" spacing={1}>
               <Button onClick={onClose} sx={{ color: 'text.secondary', fontWeight: 600 }}>Cancel</Button>
-              <Button onClick={handleSearch} variant="contained" disabled={!searchQuery.trim() || isSearching} sx={{ borderRadius: 2, fontWeight: 700 }}>
+              <Button onClick={handleSearch} variant="contained" disabled={!searchQuery.trim() || isSearching} sx={{ borderRadius: '6px', fontWeight: 700 }}>
                 {isSearching ? 'Searching...' : 'Search'}
               </Button>
             </Stack>
@@ -406,13 +407,12 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: '16px !important' }}>
             <Box sx={{ 
               p: 3, bgcolor: 'rgba(59,130,246,0.04)', 
-              borderRadius: 4, border: '1px solid rgba(59,130,246,0.1)',
+              borderRadius: '6px', border: '1px solid rgba(59,130,246,0.1)',
               display: 'flex', flexWrap: 'wrap', gap: 3
             }}>
-               <Avatar sx={{ 
-                 width: 80, height: 80, 
+               <Avatar sx={{
+                 width: 80, height: 80,
                  bgcolor: 'primary.main', fontSize: '1.8rem', fontWeight: 900,
-                 boxShadow: '0 8px 16px rgba(59,130,246,0.2)'
                }}>
                  {(selectedPatient.first_name?.[0] || '').toUpperCase()}{(selectedPatient.last_name?.[0] || '').toUpperCase()}
                </Avatar>
@@ -449,7 +449,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
             </Box>
 
             <Stack spacing={2}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2, bgcolor: subtle(0.02) }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: '6px', bgcolor: subtle(0.02) }}>
                 <Box sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)', p: 1, borderRadius: 1.5 }}>
                   <Mail size={18} />
                 </Box>
@@ -459,7 +459,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                 </Box>
               </Box>
 
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2, bgcolor: subtle(0.02) }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: '6px', bgcolor: subtle(0.02) }}>
                 <Box sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)', p: 1, borderRadius: 1.5 }}>
                   <Phone size={18} />
                 </Box>
@@ -471,7 +471,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                 </Box>
               </Box>
 
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2, bgcolor: subtle(0.02) }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: '6px', bgcolor: subtle(0.02) }}>
                 <Box sx={{ color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)', p: 1, borderRadius: 1.5 }}>
                   <MapPin size={18} />
                 </Box>
@@ -482,7 +482,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
               </Box>
             </Stack>
 
-            <Typography variant="caption" sx={{ color: 'primary.main', textAlign: 'center', fontWeight: 600, bgcolor: 'rgba(59,130,246,0.05)', py: 1, borderRadius: 2 }}>
+            <Typography variant="caption" sx={{ color: 'primary.main', textAlign: 'center', fontWeight: 600, bgcolor: 'rgba(59,130,246,0.05)', py: 1, borderRadius: '6px' }}>
               Please confirm if this is the correct patient before proceeding.
             </Typography>
           </DialogContent>
@@ -491,7 +491,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                fullWidth 
                variant="outlined" 
                onClick={() => { setSelectedPatient(null); setStep('search'); }}
-               sx={{ borderRadius: 3, py: 1.5, fontWeight: 700, textTransform: 'none' }}
+               sx={{ borderRadius: '6px', py: 1.5, fontWeight: 700, textTransform: 'none' }}
             >
               Wrong Patient
             </Button>
@@ -499,7 +499,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                fullWidth 
                variant="contained" 
                onClick={() => setStep('final')}
-               sx={{ borderRadius: 3, py: 1.5, fontWeight: 800, textTransform: 'none', boxShadow: '0 8px 20px rgba(59,130,246,0.15)' }}
+               sx={{ borderRadius: '6px', py: 1.5, fontWeight: 800, textTransform: 'none', boxShadow: 'none' }}
             >
               Yes, Correct Patient
             </Button>
@@ -622,7 +622,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
                 !dobParts.month || 
                 dobParts.year.length !== 4
               } 
-              sx={{ borderRadius: 2, fontWeight: 700 }}
+              sx={{ borderRadius: '6px', fontWeight: 700 }}
             >
               Next
             </Button>
@@ -637,7 +637,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
             <Typography component="span" variant="h6" sx={{ fontWeight: 800 }}>{mode === 'queue' ? 'Queue Details' : 'Appointment Details'}</Typography>
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '16px !important' }}>
-             <Box sx={{ p: 2, bgcolor: subtle(0.04), borderRadius: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
+             <Box sx={{ p: 2, bgcolor: subtle(0.04), borderRadius: '6px', display: 'flex', alignItems: 'center', gap: 2 }}>
                <Avatar sx={{ bgcolor: 'primary.main' }}>{(form.firstName?.[0] || '').toUpperCase()}{(form.lastName?.[0] || '').toUpperCase()}</Avatar>
                <Box>
                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{form.firstName} {form.lastName}</Typography>
@@ -703,7 +703,7 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
           </DialogContent>
           <DialogActions sx={{ p: 3, pt: 1 }}>
             <Button onClick={() => setStep(selectedPatient ? 'search' : 'form')} sx={{ color: 'text.secondary', fontWeight: 600 }}>Back</Button>
-            <Button onClick={handleSubmit} variant="contained" disabled={isSubmitting || !form.doctorId} sx={{ borderRadius: 2, fontWeight: 700 }}>
+            <Button onClick={handleSubmit} variant="contained" disabled={isSubmitting || !form.doctorId} sx={{ borderRadius: '6px', fontWeight: 700 }}>
               {isSubmitting ? 'Creating...' : mode === 'queue' ? 'Add to Queue' : 'Create Appointment'}
             </Button>
           </DialogActions>
@@ -721,11 +721,10 @@ export const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, op
               position: 'absolute',
               top: 20,
               m: 0,
-              bgcolor: toast.severity === 'success' ? 'rgba(16, 185, 129, 0.95)' : toast.severity === 'warning' ? 'rgba(255, 152, 0, 0.95)' : 'rgba(211, 47, 47, 0.95)',
+              bgcolor: toast.severity === 'success' ? '#15803d' : toast.severity === 'warning' ? '#b45309' : '#b91c1c',
               color: 'white',
-              borderRadius: 3,
-              backdropFilter: 'blur(8px)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+              borderRadius: '6px',
+              boxShadow: 'none',
               minWidth: 300,
               pointerEvents: 'auto'
             }

@@ -1,9 +1,30 @@
 import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import { Box, Typography, TextField, List, ListItem, ListItemButton, ListItemAvatar, Avatar, ListItemText, InputAdornment, Divider, CircularProgress, Skeleton, Stack, Popper, Paper, ClickAwayListener, Fade } from '@mui/material';
+import { Box, Typography, TextField, List, ListItem, ListItemButton, ListItemAvatar, Avatar, ListItemText, InputAdornment, Divider, CircularProgress, Popper, Paper, ClickAwayListener, Fade } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import { type PatientRecord } from '../brain/recordsTypes';
-import { getPanelStyle, getInputStyle } from './glassStyles';
+// Plain white surfaces (spec §3).
+const panelSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+  padding: 3,
+  position: 'relative',
+  overflow: 'hidden',
+} as const;
+
+const inputSx = {
+  '& .MuiOutlinedInput-root': {
+    backgroundColor: '#ffffff',
+    borderRadius: '6px',
+    transition: 'border-color 0.15s ease',
+    '& fieldset': { borderColor: '#e2e8f0' },
+    '&:hover fieldset': { borderColor: 'primary.main' },
+    '&.Mui-focused fieldset': { borderWidth: '2px' },
+  },
+  '& .MuiInputLabel-root': { fontFamily: 'Outfit, sans-serif', fontWeight: 600 },
+} as const;
 
 interface Props {
   patients: PatientRecord[];
@@ -17,18 +38,14 @@ interface Props {
   hasMore?: boolean;
 }
 
-const PatientSkeleton: React.FC = () => (
-  <Stack spacing={1} sx={{ p: 1 }}>
-    {[...Array(8)].map((_, i) => (
-      <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5 }}>
-        <Skeleton variant="circular" width={40} height={40} sx={{ opacity: 0.1 }} />
-        <Box sx={{ flex: 1 }}>
-          <Skeleton variant="text" width="60%" sx={{ opacity: 0.1 }} />
-          <Skeleton variant="text" width="40%" sx={{ opacity: 0.1 }} />
-        </Box>
-      </Box>
-    ))}
-  </Stack>
+// Plain loading text.
+const PatientLoading: React.FC = () => (
+  <Box sx={{ p: 4, display: 'flex', alignItems: 'center', gap: 2 }}>
+    <CircularProgress size={28} />
+    <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+      Loading patients…
+    </Typography>
+  </Box>
 );
 
 /**
@@ -42,8 +59,6 @@ const PatientSkeleton: React.FC = () => (
  * 5. Full patient list still shown below the search
  */
 export const PatientSelector: React.FC<Props> = React.memo(({ patients, selectedId, onSelect, search, onSearchChange, isDark, loading, onLoadMore, hasMore }) => {
-  const panelStyle = getPanelStyle(isDark);
-  const inputStyle = getInputStyle(isDark);
   const [localSearch, setLocalSearch] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
@@ -136,10 +151,10 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
 
   return (
     <ClickAwayListener onClickAway={handleClickAway}>
-      <Box sx={{ ...panelStyle, height: '100%', p: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ ...panelSx, height: '100%', p: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <Box sx={{ p: 2 }} ref={anchorRef}>
           <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5, color: 'text.secondary', letterSpacing: 0.5 }}>
-            PATIENT REPOSITORY
+            Patients
           </Typography>
           <TextField
             fullWidth
@@ -151,7 +166,7 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
             onKeyDown={handleKeyDown}
             inputRef={inputRef}
             autoComplete="off"
-            sx={inputStyle}
+            sx={inputSx}
             slotProps={{
               input: {
                 startAdornment: (
@@ -197,19 +212,16 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
             <Fade {...TransitionProps} timeout={150}>
               <Paper sx={{
                 mt: 0.5,
-                borderRadius: 3,
+                borderRadius: '6px',
                 overflow: 'hidden',
-                bgcolor: isDark ? 'rgba(15,23,42,0.98)' : 'rgba(255,255,255,0.98)',
-                backdropFilter: 'blur(20px)',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
-                boxShadow: isDark
-                  ? '0 8px 32px rgba(0,0,0,0.5)'
-                  : '0 8px 32px rgba(0,0,0,0.12)',
+                bgcolor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                boxShadow: 'none',
                 maxHeight: 320,
                 overflowY: 'auto',
                 '&::-webkit-scrollbar': { width: 4 },
                 '&::-webkit-scrollbar-thumb': {
-                  bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                  bgcolor: 'rgba(15,23,42,0.1)',
                   borderRadius: 10
                 }
               }}>
@@ -218,8 +230,6 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
                     fontWeight: 800,
                     color: 'text.secondary',
                     fontSize: '0.6rem',
-                    letterSpacing: 1,
-                    textTransform: 'uppercase'
                   }}>
                     {suggestions.length} match{suggestions.length !== 1 ? 'es' : ''} found
                   </Typography>
@@ -242,10 +252,10 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
           )}
         </Popper>
 
-        <Divider sx={{ borderColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
+        <Divider sx={{ borderColor: '#e2e8f0' }} />
 
         {loading && patients.length === 0 ? (
-          <PatientSkeleton />
+          <PatientLoading />
         ) : (
           <List
             ref={listRef}
@@ -258,7 +268,7 @@ export const PatientSelector: React.FC<Props> = React.memo(({ patients, selected
               display: 'flex',
               flexDirection: 'column',
               '&::-webkit-scrollbar': { width: 4 },
-              '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 }
+              '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(15,23,42,0.1)', borderRadius: 10 }
             }}>
             {patients.map((p) => (
               <PatientListItem
@@ -301,7 +311,7 @@ interface SuggestionItemProps {
   searchQuery: string;
 }
 
-const SuggestionItem: React.FC<SuggestionItemProps> = React.memo(({ patient, isSelected, isFirst, onSelect, isDark, searchQuery }) => {
+const SuggestionItem: React.FC<SuggestionItemProps> = React.memo(({ patient, isSelected, isFirst, onSelect, searchQuery }) => {
   const handleClick = useCallback(() => onSelect(patient.id), [onSelect, patient.id]);
   const initials = patient.name.split(' ').map(n => n[0]).join('').substring(0, 2);
 
@@ -316,7 +326,7 @@ const SuggestionItem: React.FC<SuggestionItemProps> = React.memo(({ patient, isS
         <Box component="span" sx={{
           color: 'primary.main',
           fontWeight: 900,
-          bgcolor: isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)',
+          bgcolor: '#dbeafe',
           borderRadius: 0.5,
           px: 0.3,
         }}>
@@ -334,16 +344,14 @@ const SuggestionItem: React.FC<SuggestionItemProps> = React.memo(({ patient, isS
         sx={{
           py: 1.2,
           px: 2,
-          borderRadius: 2,
+          borderRadius: '6px',
           mx: 0.5,
-          transition: 'all 0.12s ease',
-          bgcolor: isFirst
-            ? (isDark ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.04)')
-            : 'transparent',
+          transition: 'background-color 0.15s ease',
+          bgcolor: isFirst ? '#eff6ff' : 'transparent',
           borderLeft: isFirst ? '2px solid' : '2px solid transparent',
           borderColor: isFirst ? 'primary.main' : 'transparent',
           '&:hover': {
-            bgcolor: isDark ? 'rgba(59,130,246,0.12)' : 'rgba(59,130,246,0.06)',
+            bgcolor: '#eff6ff',
           }
         }}
       >
@@ -351,7 +359,7 @@ const SuggestionItem: React.FC<SuggestionItemProps> = React.memo(({ patient, isS
           <Avatar sx={{
             width: 32,
             height: 32,
-            bgcolor: isSelected ? 'primary.main' : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'),
+            bgcolor: isSelected ? 'primary.main' : '#f8fafc',
             color: isSelected ? '#fff' : 'primary.main',
             fontWeight: 900,
             fontSize: '0.65rem',
@@ -401,7 +409,7 @@ interface PatientListItemProps {
   isDark: boolean;
 }
 
-const PatientListItem: React.FC<PatientListItemProps> = React.memo(({ patient, isSelected, onSelect, isDark }) => {
+const PatientListItem: React.FC<PatientListItemProps> = React.memo(({ patient, isSelected, onSelect }) => {
   const handleClick = useCallback(() => onSelect(patient.id), [onSelect, patient.id]);
   const initials = patient.name.split(' ').map(n => n[0]).join('').substring(0, 2);
 
@@ -413,29 +421,28 @@ const PatientListItem: React.FC<PatientListItemProps> = React.memo(({ patient, i
         sx={{
           py: 1.5,
           px: 2,
-          borderRadius: 3,
+          borderRadius: '6px',
           transition: 'background-color 0.15s ease, border-color 0.15s ease',
           border: isSelected
-            ? `1px solid ${isDark ? 'rgba(59,130,246,0.5)' : '#3b82f6'}`
-            : `1px solid transparent`,
+            ? '1px solid #3b82f6'
+            : '1px solid transparent',
           bgcolor: isSelected
-            ? (isDark ? 'rgba(59,130,246,0.1)' : 'rgba(59,130,246,0.05)')
+            ? '#eff6ff'
             : 'transparent',
           '&.Mui-selected:hover': {
-            bgcolor: isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.08)'
+            bgcolor: '#dbeafe'
           },
           '&:hover': {
-            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+            bgcolor: '#f8fafc',
           }
         }}
       >
         <ListItemAvatar>
           <Avatar sx={{
-            bgcolor: isSelected ? 'primary.main' : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'),
+            bgcolor: isSelected ? 'primary.main' : '#f8fafc',
             color: isSelected ? '#fff' : 'primary.main',
             fontWeight: 900,
             fontSize: '0.75rem',
-            boxShadow: isSelected ? '0 4px 12px rgba(59,130,246,0.3)' : 'none',
           }}>
             {initials}
           </Avatar>

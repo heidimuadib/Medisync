@@ -3,24 +3,34 @@ import { Box, Typography, Stack, Divider, Chip } from '@mui/material';
 import { PersonOutlined, BadgeOutlined, CakeOutlined, BloodtypeOutlined, PhoneOutlined } from '@mui/icons-material';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import { type PatientRecord } from '../brain/recordsTypes';
-import { getPanelStyle } from './glassStyles';
+// Plain white surfaces (spec §3).
+const panelSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+  padding: 3,
+  position: 'relative',
+  overflow: 'hidden',
+} as const;
+
 
 interface Props {
   patient: PatientRecord;
   isDark: boolean;
 }
 
-export const PatientInfoPanel: React.FC<Props> = ({ patient, isDark }) => {
-  const panelStyle = getPanelStyle(isDark);
+export const PatientInfoPanel: React.FC<Props> = ({ patient }) => {
 
-  const InfoRow = ({ label, value, icon, color }: { label: string, value: React.ReactNode, icon: React.ReactNode, color: string }) => (
+  const InfoRow = ({ label, value, icon }: { label: string, value: React.ReactNode, icon: React.ReactNode }) => (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', mb: 1.5, gap: 1.5 }}>
-      <Box sx={{ 
-        width: 32, 
-        height: 32, 
-        borderRadius: 2, 
-        bgcolor: isDark ? `rgba(${color}, 0.15)` : `rgba(${color}, 0.1)`, 
-        color: `rgb(${color})`,
+      <Box sx={{
+        width: 32,
+        height: 32,
+        borderRadius: '6px',
+        bgcolor: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        color: 'primary.main',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -36,12 +46,13 @@ export const PatientInfoPanel: React.FC<Props> = ({ patient, isDark }) => {
   );
 
   return (
-    <Box sx={{ ...panelStyle }}>
+    <Box sx={{ ...panelSx }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-        <Box sx={{ 
-          p: 1, 
-          borderRadius: 2, 
-          bgcolor: 'rgba(59, 130, 246, 0.1)', 
+        <Box sx={{
+          p: 1,
+          borderRadius: '6px',
+          bgcolor: '#f8fafc',
+          border: '1px solid #e2e8f0',
           color: 'primary.main',
           display: 'flex'
         }}>
@@ -51,14 +62,14 @@ export const PatientInfoPanel: React.FC<Props> = ({ patient, isDark }) => {
       </Box>
 
       <Stack spacing={0}>
-        <InfoRow label="Patient ID" value={patient.id} icon={<BadgeOutlined fontSize="small" />} color="59, 130, 246" />
-        <InfoRow label="Patient Name" value={patient.name} icon={<PersonOutlined fontSize="small" />} color="139, 92, 246" />
-        <InfoRow label="Age & Gender" value={`${patient.age} Y / ${patient.gender}`} icon={<CakeOutlined fontSize="small" />} color="236, 72, 153" />
-        <InfoRow label="Blood Type" value={patient.bloodType} icon={<BloodtypeOutlined fontSize="small" />} color="239, 68, 68" />
-        <InfoRow label="Contact Number" value={patient.contact} icon={<PhoneOutlined fontSize="small" />} color="16, 185, 129" />
+        <InfoRow label="Patient ID" value={patient.id} icon={<BadgeOutlined fontSize="small" />} />
+        <InfoRow label="Patient Name" value={patient.name} icon={<PersonOutlined fontSize="small" />} />
+        <InfoRow label="Age & Gender" value={`${patient.age} Y / ${patient.gender}`} icon={<CakeOutlined fontSize="small" />} />
+        <InfoRow label="Blood Type" value={patient.bloodType} icon={<BloodtypeOutlined fontSize="small" />} />
+        <InfoRow label="Contact Number" value={patient.contact} icon={<PhoneOutlined fontSize="small" />} />
       </Stack>
 
-      <Divider sx={{ my: 2, borderColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
+      <Divider sx={{ my: 2, borderColor: '#e2e8f0' }} />
       
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
         <VerifiedUserOutlinedIcon fontSize="small" color="error" />
@@ -67,7 +78,7 @@ export const PatientInfoPanel: React.FC<Props> = ({ patient, isDark }) => {
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
         {patient.allergies.length > 0 ? (
           patient.allergies.map((allergy, i) => (
-             <Chip key={i} label={allergy} size="small" color="error" variant="outlined" sx={{ borderRadius: 1 }} />
+             <Chip key={i} label={allergy} size="small" color="error" variant="outlined" sx={{ borderRadius: '6px' }} />
           ))
         ) : (
           <Typography variant="body2" color="text.secondary">No known allergies</Typography>

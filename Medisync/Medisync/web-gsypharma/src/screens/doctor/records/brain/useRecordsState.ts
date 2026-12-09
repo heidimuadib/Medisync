@@ -431,8 +431,7 @@ export const useRecordsState = () => {
 
   const handleSaveDraft = useCallback(async () => {
     setStatus('DRAFT');
-    console.log('Saved draft dynamically:', form);
-  }, [form]);
+  }, []);
 
   const handleComplete = useCallback(async () => {
     if (!selectedPatient?.id || selectedPatient.id === 'N/A') {
@@ -477,11 +476,10 @@ export const useRecordsState = () => {
         formData.append('attachments', file);
       });
 
-      const response = await api.post(`/doctor/patients/${selectedPatient.id}/medical-records`, formData, {
+      await api.post(`/doctor/patients/${selectedPatient.id}/medical-records`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
-      console.log('✅ Consultation completed successfully:', response.data);
       setStatus('COMPLETED');
       setLoading(false);
       refetchHistory(selectedPatient.id); // Force re-fetch after save

@@ -39,9 +39,9 @@ export interface DoctorAppointment {
 
 export const STATUS_UI_CONFIG: Record<AppointmentStatus, { label: string, color: string, bg: string, icon: React.ReactNode }> = {
   APPROVED: { label: 'Approved', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)', icon: React.createElement(Clock, { size: 14 }) },
-  PENDING: { label: 'Pending', color: '#94a3b8', bg: 'rgba(148,163,184,0.12)', icon: React.createElement(Clock, { size: 14 }) },
-  SCHEDULED: { label: 'Scheduled', color: '#6366f1', bg: 'rgba(99,102,241,0.12)', icon: React.createElement(Clock, { size: 14 }) },
-  RESCHEDULED: { label: 'Rescheduled', color: '#8b5cf6', bg: 'rgba(139,92,246,0.12)', icon: React.createElement(Clock, { size: 14 }) },
+  PENDING: { label: 'Pending', color: '#64748b', bg: 'rgba(100,116,139,0.12)', icon: React.createElement(Clock, { size: 14 }) },
+  SCHEDULED: { label: 'Scheduled', color: '#0f172a', bg: 'rgba(15,23,42,0.08)', icon: React.createElement(Clock, { size: 14 }) },
+  RESCHEDULED: { label: 'Rescheduled', color: '#475569', bg: 'rgba(71,85,105,0.12)', icon: React.createElement(Clock, { size: 14 }) },
   READY: { label: 'Ready', color: '#10b981', bg: 'rgba(16,185,129,0.12)', icon: React.createElement(CheckCircle, { size: 14 }) },
   IN_PROGRESS: { label: 'In Progress', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: React.createElement(PlayCircle, { size: 14 }) },
   SERVING: { label: 'Serving', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: React.createElement(PlayCircle, { size: 14 }) },

@@ -148,8 +148,9 @@ const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps> = ({
   return (
     <Stack spacing={2}>
       <FormControl fullWidth size="small">
-        <InputLabel>Province *</InputLabel>
+        <InputLabel id="province-label">Province *</InputLabel>
         <Select
+          labelId="province-label"
           value={selectedProvince}
           label="Province *"
           onChange={(e) => {
@@ -164,8 +165,9 @@ const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps> = ({
       </FormControl>
 
       <FormControl fullWidth size="small" disabled={!selectedProvince || loading.cities}>
-        <InputLabel>City / Municipality *</InputLabel>
+        <InputLabel id="city-label">City / Municipality *</InputLabel>
         <Select
+          labelId="city-label"
           value={selectedCity}
           label="City / Municipality *"
           onChange={(e) => {
@@ -178,8 +180,9 @@ const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps> = ({
       </FormControl>
 
       <FormControl fullWidth size="small" disabled={!selectedCity || loading.barangays}>
-        <InputLabel>Barangay *</InputLabel>
+        <InputLabel id="barangay-label">Barangay *</InputLabel>
         <Select
+          labelId="barangay-label"
           value={selectedBarangay}
           label="Barangay *"
           onChange={(e) => setSelectedBarangay(e.target.value)}

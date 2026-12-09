@@ -17,11 +17,10 @@ export interface Doctor {
   specialization: string;
   available: boolean;
   avatar: string;
-  rating: number;
-  reviews: number;
-  location: string;
-  nextSlot: string;
-  bio: string;
+  /** Only when the API returns one — never an invented fallback. */
+  location?: string;
+  /** Only when the API returns one — never an invented fallback. */
+  bio?: string;
 }
 
 export const STATUS_CONFIG: Record<string, { label: string, color: string, bg: string }> = {
@@ -32,130 +31,27 @@ export const STATUS_CONFIG: Record<string, { label: string, color: string, bg: s
   NO_SHOW: { label: 'No Show', color: '#64748b', bg: 'rgba(100,116,139,0.08)' },
 };
 
-export const MOCK_APPOINTMENTS: Appointment[] = [
-  {
-    id: '1',
-    doctorName: 'Dr. Sarah Wilson',
-    specialization: 'Cardiologist',
-    date: '2026-04-15',
-    time: '10:30 AM',
-    status: 'APPROVED',
-    reason: 'Regular heart checkup',
-    type: 'IN_PERSON'
-  },
-  {
-    id: '2',
-    doctorName: 'Dr. James Miller',
-    specialization: 'General Physician',
-    date: '2026-04-20',
-    time: '02:00 PM',
-    status: 'PENDING',
-    reason: 'Follow-up on blood results',
-    type: 'VIRTUAL'
-  },
-  {
-    id: '3',
-    doctorName: 'Dr. Michael Chen',
-    specialization: 'Dermatologist',
-    date: '2026-04-10',
-    time: '11:15 AM',
-    status: 'COMPLETED',
-    reason: 'Skin allergy consultation',
-    type: 'IN_PERSON'
-  },
-  {
-    id: '101',
-    doctorName: 'Dr. Sarah Wilson',
-    specialization: 'Cardiologist',
-    date: '2026-03-28',
-    time: '09:00 AM',
-    status: 'COMPLETED',
-    type: 'IN_PERSON'
-  },
-  {
-    id: '102',
-    doctorName: 'Dr. James Miller',
-    specialization: 'General Physician',
-    date: '2026-03-12',
-    time: '10:30 AM',
-    status: 'CANCELLED',
-    type: 'VIRTUAL'
-  }
-];
+/**
+ * Format an appointment date for display. Date-only values are parsed as
+ * local midnight so the day never shifts with the timezone; full ISO
+ * datetimes are parsed as-is. The time is shown only when the value
+ * actually carries one (a date-only value has no time to show).
+ */
+export const formatAppointmentDate = (dateStr: string) => {
+  const parsed = dateStr.includes('T') ? new Date(dateStr) : new Date(`${dateStr}T00:00:00`);
+  return parsed.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
 
-export const MOCK_DOCTORS: Doctor[] = [
-  { 
-    id: '1', 
-    name: 'Dr. Sarah Wilson', 
-    specialization: 'Cardiologist', 
-    available: true,
-    avatar: 'https://i.pravatar.cc/150?u=1',
-    rating: 4.9,
-    reviews: 174,
-    location: 'Main Medical Center, Wing A',
-    nextSlot: 'Today, 10:30 AM',
-    bio: 'Renowned cardiologist with 15+ years of experience in cardiovascular health and preventative medicine.'
-  },
-  { 
-    id: '2', 
-    name: 'Dr. James Miller', 
-    specialization: 'General Physician', 
-    available: true,
-    avatar: 'https://i.pravatar.cc/150?u=2',
-    rating: 4.7,
-    reviews: 89,
-    location: 'North Clinic, Room 204',
-    nextSlot: 'Tomorrow, 02:00 PM',
-    bio: 'Dedicated general practitioner focused on family medicine and holistic wellness.'
-  },
-  { 
-    id: '3', 
-    name: 'Dr. Michael Chen', 
-    specialization: 'Dermatologist', 
-    available: false,
-    avatar: 'https://i.pravatar.cc/150?u=3',
-    rating: 4.8,
-    reviews: 210,
-    location: 'GSY Pharma Specialized Center',
-    nextSlot: 'Mon, Apr 13',
-    bio: 'Expert in clinical dermatology and advanced skin treatments for all ages.'
-  },
-  { 
-    id: '4', 
-    name: 'Dr. Emily Brown', 
-    specialization: 'Neurologist', 
-    available: true,
-    avatar: 'https://i.pravatar.cc/150?u=4',
-    rating: 4.9,
-    reviews: 56,
-    location: 'Main Medical Center, Wing B',
-    nextSlot: 'Today, 04:30 PM',
-    bio: 'Board-certified neurologist specializing in headache disorders and neurodegenerative diseases.'
-  },
-  { 
-    id: '5', 
-    name: 'Dr. Robert Isaac', 
-    specialization: 'Pediatrician', 
-    available: true,
-    avatar: 'https://i.pravatar.cc/150?u=5',
-    rating: 4.9,
-    reviews: 312,
-    location: 'Kids Health Wing',
-    nextSlot: 'Today, 03:00 PM',
-    bio: 'Compassionate pediatrician focused on comprehensive child development and acute care.'
-  },
-  { 
-    id: '6', 
-    name: 'Dr. Sophia Lee', 
-    specialization: 'Cardiologist', 
-    available: true,
-    avatar: 'https://i.pravatar.cc/150?u=6',
-    rating: 4.8,
-    reviews: 167,
-    location: 'Cardio Suite 101',
-    nextSlot: 'Wed, Apr 15',
-    bio: 'Specializing in preventative cardiology and women heart health with a focus on non-invasive testing.'
-  },
-];
+export const formatAppointmentTime = (dateStr: string) => {
+  if (!dateStr.includes('T')) return '';
+  const parsed = new Date(dateStr);
+  if (parsed.getHours() === 0 && parsed.getMinutes() === 0) return '';
+  return parsed.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+};
 
 export const SPECIALTIES = ['All', 'Cardiologist', 'General Physician', 'Dermatologist', 'Neurologist', 'Pediatrician'];

@@ -55,13 +55,11 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
     selectConversation(null);
   }, [selectConversation]);
 
-  // Design tokens for glassmorphism
-  const glassStyle = {
-    background: 'rgba(12, 19, 45, 0.4)',
-    backdropFilter: 'blur(20px)',
-    WebkitBackdropFilter: 'blur(20px)',
-    border: '1px solid rgba(255, 255, 255, 0.08)',
-    boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+  // Plain white panel — the old glass style was a dark blurred card.
+  const panelStyle = {
+    background: '#ffffff',
+    border: '1px solid #e2e8f0',
+    boxShadow: 'none',
   };
 
   return (
@@ -72,10 +70,10 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
           display: 'flex',
           height: { xs: 'calc(100vh - 116px)', md: 'calc(100vh - 64px)' }, // Precise height to align with sidebar-bottom
           width: '100%',
-          borderRadius: 4,
+          borderRadius: '6px',
           overflow: 'hidden',
           position: 'relative',
-          ...glassStyle
+          ...panelStyle
         }}
       >
         {/* Sidebar: Conversation List */}
@@ -84,8 +82,8 @@ export const MessagingPage: React.FC<Props> = ({ userRole }) => {
             display: isMobile && mobileShowThread ? 'none' : 'flex',
             flexDirection: 'column',
             width: isMobile ? '100%' : 380,
-            borderRight: isMobile ? 'none' : '1px solid rgba(255,255,255,0.08)',
-            bgcolor: 'rgba(0,0,0,0.1)',
+            borderRight: isMobile ? 'none' : '1px solid #e2e8f0',
+            bgcolor: '#f8fafc',
             height: '100%',
             overflow: 'hidden'
           }}

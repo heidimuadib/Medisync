@@ -1,35 +1,32 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
 
 :root {
-  /* Color Palette - Deep Navy / Indigo with Blue Glow */
-  --bg-primary: #040914;
-  --bg-secondary: #0a1128;
-  --bg-glass: rgba(16, 26, 56, 0.4);
-  --bg-glass-hover: rgba(25, 38, 77, 0.6);
-  --bg-glass-card: rgba(12, 19, 45, 0.5);
-  
+  /* Color Palette — light only: white surface, navy text, GSY blue accent. (Spec §3) */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f8fafc;
+  --bg-wash: #eff6ff;
+
   --primary-accent: #3b82f6;
-  --primary-glow: rgba(59, 130, 246, 0.5);
-  --secondary-accent: #8b5cf6;
-  
-  --text-main: #ffffff;
-  --text-muted: #94a3b8;
-  
-  --border-glass: rgba(255, 255, 255, 0.08);
-  --border-glass-glow: rgba(59, 130, 246, 0.3);
-  
+
+  --text-main: #0f172a;
+  --text-muted: #475569;
+
+  --border: #e2e8f0;
+  --border-accent: #3b82f6;
+
   /* Typography */
   --font-heading: 'Outfit', sans-serif;
   --font-body: 'Inter', sans-serif;
-  
-  /* Utilities */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 32px;
-  
-  --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.4);
+
+  /* Utilities — sharp clinical corners, 4–6px */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+
+  --shadow: none;
 }
 
 * {
@@ -54,9 +51,6 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
-  background-image: 
-    radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-    radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.15) 0%, transparent 50%);
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -68,21 +62,14 @@ h1, h2, h3, h4, h5, h6 {
 a {
   color: var(--text-main);
   text-decoration: none;
-  transition: all 0.3s ease;
+  transition: color 0.2s ease;
 }
 
-/* Glassmorphism Utilities */
-.glass-panel {
-  background: var(--bg-glass-card);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-glass);
-}
-
-.glow-text {
-  text-shadow: 0 0 20px var(--primary-glow);
+/* Visible keyboard focus everywhere (spec §3). Never remove the outline
+   without putting this ring in its place. */
+:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
 }
 
 /* Layout Utilities */
@@ -96,7 +83,8 @@ a {
   padding: 80px 0;
 }
 
-/* Animations */
+/* Animations — one short fade for content appearing after a change only.
+   No loops. Disabled entirely under prefers-reduced-motion. */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
@@ -104,4 +92,11 @@ a {
 
 .animate-fade-in {
   animation: fadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

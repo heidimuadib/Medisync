@@ -7,59 +7,61 @@ interface NextQueuePanelProps {
   nextItems: QueueItem[];
 }
 
+/** Plain Next list (spec §4.4): white surface, navy type, no tint, no glass. */
 export const NextQueuePanel: React.FC<NextQueuePanelProps> = ({ nextItems }) => {
   return (
     <Box
       sx={{
-        bgcolor: 'rgba(59, 130, 246, 0.05)',
-        border: '1px solid rgba(59, 130, 246, 0.2)',
-        borderRadius: 4,
+        bgcolor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: 1,
         p: 4,
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-      }}>
-      <Typography
-        variant="h5"
-        sx={{
-          color: '#3b82f6',
-          fontWeight: 800,
-          letterSpacing: 2,
-          mb: 4,
-          textTransform: 'uppercase',
-          flexShrink: 0
-        }}>
-        Preparing Next
+      }}
+    >
+      <Typography variant="h5" sx={{ color: '#0f172a', fontWeight: 700, mb: 4, flexShrink: 0 }}>
+        Next
       </Typography>
 
       <Box sx={{ flex: 1, overflow: 'hidden' }}>
         <Stack spacing={3} sx={{ height: '100%' }}>
           {nextItems.length > 0 ? (
-            nextItems.map((item, _index) => (
+            nextItems.map((item) => (
               <Box
                 key={item.id}
                 sx={{
-                  bgcolor: 'rgba(0, 0, 0, 0.4)',
-                  border: '1px solid rgba(255, 255, 255, 0.05)',
-                  borderRadius: 2,
+                  bgcolor: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 1,
                   p: 3,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                }}>
+                }}
+              >
                 <Box>
-                  <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+                  <Typography variant="overline" sx={{ color: '#475569', fontWeight: 700 }}>
                     Queue Number
                   </Typography>
-                  <Typography variant="h3" sx={{ color: '#fff', fontWeight: 800, fontFamily: '"Outfit", sans-serif' }}>
+                  <Typography
+                    variant="h3"
+                    sx={{
+                      color: '#0f172a',
+                      fontWeight: 700,
+                      fontFamily: '"Outfit", sans-serif',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {item.queueNumber}
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: 'right' }}>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  <Typography variant="body2" sx={{ color: '#475569' }}>
                     Doctor
                   </Typography>
-                  <Typography variant="h6" sx={{ color: '#e2e8f0', fontWeight: 600 }}>
+                  <Typography variant="h6" sx={{ color: '#0f172a', fontWeight: 600 }}>
                     {item.doctorName || 'General'}
                   </Typography>
                 </Box>
@@ -67,7 +69,7 @@ export const NextQueuePanel: React.FC<NextQueuePanelProps> = ({ nextItems }) => 
             ))
           ) : (
             <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Typography variant="body1" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+              <Typography variant="body1" sx={{ color: '#475569' }}>
                 No patients waiting.
               </Typography>
             </Box>

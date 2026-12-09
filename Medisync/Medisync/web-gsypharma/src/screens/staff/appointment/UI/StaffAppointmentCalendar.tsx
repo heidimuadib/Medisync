@@ -1,10 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Box, Typography, Stack, IconButton, alpha, useTheme, Avatar } from '@mui/material';
+import { Box, Typography, Stack, IconButton } from '@mui/material';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { MONTH_NAMES } from '../brain/appointmentTypes';
 import type { Appointment } from '../brain/appointmentTypes';
-import { STATUS_CONFIG } from './StaffAppointmentStyles';
 import { StaffAppointmentMultiModal } from './StaffAppointmentMultiModal';
+
+/**
+ * Appointment calendar — same function as before (spec §4.17): month
+ * grid, day counts, one appointment opens its detail, several open the
+ * day list. Plain white, no hover lift, no status colours — the bars
+ * under a day only show how many appointments it has.
+ */
 
 interface Props {
   calMonth: number;
@@ -13,16 +19,13 @@ interface Props {
   setCalYear: (y: number) => void;
   appointments: Appointment[];
   onOpenDetail: (apt: Appointment) => void;
-  glassCard: any;
-  subtle: (o: number) => string;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const StaffAppointmentCalendar: React.FC<Props> = ({
-  calMonth, setCalMonth, calYear, setCalYear, appointments, onOpenDetail, glassCard, subtle
+  calMonth, setCalMonth, calYear, setCalYear, appointments, onOpenDetail
 }) => {
-  const theme = useTheme();
   const [selectedDayForMulti, setSelectedDayForMulti] = useState<number | null>(null);
 
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
@@ -55,28 +58,30 @@ export const StaffAppointmentCalendar: React.FC<Props> = ({
   const now = new Date();
 
   return (
-    <Box sx={{ ...glassCard, p: 3 }}>
+    <Box sx={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', p: 3 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <IconButton
           size="small"
+          aria-label="Previous month"
           onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else setCalMonth(calMonth - 1); }}
-          sx={{ bgcolor: subtle(0.04) }}>
+          sx={{ bgcolor: '#f8fafc' }}>
           <ChevronLeft size={18} />
         </IconButton>
-        <Typography variant="h5" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif' }}>
+        <Typography variant="h5" sx={{ fontWeight: 800 }}>
           {MONTH_NAMES[calMonth]} {calYear}
         </Typography>
         <IconButton
           size="small"
+          aria-label="Next month"
           onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else setCalMonth(calMonth + 1); }}
-          sx={{ bgcolor: subtle(0.04) }}>
+          sx={{ bgcolor: '#f8fafc' }}>
           <ChevronRight size={18} />
         </IconButton>
       </Stack>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1, mb: 1 }}>
         {WEEKDAYS.map(w => (
-          <Typography key={w} align="center" variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', py: 0.5, letterSpacing: 1 }}>
+          <Typography key={w} align="center" variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', py: 0.5 }}>
             {w}
           </Typography>
         ))}
@@ -92,23 +97,26 @@ export const StaffAppointmentCalendar: React.FC<Props> = ({
           return (
             <Box
               key={d}
+              role="button"
+              tabIndex={dayAppts.length > 0 ? 0 : -1}
+              aria-label={`${d} ${MONTH_NAMES[calMonth]}${dayAppts.length > 0 ? `, ${dayAppts.length} appointment${dayAppts.length === 1 ? '' : 's'}` : ''}`}
               onClick={() => handleDayClick(d)}
+              onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && dayAppts.length > 0) { e.preventDefault(); handleDayClick(d); } }}
               sx={{
-                minHeight: 110, p: 1.5, cursor: 'pointer', borderRadius: 4,
-                bgcolor: isToday ? subtle(0.1) : subtle(0.02),
-                border: isToday ? '2px solid #3b82f6' : `1px solid ${subtle(0.05)}`,
-                transition: 'all 0.2s',
+                minHeight: 110, p: 1.5, cursor: dayAppts.length > 0 ? 'pointer' : 'default', borderRadius: '6px',
+                bgcolor: isToday ? '#eff6ff' : '#f8fafc',
+                border: isToday ? '2px solid #3b82f6' : '1px solid #e2e8f0',
                 display: 'flex', flexDirection: 'column',
-                '&:hover': { bgcolor: subtle(0.08), transform: 'translateY(-2px)' }
+                '&:hover': dayAppts.length > 0 ? { bgcolor: '#eff6ff' } : {},
               }}>
-              <Typography sx={{ fontWeight: isToday ? 900 : 700, fontSize: '0.9rem', color: isToday ? '#3b82f6' : 'text.primary', mb: 1 }}>
+              <Typography sx={{ fontWeight: isToday ? 800 : 700, fontSize: '0.9rem', color: isToday ? '#3b82f6' : 'text.primary', mb: 1 }}>
                 {d}
               </Typography>
               {dayAppts.length > 0 && (
                 <Stack spacing={0.6} sx={{ mt: 'auto' }}>
                   <Stack direction="row" spacing={0.5}>
                     {dayAppts.slice(0, 3).map(a => (
-                      <Box key={a.id} sx={{ flex: 1, height: 4, borderRadius: 1, bgcolor: STATUS_CONFIG[a.status?.toUpperCase()]?.color || '#3b82f6' }} />
+                      <Box key={a.id} sx={{ flex: 1, height: 4, borderRadius: 1, bgcolor: '#3b82f6' }} />
                     ))}
                   </Stack>
                   <Typography sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 800 }}>
@@ -121,7 +129,7 @@ export const StaffAppointmentCalendar: React.FC<Props> = ({
         })}
       </Box>
 
-      <StaffAppointmentMultiModal 
+      <StaffAppointmentMultiModal
         open={Boolean(selectedDayForMulti)}
         onClose={() => setSelectedDayForMulti(null)}
         appointments={selectedDayForMulti ? calendarData[selectedDayForMulti] : []}

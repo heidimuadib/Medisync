@@ -7,9 +7,15 @@
   font-weight: 500;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  outline: none;
-  border: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  border: 1px solid transparent;
+}
+
+/* Visible keyboard focus — the ring, in the palette, instantly (spec §3).
+   Never remove the outline without this in its place. */
+.btn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
 }
 
 /* Sizes */
@@ -33,43 +39,41 @@
   width: 100%;
 }
 
-/* Variants */
+/* Variants — solid only, no hover lift. */
 .btn-primary {
-  background: linear-gradient(135deg, var(--primary-accent), #2563eb);
-  color: white;
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+  background-color: #3b82f6;
+  color: #ffffff;
 }
 
 .btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+  background-color: #2563eb;
 }
 
-.btn-primary:active {
-  transform: translateY(0);
+.btn-secondary {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #e2e8f0;
 }
 
-.btn-glass {
-  background: var(--bg-glass);
-  color: white;
-  border: 1px solid var(--border-glass);
-  backdrop-filter: blur(12px);
-}
-
-.btn-glass:hover {
-  background: var(--bg-glass-hover);
-  border-color: var(--border-glass-glow);
-  box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
-  transform: translateY(-2px);
+.btn-secondary:hover {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
 }
 
 .btn-outline {
-  background: transparent;
-  color: white;
-  border: 1px solid var(--border-glass);
+  background-color: transparent;
+  color: #0f172a;
+  border-color: #e2e8f0;
 }
 
 .btn-outline:hover {
-  border-color: var(--primary-accent);
-  background: rgba(59, 130, 246, 0.1);
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+    animation: none;
+  }
 }

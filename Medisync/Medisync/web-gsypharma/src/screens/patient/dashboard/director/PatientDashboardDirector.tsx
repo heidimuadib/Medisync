@@ -1,21 +1,17 @@
 import React from 'react';
-import { Box, Typography, Stack, useTheme } from '@mui/material';
+import { Box, Typography, Stack, Button } from '@mui/material';
 
 // Brain
 import { usePatientDashboardState } from '../brain/usePatientDashboardState';
 
 // UI
 import {
-  WelcomeHero,
-  QueueStatusPanel,
-  UpcomingAppointmentCard,
+  GreetingBar,
+  NextAppointmentRow,
 } from '../UI/DashboardComponents';
-import { HealthTipsCard } from '../UI/HealthTipsCard';
+import { QueueTicket } from '../../../landing/QueueTicket';
 
 export const PatientDashboardDirector: React.FC = () => {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-
   const state = usePatientDashboardState();
 
   const actions = {
@@ -33,49 +29,51 @@ export const PatientDashboardDirector: React.FC = () => {
       minHeight: '100vh',
       display: 'flex',
       flexDirection: 'column',
-      position: 'relative',
-      overflowX: 'hidden',
       boxSizing: 'border-box'
     }}>
-      {/* Ambient glowing background for premium dark mode */}
-      {isDark && (
-        <>
-          <Box sx={{ position: 'fixed', top: '-10%', left: '-10%', width: '60%', height: '60%', background: 'radial-gradient(circle, rgba(59,130,246,0.05) 0%, transparent 60%)', pointerEvents: 'none', zIndex: -1 }} />
-          <Box sx={{ position: 'fixed', bottom: '-10%', right: '-10%', width: '50%', height: '50%', background: 'radial-gradient(circle, rgba(16,185,129,0.05) 0%, transparent 60%)', pointerEvents: 'none', zIndex: -1 }} />
-        </>
-      )}
-
       <Box sx={{ maxWidth: 1300, mx: 'auto', width: '100%' }}>
-        {/* 1. Welcome Hero */}
-        <WelcomeHero
+        <GreetingBar
           user={state.user}
           greeting={state.greeting}
           currentDate={state.currentDate}
-          isDark={isDark}
           onNotificationsClick={actions.handleNotifications}
           notifications={state.messages}
         />
 
-        {/* 2. Health Tips */}
-        <HealthTipsCard isDark={isDark} />
+        <Stack sx={{ gap: 3, width: '100%' }}>
 
-        {/* 3. Dashboard Items (Single Column Flow matching Mobile) */}
-        <Stack sx={{ gap: 4, width: '100%' }}>
-
-          {/* Live Queue Box */}
+          {/* Live Queue — the shared ticket (spec §5) */}
           <Box>
-            <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-              CURRENT QUEUE STATUS
+            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', mb: 1.5 }}>
+              Queue status
             </Typography>
-            <QueueStatusPanel queue={state.queue} isDark={isDark} actions={actions} />
+            <QueueTicket />
+            <Button
+              variant="contained"
+              onClick={actions.handleJoinQueue}
+              sx={{
+                mt: 2,
+                py: 1.5,
+                px: 4,
+                borderRadius: '6px',
+                textTransform: 'none',
+                fontWeight: 700,
+                fontSize: 16,
+                bgcolor: '#3b82f6',
+                '&:hover': { bgcolor: '#2563eb' },
+                boxShadow: 'none'
+              }}
+            >
+              {state.queue?.active ? 'View Ticket' : 'Join Queue'}
+            </Button>
           </Box>
 
-          {/* Upcoming Appointment */}
+          {/* Next Appointment — a plain list row, no status pill */}
           <Box>
-            <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-              UPCOMING APPOINTMENTS
+            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', mb: 1.5 }}>
+              Next appointment
             </Typography>
-            <UpcomingAppointmentCard appointment={state.nextAppointment} isDark={isDark} actions={actions} />
+            <NextAppointmentRow appointment={state.nextAppointment} actions={actions} />
           </Box>
 
         </Stack>

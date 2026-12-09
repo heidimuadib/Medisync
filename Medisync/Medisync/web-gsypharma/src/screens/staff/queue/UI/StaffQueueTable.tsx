@@ -1,11 +1,18 @@
 import React from 'react';
 import {
   Box, TextField, TableContainer, Table,
-  TableHead, TableRow, TableCell, TableBody, Chip, Stack, Button, IconButton, CircularProgress
+  TableHead, TableRow, TableCell, TableBody, Stack, Button, IconButton, CircularProgress
 } from '@mui/material';
 import { SkipForward, Trash2, Mic, RotateCcw } from 'lucide-react';
 import type { QueueEntry } from '../brain/queueTypes';
-import { getStatusStyle } from '../brain/queueTypes';
+
+/**
+ * Staff queue table (spec §4.16). The table stays a table, with the same
+ * columns in the same order and the same row actions in the same order
+ * calling the same handlers. Status is plain text, not a glowing chip.
+ * The icon-only Skip / Remove actions are now labelled buttons, so they
+ * are reachable and named keyboard-only.
+ */
 
 interface StaffQueueTableProps {
   queue: QueueEntry[];
@@ -18,20 +25,25 @@ interface StaffQueueTableProps {
   setSelectedEntryId: (id: string | null) => void;
   handleAction: (id: string, action: string) => void;
   actionLoadingId: string | null;
-  glassCard: any;
-  subtle: (opacity: number) => string;
-  isDark: boolean;
 }
+
+const plainCard = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+} as const;
 
 export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
   filteredQueue, search, setSearch, statusFilter, setStatusFilter,
-  selectedEntryId, setSelectedEntryId, handleAction, actionLoadingId, glassCard, subtle, isDark
+  selectedEntryId, setSelectedEntryId, handleAction, actionLoadingId
 }) => {
   return (
     <Box>
       {/* Search / Filter Bar */}
-      <Box sx={{ ...glassCard, p: 2.5, mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+      <Box sx={{ ...plainCard, p: 2.5, mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
         <TextField
+          label="Search by name or number"
           placeholder="Search by name or number..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -39,11 +51,7 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
           sx={{
             flexGrow: 1, minWidth: 200,
             '& .MuiOutlinedInput-root': {
-              bgcolor: subtle(0.02),
-              borderRadius: 2.5,
-              '& fieldset': { borderColor: subtle(0.06) },
-              '&:hover fieldset': { borderColor: 'rgba(59,130,246,0.2)' },
-              '&.Mui-focused fieldset': { borderColor: 'rgba(59,130,246,0.4)', boxShadow: '0 0 0 3px rgba(59,130,246,0.08)' },
+              borderRadius: '6px',
             }
           }}
         />
@@ -59,20 +67,13 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
               variant={statusFilter === tab.value ? 'contained' : 'outlined'}
               size="small"
               sx={{
-                borderRadius: 2.5,
+                borderRadius: '6px',
                 textTransform: 'none',
                 fontWeight: 700,
                 fontSize: '0.75rem',
                 minWidth: 110,
                 px: 2,
                 py: 1,
-                border: statusFilter === tab.value ? 'none' : `1px solid ${subtle(0.1)}`,
-                bgcolor: statusFilter === tab.value ? 'primary.main' : subtle(0.02),
-                color: statusFilter === tab.value ? 'white' : 'text.secondary',
-                '&:hover': {
-                  bgcolor: statusFilter === tab.value ? 'primary.dark' : subtle(0.05),
-                  borderColor: 'primary.main',
-                }
               }}
             >
               {tab.label}
@@ -82,7 +83,7 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
       </Box>
 
       {/* Queue Table */}
-      <Box sx={{ ...glassCard, overflow: 'hidden' }}>
+      <Box sx={{ ...plainCard, overflow: 'hidden' }}>
         <TableContainer sx={{ maxHeight: 560 }}>
           <Table stickyHeader>
             <TableHead>
@@ -92,14 +93,11 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                     key={h}
                     align={i === 4 ? 'right' : 'left'}
                     sx={{
-                      bgcolor: isDark ? '#1e293b' : 'rgba(255,255,255,0.6)',
-                      backdropFilter: isDark ? 'none' : 'blur(12px)',
-                      borderBottom: `2px solid ${isDark ? subtle(0.08) : 'rgba(148,163,184,0.15)'}`,
+                      bgcolor: '#ffffff',
+                      borderBottom: '2px solid #e2e8f0',
                       color: 'text.primary',
                       fontWeight: 700,
-                      fontSize: '0.7rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: 1,
+                      fontSize: '0.875rem',
                       py: 1.5,
                     }}>
                     {h}
@@ -109,22 +107,19 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
             </TableHead>
             <TableBody>
               {filteredQueue.map((entry) => {
-                const s = getStatusStyle(entry.status);
                 return (
                   <TableRow
                     key={entry.id}
                     onClick={() => setSelectedEntryId(entry.id)}
                     sx={{
                       cursor: 'pointer',
-                      bgcolor: selectedEntryId === entry.id ? 'rgba(59,130,246,0.06)' : 'transparent',
-                      transition: 'all 0.2s ease',
-                      '& td': { borderBottom: `1px solid ${subtle(0.03)}`, py: 1.8 },
+                      bgcolor: selectedEntryId === entry.id ? '#eff6ff' : 'transparent',
+                      '& td': { borderBottom: '1px solid #e2e8f0', py: 1.8 },
                       '&:hover': {
-                        bgcolor: subtle(0.02),
-                        '& td:first-of-type': { color: 'primary.main' },
+                        bgcolor: '#f8fafc',
                       },
                     }}>
-                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary', fontFamily: '"Outfit", sans-serif' }}>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
                       #{entry.queueNumber}
                     </TableCell>
                     <TableCell sx={{ fontWeight: 600, color: 'text.primary' }}>
@@ -133,21 +128,8 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                     <TableCell sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
                       {entry.doctor?.lastName ? `Dr. ${entry.doctor.lastName}` : '—'}
                     </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={entry.status}
-                        size="small"
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: '0.65rem',
-                          letterSpacing: 0.5,
-                          color: s.color,
-                          bgcolor: s.bg,
-                          border: `1px solid ${s.color}30`,
-                          boxShadow: `0 0 8px ${s.glow}`,
-                          backdropFilter: 'blur(4px)',
-                        }}
-                      />
+                    <TableCell sx={{ color: 'text.primary', fontSize: '0.85rem' }}>
+                      {entry.status}
                     </TableCell>
                     <TableCell align="right">
                       <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end', minHeight: 40, alignItems: 'center' }}>
@@ -160,21 +142,23 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                                 <Button
                                   size="small" variant="outlined" color="primary"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-arrived'); }}
-                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: '6px' }}>
                                   Arrive
                                 </Button>
                                 <IconButton
                                   size="small"
+                                  aria-label="Skip patient"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'skip'); }}
-                                  sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.08)' } }}
-                                  title="Skip Patient">
+                                  sx={{ color: '#f59e0b' }}
+                                >
                                   <SkipForward size={14} />
                                 </IconButton>
                                 <IconButton
                                   size="small"
+                                  aria-label="Remove from queue"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                                  sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                                  title="Remove from Queue">
+                                  sx={{ color: '#ef4444' }}
+                                >
                                   <Trash2 size={14} />
                                 </IconButton>
                               </>
@@ -182,36 +166,38 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                             {entry.status === 'ARRIVED' && (
                               <>
                                 <Button
-                                  size="small" variant="contained" color="secondary"
+                                  size="small" variant="contained" color="primary"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'call'); }}
                                   startIcon={<Mic size={12} />}
-                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: '6px' }}>
                                   Call
                                 </Button>
                                 <IconButton
                                   size="small"
+                                  aria-label="Skip patient"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'skip'); }}
-                                  sx={{ color: '#f59e0b', '&:hover': { bgcolor: 'rgba(245,158,11,0.08)' } }}
-                                  title="Skip Patient">
+                                  sx={{ color: '#f59e0b' }}
+                                >
                                   <SkipForward size={14} />
                                 </IconButton>
                                 <IconButton
                                   size="small"
+                                  aria-label="Remove from queue"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                                  sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                                  title="Remove from Queue">
+                                  sx={{ color: '#ef4444' }}
+                                >
                                   <Trash2 size={14} />
                                 </IconButton>
                               </>
                             )}
                             {entry.status === 'CALLING' && (
                               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-                                <Chip label="Calling..." size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: '0.65rem' }} />
+                                <Box component="span" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'text.secondary' }}>Calling…</Box>
                                 <Button
-                                  size="small" variant="outlined" color="secondary"
+                                  size="small" variant="outlined" color="primary"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'call'); }}
                                   startIcon={<RotateCcw size={12} />}
-                                  sx={{ fontSize: '0.65rem', py: 0.2, borderRadius: 2, minWidth: 'auto', px: 1 }}>
+                                  sx={{ fontSize: '0.65rem', py: 0.2, borderRadius: '6px', minWidth: 'auto', px: 1 }}>
                                   Recall
                                 </Button>
                               </Stack>
@@ -219,33 +205,26 @@ export const StaffQueueTable: React.FC<StaffQueueTableProps> = ({
                             {entry.status === 'SKIPPED' && (
                               <>
                                 <Button
-                                  size="small" variant="outlined" color="secondary"
+                                  size="small" variant="outlined" color="primary"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'rejoin'); }}
                                   startIcon={<RotateCcw size={12} />}
-                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: 2 }}>
+                                  sx={{ fontSize: '0.7rem', py: 0.5, borderRadius: '6px' }}>
                                   Rejoin
                                 </Button>
                                 <IconButton
                                   size="small"
+                                  aria-label="Remove from queue"
                                   onClick={(e) => { e.stopPropagation(); handleAction(entry.id, 'mark-no-show'); }}
-                                  sx={{ color: '#ef4444', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
-                                  title="Remove from Queue">
+                                  sx={{ color: '#ef4444' }}
+                                >
                                   <Trash2 size={14} />
                                 </IconButton>
                               </>
                             )}
                             {(entry.status === 'DONE' || entry.status === 'SERVING') && (
-                              <Chip
-                                label={entry.status === 'DONE' ? 'Completed' : 'In Consultation'}
-                                size="small"
-                                sx={{
-                                  fontWeight: 700,
-                                  fontSize: '0.65rem',
-                                  bgcolor: entry.status === 'DONE' ? 'rgba(16,185,129,0.1)' : 'rgba(59,130,246,0.1)',
-                                  color: entry.status === 'DONE' ? '#10b981' : '#3b82f6',
-                                  border: '1px solid rgba(16,185,129,0.2)'
-                                }}
-                              />
+                              <Box component="span" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'text.secondary' }}>
+                                {entry.status === 'DONE' ? 'Completed' : 'In Consultation'}
+                              </Box>
                             )}
                           </>
                         )}

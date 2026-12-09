@@ -1,11 +1,18 @@
-import React, { lazy, Suspense, useMemo } from 'react';
-import { Box, Button, useTheme, Typography, CircularProgress, Skeleton, Stack, Snackbar, Alert } from '@mui/material';
+import React, { lazy, Suspense } from 'react';
+import { Box, Button, useTheme, Typography, CircularProgress, Snackbar, Alert } from '@mui/material';
 import { SaveOutlined, CheckCircleOutlined, AssignmentOutlined, AddCircleOutlined } from '@mui/icons-material';
 import { useRecordsState } from './brain/useRecordsState';
 import { HeaderSection } from './UI/HeaderSection';
 import { PatientSelector } from './UI/PatientSelector';
-import { getGlassStyle, getPanelStyle } from './UI/glassStyles';
-import { ModernBackground } from './UI/ModernBackground';
+
+// Plain white surfaces (spec §3).
+const surfaceSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+} as const;
+const panelSx = { ...surfaceSx, padding: 3, position: 'relative' as const, overflow: 'hidden' as const };
 
 /**
  * DoctorRecordsScreen — Performance-Optimized v2
@@ -26,35 +33,38 @@ const HistoryAccordion = lazy(() =>
   import('./UI/HistoryAccordion').then(m => ({ default: m.HistoryAccordion }))
 );
 
-// Lightweight loading fallback (no spinner — just a skeleton pulse)
+// Lightweight loading fallback — plain text.
 const SectionLoader: React.FC = () => (
-  <Box sx={{ 
-    p: 4, 
-    display: 'flex', 
-    alignItems: 'center', 
+  <Box sx={{
+    p: 4,
+    display: 'flex',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
     minHeight: 200,
-    borderRadius: 4,
-    bgcolor: 'rgba(255,255,255,0.02)',
+    borderRadius: '6px',
+    bgcolor: '#ffffff',
+    border: '1px solid #e2e8f0',
   }}>
-    <CircularProgress size={28} sx={{ opacity: 0.4 }} />
+    <CircularProgress size={28} />
+    <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+      Loading…
+    </Typography>
   </Box>
 );
 
-const HistorySkeleton: React.FC = () => (
-  <Stack spacing={3}>
-    <Skeleton variant="rectangular" height={80} sx={{ borderRadius: 4, opacity: 0.1 }} />
-    <Skeleton variant="rectangular" height={120} sx={{ borderRadius: 4, opacity: 0.1 }} />
-    <Skeleton variant="rectangular" height={120} sx={{ borderRadius: 4, opacity: 0.1 }} />
-    <Skeleton variant="rectangular" height={120} sx={{ borderRadius: 4, opacity: 0.1 }} />
-  </Stack>
+const HistoryLoading: React.FC = () => (
+  <Box sx={{ p: 4, display: 'flex', alignItems: 'center', gap: 2, borderRadius: '6px', bgcolor: '#ffffff', border: '1px solid #e2e8f0' }}>
+    <CircularProgress size={28} />
+    <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+      Loading history…
+    </Typography>
+  </Box>
 );
 
 export const DoctorRecordsScreen: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const glassStyle = useMemo(() => getGlassStyle(isDark), [isDark]);
-  const panelStyle = useMemo(() => getPanelStyle(isDark), [isDark]);
   
   const { 
     patients,
@@ -86,16 +96,17 @@ export const DoctorRecordsScreen: React.FC = () => {
 
   if (error) {
      return (
-        <Box sx={{ p: 4, height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: isDark ? '#0f172a' : '#f8fafc' }}>
-           <Box sx={{ 
-             p: 4, 
-             borderRadius: 4, 
-             bgcolor: '#ef4444', 
-             color: '#fff', 
-             fontWeight: 700, 
+        <Box sx={{ p: 4, height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#f8fafc' }}>
+           <Box sx={{
+             p: 4,
+             borderRadius: '6px',
+             bgcolor: '#ffffff',
+             border: '1px solid #ef4444',
+             color: '#0f172a',
+             fontWeight: 700,
              maxWidth: 500,
              textAlign: 'center',
-             boxShadow: '0 10px 30px rgba(239, 68, 68, 0.3)'
+             boxShadow: 'none'
            }}>
              <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>Error</Typography>
              <Typography variant="body2">{error}</Typography>
@@ -112,11 +123,9 @@ export const DoctorRecordsScreen: React.FC = () => {
       flex: 1,
       minHeight: 0,
       overflow: 'hidden',
-      color: isDark ? '#f1f5f9' : '#0f172a',
+      color: '#0f172a',
       boxSizing: 'border-box',
     }}>
-      <ModernBackground />
-
       {/* Header — compact, non-scrolling */}
       <Box sx={{ flexShrink: 0 }}>
         <HeaderSection 
@@ -165,12 +174,12 @@ export const DoctorRecordsScreen: React.FC = () => {
           pr: 1,
           minHeight: 0, // Critical: enables scroll containment
           '&::-webkit-scrollbar': { width: 6 },
-          '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.1)', borderRadius: 10 }
+          '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(15,23,42,0.1)', borderRadius: 10 }
         }}>
           
           {patients.length === 0 ? (
-             <Box sx={{ ...panelStyle, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', p: 6 }}>
-                <Box sx={{ width: 80, height: 80, borderRadius: '50%', bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)', display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 3 }}>
+             <Box sx={{ ...panelSx, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', p: 6 }}>
+                <Box sx={{ width: 80, height: 80, borderRadius: '50%', bgcolor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 3 }}>
                    <AssignmentOutlined sx={{ fontSize: 40, color: 'text.secondary', opacity: 0.5 }} />
                 </Box>
                 <Typography variant="h5" sx={{ fontWeight: 800, mb: 1, fontFamily: '"Outfit", sans-serif' }}>No Patient Records Found</Typography>
@@ -188,14 +197,14 @@ export const DoctorRecordsScreen: React.FC = () => {
                           color="primary" 
                           startIcon={<AddCircleOutlined />}
                           onClick={onStartNewThread}
-                          sx={{ fontWeight: 800, borderRadius: 2 }}
+                          sx={{ fontWeight: 800, borderRadius: '6px' }}
                         >
                           Start New Medical Thread
                         </Button>
                      </Box>
                      
                      {historyLoading ? (
-                       <HistorySkeleton />
+                       <HistoryLoading />
                      ) : (
                        <Suspense fallback={<SectionLoader />}>
                          <HistoryAccordion 
@@ -223,14 +232,14 @@ export const DoctorRecordsScreen: React.FC = () => {
                            variant="outlined" 
                            color="error" 
                            onClick={() => setActiveSession(false)}
-                           sx={{ fontWeight: 800, borderRadius: 2 }}
+                           sx={{ fontWeight: 800, borderRadius: '6px' }}
                          >
                            Exit Session
                          </Button>
                       </Box>
                       
                       {historyLoading ? (
-                        <HistorySkeleton />
+                        <HistoryLoading />
                       ) : (
                         <Suspense fallback={<SectionLoader />}>
                           <ConsultationSheet 
@@ -245,35 +254,34 @@ export const DoctorRecordsScreen: React.FC = () => {
                       )}
                       
                       {/* Action Footer */}
-                      <Box sx={{ 
-                        ...glassStyle, 
-                        mt: 3, 
-                        p: 3, 
-                        display: 'flex', 
-                        justifyContent: 'flex-end', 
-                        gap: 2, 
+                      <Box sx={{
+                        ...surfaceSx,
+                        mt: 3,
+                        p: 3,
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        gap: 2,
                         mb: 4,
                         position: 'sticky',
                         bottom: 0,
                         zIndex: 10,
-                        backdropFilter: 'blur(20px)',
                       }}>
-                        <Button 
-                          variant="outlined" 
-                          color="inherit" 
+                        <Button
+                          variant="outlined"
+                          color="inherit"
                           onClick={handleSaveDraft}
                           startIcon={<SaveOutlined />}
-                          sx={{ fontWeight: 700, borderRadius: 2, px: 3 }}
+                          sx={{ fontWeight: 700, borderRadius: '6px', px: 3 }}
                         >
                           Save Draft
                         </Button>
-                        <Button 
+                        <Button
                           size="large"
-                          variant="contained" 
-                          color="primary" 
+                          variant="contained"
+                          color="primary"
                           onClick={handleComplete}
                           startIcon={<CheckCircleOutlined />}
-                          sx={{ fontWeight: 700, borderRadius: 2, px: 6 }}
+                          sx={{ fontWeight: 700, borderRadius: '6px', px: 6 }}
                         >
                           Complete Consultation
                         </Button>
@@ -286,8 +294,8 @@ export const DoctorRecordsScreen: React.FC = () => {
                       top: 0,
                       display: { xs: 'none', lg: 'block' },
                     }}>
-                       <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 2, textTransform: 'uppercase', letterSpacing: 1.2, color: 'primary.main' }}>
-                         Case History
+                       <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 2, color: 'text.secondary' }}>
+                         Case history
                        </Typography>
                        <Suspense fallback={<SectionLoader />}>
                          <HistoryAccordion 
@@ -298,7 +306,7 @@ export const DoctorRecordsScreen: React.FC = () => {
                          />
                        </Suspense>
                        {form.caseId === null && (
-                         <Box sx={{ ...panelStyle, p: 3, textAlign: 'center' }}>
+                         <Box sx={{ ...panelSx, p: 3, textAlign: 'center' }}>
                             <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic' }}>
                               New Thread: No past visits to show for this session.
                             </Typography>
@@ -323,10 +331,10 @@ export const DoctorRecordsScreen: React.FC = () => {
           onClose={() => setToast(prev => prev ? { ...prev, open: false } : null)} 
           severity={toast?.severity || 'success'} 
           variant="filled"
-          sx={{ 
+          sx={{
             width: '100%',
-            borderRadius: 3,
-            boxShadow: isDark ? '0 8px 32px rgba(0,0,0,0.4)' : '0 8px 32px rgba(0,0,0,0.1)',
+            borderRadius: '6px',
+            boxShadow: 'none',
             fontWeight: 800,
             alignItems: 'center'
           }}

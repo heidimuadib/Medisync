@@ -77,11 +77,11 @@ export function useMessaging({ userRole, isOpen = true }: { userRole: UserRole, 
         const mins = Math.floor((details.duration || 0) / 60);
         const secs = (details.duration || 0) % 60;
         const durStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
-        logMsg = `📞 ${typeLabel} ended • ${durStr}`;
+        logMsg = `${typeLabel} ended • ${durStr}`;
       } else if (details.status === 'missed') {
-        logMsg = `🚫 Missed ${typeLabel.toLowerCase()}`;
+        logMsg = `Missed ${typeLabel.toLowerCase()}`;
       } else if (details.status === 'rejected') {
-        logMsg = `❌ ${typeLabel} rejected`;
+        logMsg = `${typeLabel} rejected`;
       }
 
       if (logMsg && activeConversation?.id) {

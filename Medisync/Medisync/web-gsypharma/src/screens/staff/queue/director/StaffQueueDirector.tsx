@@ -1,54 +1,49 @@
 import React from 'react';
-import { Box, Grid, CircularProgress, useTheme, Typography, alpha, styled } from '@mui/material';
+import { Box, Grid, CircularProgress, Typography } from '@mui/material';
 import { Lock } from 'lucide-react';
 import { useStaffQueue } from '../brain/useStaffQueue';
 import { StaffQueueHeader } from '../UI/StaffQueueHeader';
 import { StaffQueueStats } from '../UI/StaffQueueStats';
 import { StaffQueueTable } from '../UI/StaffQueueTable';
 import { StaffQueueControlPanel } from '../UI/StaffQueueControlPanel';
-import { getGlassCard, getGlassCardHover } from '../UI/StaffQueueStyles';
 import { PatientInfoStepper } from '../../../shared_queueandappointment/PatientInfoStepper';
 import { PatientDetailModal } from '../UI/PatientDetailModal';
 
-const ErrorCard = styled(Box)(({ theme }) => ({
-  background: alpha(theme.palette.background.paper, 0.05),
-  backdropFilter: 'blur(20px)',
-  border: `1px solid ${alpha(theme.palette.divider, 0.1)}`,
-  borderRadius: 24,
-  padding: theme.spacing(6),
-  textAlign: 'center',
-  maxWidth: 480,
-  margin: '20vh auto',
-}));
-
+/**
+ * Staff queue director (spec §4.16). Plain white panels; the error card
+ * is plain with navy text (the old one had white text on a light glass
+ * card, so it was invisible).
+ */
 export const StaffQueueDirector: React.FC = () => {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const glassCard = getGlassCard(isDark);
-  const glassCardHover = getGlassCardHover(isDark);
-  const subtle = (opacity: number) => isDark ? `rgba(255,255,255,${opacity})` : `rgba(0,0,0,${opacity})`;
-
   const brain = useStaffQueue();
 
   if (brain.error) {
     return (
       <Box sx={{ p: 4 }}>
-        <ErrorCard>
-          <Box sx={{ 
+        <Box sx={{
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: '6px',
+          p: 6,
+          textAlign: 'center',
+          maxWidth: 480,
+          margin: '20vh auto',
+        }}>
+          <Box sx={{
             width: 80, height: 80, borderRadius: '50%', mx: 'auto', mb: 3,
-            bgcolor: alpha('#ef4444', 0.1), color: '#ef4444',
+            bgcolor: '#fef2f2', color: '#ef4444',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            border: `1px solid ${alpha('#ef4444', 0.2)}`
+            border: '1px solid #fee2e2'
           }}>
             <Lock size={40} />
           </Box>
-          <Typography variant="h5" sx={{ fontWeight: 900, color: '#fff', mb: 2 }}>
+          <Typography variant="h5" sx={{ fontWeight: 900, color: '#0f172a', mb: 2 }}>
             Access Restricted
           </Typography>
           <Typography variant="body1" sx={{ color: 'text.secondary', lineHeight: 1.6 }}>
             {brain.error}
           </Typography>
-        </ErrorCard>
+        </Box>
       </Box>
     );
   }
@@ -62,26 +57,22 @@ export const StaffQueueDirector: React.FC = () => {
   }
 
   return (
-    <Box className="animate-fade-in" sx={{ p: { xs: 2, md: 3 } }}>
-      <StaffQueueHeader 
-        onRefresh={brain.fetchQueue} 
-        onAddWalkIn={brain.handleWalkInOpen} 
-        subtle={subtle} 
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
+      <StaffQueueHeader
+        onRefresh={brain.fetchQueue}
+        onAddWalkIn={brain.handleWalkInOpen}
         isLoading={brain.loading}
       />
 
-      <StaffQueueStats 
-        stats={brain.stats} 
+      <StaffQueueStats
+        stats={brain.stats}
         onFilter={brain.setStatusFilter}
         activeFilter={brain.statusFilter}
-        glassCard={glassCard} 
-        glassCardHover={glassCardHover} 
-        subtle={subtle} 
       />
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, lg: 8 }}>
-          <StaffQueueTable 
+          <StaffQueueTable
             queue={brain.queue}
             filteredQueue={brain.filteredQueue}
             search={brain.search}
@@ -92,19 +83,13 @@ export const StaffQueueDirector: React.FC = () => {
             setSelectedEntryId={brain.setSelectedEntryId}
             handleAction={brain.handleAction}
             actionLoadingId={brain.actionLoadingId}
-            glassCard={glassCard}
-            subtle={subtle}
-            isDark={isDark}
           />
         </Grid>
 
         <Grid size={{ xs: 12, lg: 4 }}>
-          <StaffQueueControlPanel 
+          <StaffQueueControlPanel
             servingEntry={brain.servingEntry}
             nextEntries={brain.nextEntries}
-            glassCard={glassCard}
-            subtle={subtle}
-            isDark={isDark}
           />
         </Grid>
       </Grid>
@@ -115,8 +100,6 @@ export const StaffQueueDirector: React.FC = () => {
         entry={brain.selectedEntry || null}
         onAction={brain.handleAction}
         actionLoadingId={brain.actionLoadingId}
-        subtle={subtle}
-        isDark={isDark}
       />
 
       <PatientInfoStepper

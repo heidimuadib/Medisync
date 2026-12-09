@@ -122,7 +122,6 @@ export const ConversationList: React.FC<Props> = React.memo(({
               fontWeight: 800,
               fontSize: '0.65rem',
               height: 20,
-              animation: 'pulse 2s infinite'
             }}
           />
         )}
@@ -141,10 +140,10 @@ export const ConversationList: React.FC<Props> = React.memo(({
             }}
             displayEmpty
             sx={{
-              borderRadius: 2,
+              borderRadius: '6px',
               fontSize: '0.85rem',
-              bgcolor: 'rgba(255,255,255,0.04)',
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.1)' }
+              bgcolor: '#f8fafc',
+              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#e2e8f0' }
             }}
           >
             <MenuItem value=""><em>-- Select Staff Team --</em></MenuItem>
@@ -176,9 +175,9 @@ export const ConversationList: React.FC<Props> = React.memo(({
           }}
           sx={{
             '& .MuiOutlinedInput-root': {
-              borderRadius: 2.5,
-              bgcolor: 'rgba(255,255,255,0.04)',
-              '& fieldset': { borderColor: 'rgba(255,255,255,0.1)' },
+              borderRadius: '6px',
+              bgcolor: '#f8fafc',
+              '& fieldset': { borderColor: '#e2e8f0' },
             }
           }}
         />
@@ -219,7 +218,7 @@ export const ConversationList: React.FC<Props> = React.memo(({
         overflowY: 'auto',
         px: 1,
         '&::-webkit-scrollbar': { width: 4 },
-        '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.08)', borderRadius: 10 }
+        '&::-webkit-scrollbar-thumb': { bgcolor: '#cbd5e1', borderRadius: 10 }
       }}>
         {loading && conversations.length === 0 ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
@@ -279,7 +278,7 @@ const ConversationItem: React.FC<ItemProps> = React.memo(({ convo, isActive, onS
   const initials = getInitials(convo.name);
 
   const roleColors: Record<string, string> = {
-    DOCTOR: '#a855f7',
+    DOCTOR: '#0f172a',
     STAFF: '#3b82f6',
     PATIENT: '#22c55e'
   };
@@ -295,14 +294,13 @@ const ConversationItem: React.FC<ItemProps> = React.memo(({ convo, isActive, onS
       onClick={handleClick}
       selected={isActive}
       sx={{
-        borderRadius: 2,
+        borderRadius: '6px',
         mb: 0.5,
-        transition: 'all 0.2s',
         '&.Mui-selected': {
           bgcolor: 'rgba(59, 130, 246, 0.08)',
           '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.12)' },
         },
-        '&:hover': { bgcolor: 'rgba(255,255,255,0.04)' }
+        '&:hover': { bgcolor: '#f8fafc' }
       }}
     >
       <ListItemAvatar>
@@ -368,7 +366,7 @@ const ConversationItem: React.FC<ItemProps> = React.memo(({ convo, isActive, onS
                 height: 18,
                 minWidth: 18,
                 fontWeight: 800,
-                boxShadow: '0 2px 8px rgba(239, 68, 68, 0.4)'
+                boxShadow: 'none'
               }
             }}
           />

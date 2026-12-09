@@ -1,11 +1,17 @@
 import React from 'react';
 import {
   Dialog, DialogContent, Box, Typography, Avatar,
-  Chip, Stack, Button, IconButton, alpha, useTheme
+  Stack, Button, IconButton
 } from '@mui/material';
 import { X, Calendar, Stethoscope, Mail, Phone, FileText, CheckCircle, XCircle } from 'lucide-react';
 import type { Appointment } from '../brain/appointmentTypes';
 import { STATUS_CONFIG } from './StaffAppointmentStyles';
+
+/**
+ * Appointment detail modal — a plain white dialog (spec §4.17). Same
+ * fields, same Approve / Decline actions. No colour top bar, no purple
+ * icon, no status tint.
+ */
 
 interface Props {
   open: boolean;
@@ -18,10 +24,6 @@ interface Props {
 export const StaffAppointmentDetailModal: React.FC<Props> = ({
   open, onClose, appointment, onUpdateStatus, isActioning
 }) => {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const subtle = (o: number) => isDark ? `rgba(255,255,255,${o})` : `rgba(0,0,0,${o})`;
-
   if (!appointment) return null;
 
   const sc = STATUS_CONFIG[appointment.status?.toUpperCase()] || STATUS_CONFIG.PENDING;
@@ -36,23 +38,21 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
       slotProps={{
         paper: {
           sx: {
-            borderRadius: 6,
-            background: isDark ? '#0f172a' : '#fff',
+            borderRadius: '6px',
+            background: '#ffffff',
             backgroundImage: 'none',
-            border: `1px solid ${subtle(0.1)}`,
-            boxShadow: '0 24px 70px rgba(0,0,0,0.5)',
+            border: '1px solid #e2e8f0',
+            boxShadow: 'none',
             overflow: 'hidden'
           }
         }
       }}
     >
-      <Box sx={{ height: 6, bgcolor: sc.color }} />
-
-      <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${subtle(0.05)}` }}>
-        <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif' }}>
+      <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0' }}>
+        <Typography variant="h6" sx={{ fontWeight: 800 }}>
           Appointment Details
         </Typography>
-        <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary' }}>
+        <IconButton onClick={onClose} size="small" aria-label="Close" sx={{ color: 'text.secondary' }}>
           <X size={20} />
         </IconButton>
       </Box>
@@ -63,21 +63,18 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
             <Avatar sx={{
               width: 70, height: 70,
-              bgcolor: alpha(sc.color, 0.1), color: sc.color,
-              fontWeight: 900, fontSize: '1.2rem',
-              border: `1.5px solid ${alpha(sc.color, 0.2)}`
+              bgcolor: '#3b82f6', color: '#fff',
+              fontWeight: 800, fontSize: '1.2rem',
             }}>
               {appointment.patient_first_name[0]}{appointment.patient_last_name[0]}
             </Avatar>
             <Box>
-              <Typography variant="h6" sx={{ fontWeight: 900, mb: 0.5 }}>
+              <Typography variant="h6" sx={{ fontWeight: 800, mb: 0.5 }}>
                 {appointment.patient_first_name} {appointment.patient_last_name}
               </Typography>
-              <Chip
-                label={sc.label}
-                size="small"
-                sx={{ bgcolor: sc.bg, color: sc.color, fontWeight: 900, fontSize: '0.65rem', letterSpacing: 1 }}
-              />
+              <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+                {sc.label}
+              </Typography>
             </Box>
           </Box>
 
@@ -86,16 +83,16 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
             <Box sx={{ flex: 1 }}>
               <Stack spacing={2}>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>DATE & TIME</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 1 }}>Date &amp; time</Typography>
                   <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                    <Calendar size={18} color="#8b5cf6" />
+                    <Calendar size={18} color="#475569" />
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>
                       {new Date(appointment.appointment_date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
                     </Typography>
                   </Stack>
                 </Box>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>CLINICIAN</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 1 }}>Clinician</Typography>
                   <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                     <Stethoscope size={18} color="#3b82f6" />
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>Dr. {appointment.doctor_first_name} {appointment.doctor_last_name}</Typography>
@@ -107,7 +104,7 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
             <Box sx={{ flex: 1 }}>
               <Stack spacing={2}>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1 }}>CONTACT INFO</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 1 }}>Contact info</Typography>
                   <Stack spacing={1}>
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                       <Phone size={14} color="#64748b" />
@@ -124,10 +121,10 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
           </Stack>
 
           {/* Clinical Reason */}
-          <Box sx={{ p: 3, borderRadius: 4, bgcolor: subtle(0.03), border: `1px solid ${subtle(0.05)}` }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, display: 'block', mb: 1.5 }}>REASON FOR VISIT</Typography>
+          <Box sx={{ p: 3, borderRadius: '6px', bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 1.5 }}>Reason for visit</Typography>
             <Stack direction="row" spacing={2}>
-              <FileText size={20} color={sc.color} />
+              <FileText size={20} color="#475569" />
               <Typography variant="body2" sx={{ lineHeight: 1.6, fontWeight: 500 }}>
                 {appointment.reason_for_visit}
               </Typography>
@@ -142,7 +139,7 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
                 onClick={() => onUpdateStatus(appointment.id, 'APPROVED')}
                 disabled={isActioning}
                 startIcon={<CheckCircle size={20} />}
-                sx={{ bgcolor: '#10b981', fontWeight: 900, borderRadius: 3, py: 1.5, '&:hover': { bgcolor: '#059669' } }}
+                sx={{ bgcolor: '#3b82f6', fontWeight: 800, borderRadius: '6px', py: 1.5, '&:hover': { bgcolor: '#2563eb' } }}
               >
                 {isActioning ? 'Approving...' : 'Approve Appointment'}
               </Button>
@@ -151,7 +148,7 @@ export const StaffAppointmentDetailModal: React.FC<Props> = ({
                 onClick={() => onUpdateStatus(appointment.id, 'CANCELLED')}
                 disabled={isActioning}
                 startIcon={<XCircle size={20} />}
-                sx={{ borderColor: alpha('#ef4444', 0.3), color: '#ef4444', fontWeight: 900, borderRadius: 3, py: 1.5, '&:hover': { bgcolor: alpha('#ef4444', 0.05), borderColor: '#ef4444' } }}
+                sx={{ borderColor: 'rgba(239,68,68,0.3)', color: '#ef4444', fontWeight: 800, borderRadius: '6px', py: 1.5, '&:hover': { bgcolor: 'rgba(239,68,68,0.05)', borderColor: '#ef4444' } }}
               >
                 Decline
               </Button>

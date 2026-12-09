@@ -152,6 +152,8 @@ export const usePatientDashboardState = () => {
     handleViewAppointment: () => navigate('/patient/appointments'),
     handleViewMessages: () => navigate('/patient/messages'),
     handleViewProfile: () => navigate('/patient/profile'),
-    handleNotifications: () => console.log('View Notifications'),
+    // The bell opens the notifications popover (handled in the UI);
+    // there is no separate notifications screen to navigate to.
+    handleNotifications: () => {},
   };
 };

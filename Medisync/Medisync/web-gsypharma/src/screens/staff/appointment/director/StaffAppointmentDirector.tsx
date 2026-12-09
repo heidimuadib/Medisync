@@ -1,22 +1,21 @@
 import React, { useState } from 'react';
-import { Box, Typography, Stack, Button, CircularProgress, alpha, useTheme } from '@mui/material';
-import { Plus, RefreshCcw } from 'lucide-react';
+import { Box, Typography, Button, CircularProgress, Stack } from '@mui/material';
+import { Calendar, Plus, RefreshCcw } from 'lucide-react';
 import { useStaffAppointments } from '../brain/useStaffAppointments';
 import { StaffAppointmentStats } from '../UI/StaffAppointmentStats';
 import { StaffAppointmentFilters } from '../UI/StaffAppointmentFilters';
 import { StaffAppointmentList } from '../UI/StaffAppointmentList';
 import { StaffAppointmentCalendar } from '../UI/StaffAppointmentCalendar';
 import { StaffAppointmentDetailModal } from '../UI/StaffAppointmentDetailModal';
-import { getGlassCard } from '../UI/StaffAppointmentStyles';
 import { PatientInfoStepper } from '../../../shared_queueandappointment/PatientInfoStepper';
 import type { Appointment } from '../brain/appointmentTypes';
 
+/**
+ * Staff appointments director (spec §4.17). Plain white header with a
+ * navy heading — the old one rendered its title in white on a light glass
+ * card, so it was invisible, and carried a radial-gradient blob.
+ */
 export const StaffAppointmentDirector: React.FC = () => {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const glassCard = getGlassCard(isDark);
-  const subtle = (opacity: number) => isDark ? `rgba(255,255,255,${opacity})` : `rgba(0,0,0,${opacity})`;
-
   const {
     filtered, appointments, stats, loading,
     searchQuery, setSearchQuery,
@@ -45,70 +44,58 @@ export const StaffAppointmentDirector: React.FC = () => {
 
   if (loading && filtered.length === 0) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 20 }}>
-        <CircularProgress sx={{ color: '#3b82f6' }} />
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
+        <CircularProgress sx={{ color: 'primary.main' }} />
       </Box>
     );
   }
 
   return (
-    <Box sx={{ width: '100%', pb: 10 }}>
-      {/* HEADER SECTION */}
-      <Box sx={{ ...glassCard, p: 4, mb: 4, position: 'relative', overflow: 'hidden' }}>
-        <Box sx={{ 
-          position: 'absolute', top: -100, right: -100, width: 300, height: 300, 
-          background: 'radial-gradient(circle, rgba(59, 130, 246, 0.08) 0%, transparent 70%)', zIndex: 0 
-        }} />
-        
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { md: 'center' }, position: 'relative', zIndex: 1 }}>
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
+      {/* HEADER */}
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { sm: 'flex-end' }, gap: 2, mb: 3 }}>
+        <Box sx={{ display: 'flex', gap: 2 }}>
+          <Box sx={{ width: 56, height: 56, bgcolor: '#3b82f6', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', flexShrink: 0 }}>
+            <Calendar size={28} />
+          </Box>
           <Box>
-            <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: -1, color: '#fff', mb: 0.5, fontFamily: '"Outfit", sans-serif' }}>
+            <Typography variant="h4" sx={{ fontWeight: 800, color: '#0f172a' }}>
               Appointments Console
             </Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 500 }}>
-              Orchestrating clinical schedules and patient approvals
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+              Appointments for the clinic, with approvals.
             </Typography>
           </Box>
-          
-          <Stack direction="row" spacing={1.5}>
-            <Button
-              variant="contained" size="large"
-              startIcon={<Plus size={20} />}
-              onClick={() => setIsAddModalOpen(true)}
-              sx={{ 
-                bgcolor: '#3b82f6', borderRadius: 3, px: 4, fontWeight: 900, 
-                boxShadow: `0 8px 16px ${alpha('#3b82f6', 0.2)}`,
-                '&:hover': { bgcolor: '#2563eb' }
-              }}>
-              Create
-            </Button>
-            <Button
-              variant="outlined" size="large"
-              onClick={fetchAppointments}
-              disabled={loading}
-              sx={{ 
-                borderColor: subtle(0.1), color: '#fff', borderRadius: 3, px: 2, minWidth: 56,
-                '&:hover': { borderColor: subtle(0.2), bgcolor: subtle(0.05) },
-                '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
-              }}>
-              <RefreshCcw size={18} style={loading ? { animation: 'spin 1s linear infinite' } : undefined} />
-            </Button>
-          </Stack>
+        </Box>
+
+        <Stack direction="row" spacing={2} sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}>
+          <Button
+            variant="outlined" size="large" startIcon={<RefreshCcw size={18} />}
+            onClick={fetchAppointments} disabled={loading}
+            sx={{ fontWeight: 700, borderRadius: '6px' }}
+          >
+            Refresh
+          </Button>
+          <Button
+            variant="contained" size="large" startIcon={<Plus size={18} />}
+            onClick={() => setIsAddModalOpen(true)} disabled={loading}
+            sx={{ bgcolor: '#3b82f6', fontWeight: 800, borderRadius: '6px', '&:hover': { bgcolor: '#2563eb' } }}
+          >
+            Create Appointment
+          </Button>
         </Stack>
       </Box>
 
-      {/* STATS SECTION */}
-      <StaffAppointmentStats 
+      {/* STATS LINE */}
+      <StaffAppointmentStats
         stats={stats}
         statusFilter={statusFilter}
         setStatusFilter={setStatusFilter}
         viewMode={viewMode}
-        glassCard={glassCard}
-        subtle={subtle}
       />
 
-      {/* FILTERS SECTION */}
-      <StaffAppointmentFilters 
+      {/* FILTERS */}
+      <StaffAppointmentFilters
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         selectedMonth={selectedMonth}
@@ -117,30 +104,24 @@ export const StaffAppointmentDirector: React.FC = () => {
         setSelectedYear={setSelectedYear}
         viewMode={viewMode}
         setViewMode={setViewMode}
-        glassCard={glassCard}
-        subtle={subtle}
       />
 
-      {/* CONTENT SECTION */}
+      {/* MAIN CONTENT */}
       {viewMode === 'calendar' ? (
-        <StaffAppointmentCalendar 
+        <StaffAppointmentCalendar
           calMonth={calMonth}
           setCalMonth={setCalMonth}
           calYear={calYear}
           setCalYear={setCalYear}
           appointments={appointments}
           onOpenDetail={setSelectedAppointment}
-          glassCard={glassCard}
-          subtle={subtle}
         />
       ) : (
-        <StaffAppointmentList 
+        <StaffAppointmentList
           appointments={filtered}
           loading={loading}
           onUpdateStatus={onUpdateStatus}
           onOpenDetail={setSelectedAppointment}
-          glassCard={glassCard}
-          subtle={subtle}
         />
       )}
 
@@ -152,7 +133,7 @@ export const StaffAppointmentDirector: React.FC = () => {
         onSuccess={fetchAppointments}
       />
 
-      <StaffAppointmentDetailModal 
+      <StaffAppointmentDetailModal
         open={Boolean(selectedAppointment)}
         onClose={() => setSelectedAppointment(null)}
         appointment={selectedAppointment}

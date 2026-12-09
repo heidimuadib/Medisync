@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { api } from '../../../../api';
-import { type Appointment, type Doctor } from './appointment-core';
+import { type Appointment, type Doctor, formatAppointmentTime } from './appointment-core';
 
 export const useAppointmentState = () => {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -78,7 +78,9 @@ export const useAppointmentState = () => {
         specialization: a.doctor?.specialization || 'General Physician',
         doctorAvatar: a.doctor?.profile_picture_url,
         date: a.appointmentDate,
-        time: 'Scheduled',
+        // The API returns no separate time: only show a time when the
+        // datetime actually carries one, never a placeholder word.
+        time: formatAppointmentTime(a.appointmentDate),
         status: a.status.toUpperCase(),
         reason: a.reasonForVisit,
         type: 'IN_PERSON'
@@ -113,11 +115,10 @@ export const useAppointmentState = () => {
         specialization: d.specialization || 'General Physician',
         available: d.isAvailable !== false,
         avatar: d.profilePictureUrl || '',
-        rating: 4.9,
-        reviews: 120,
-        location: d.clinic || 'GSY Pharma Clinical Suite',
-        nextSlot: d.status === 'Accepting' ? 'Available Now' : d.status || 'Check Schedule',
-        bio: d.bio || `Specialist in ${d.specialization || 'General Medicine'} with a focus on comprehensive patient care.`
+        // Only what the API returns — no invented rating, review count,
+        // location, next slot, or bio.
+        location: d.clinic || '',
+        bio: d.bio || ''
       }));
       setDoctors(mappedDocs);
     } catch (error) {

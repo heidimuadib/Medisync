@@ -1,63 +1,88 @@
 import React from 'react';
-import { Box, Stack, Typography, alpha } from '@mui/material';
-import { Users, Clock, CheckCircle, UserCheck, XCircle } from 'lucide-react';
+import { Box, Typography } from '@mui/material';
 import type { AppointmentStats } from '../brain/appointmentTypes';
+
+/**
+ * Appointment figures — one plain line (spec §4.17). The figures are
+ * still buttons that filter the list, in the same order and with the same
+ * filter values as the old stat cards. In calendar mode they are not
+ * clickable, as before. The active figure is bold text, not a coloured card.
+ */
 
 interface Props {
   stats: AppointmentStats;
   statusFilter: string;
   setStatusFilter: (s: string) => void;
   viewMode: 'cards' | 'calendar';
-  glassCard: any;
-  subtle: (o: number) => string;
 }
 
-export const StaffAppointmentStats: React.FC<Props> = ({ 
-  stats, statusFilter, setStatusFilter, viewMode, glassCard, subtle 
+const FIGURES = [
+  { key: 'ALL', label: 'Total', value: 'total' },
+  { key: 'PENDING', label: 'Pending', value: 'PENDING' },
+  { key: 'APPROVED', label: 'Approved', value: 'APPROVED' },
+  { key: 'COMPLETED', label: 'Done', value: 'COMPLETED' },
+  { key: 'CANCELLED', label: 'Cancelled', value: 'CANCELLED' },
+] as const;
+
+export const StaffAppointmentStats: React.FC<Props> = ({
+  stats, statusFilter, setStatusFilter, viewMode
 }) => {
   const isCalendar = viewMode === 'calendar';
 
-  const statItems = [
-    { key: 'ALL', label: 'Total', count: stats.total, color: '#64748b', icon: <Users size={18} />, bg: alpha('#64748b', 0.1) },
-    { key: 'PENDING', label: 'Pending', count: stats.PENDING, color: '#f59e0b', icon: <Clock size={18} />, bg: alpha('#f59e0b', 0.1) },
-    { key: 'APPROVED', label: 'Approved', count: stats.APPROVED, color: '#3b82f6', icon: <CheckCircle size={18} />, bg: alpha('#3b82f6', 0.1) },
-    { key: 'COMPLETED', label: 'Done', count: stats.COMPLETED, color: '#10b981', icon: <UserCheck size={18} />, bg: alpha('#10b981', 0.1) },
-    { key: 'CANCELLED', label: 'Cancelled', count: stats.CANCELLED, color: '#ef4444', icon: <XCircle size={18} />, bg: alpha('#ef4444', 0.1) },
-  ];
-
   return (
-    <Stack direction="row" spacing={2} sx={{ mb: 3, overflowX: 'auto', pb: 1 }}>
-      {statItems.map((item) => {
+    <Box
+      component="ul"
+      aria-label="Appointment figures"
+      sx={{
+        listStyle: 'none',
+        m: 0,
+        mb: 3,
+        p: 2,
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 3,
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '6px',
+      }}
+    >
+      {FIGURES.map((item) => {
         const isActive = statusFilter === item.key && !isCalendar;
-        
         return (
-          <Box
-            key={item.key}
-            onClick={isCalendar ? undefined : () => setStatusFilter(item.key)}
-            sx={{
-              ...glassCard,
-              flex: 1, minWidth: 150, p: 2, 
-              cursor: isCalendar ? 'default' : 'pointer',
-              border: isActive ? `2px solid ${item.color}` : glassCard.border,
-              bgcolor: isActive ? item.bg : glassCard.background,
-              transition: 'all 0.3s ease',
-              '&:hover': isCalendar ? {} : { transform: 'translateY(-2px)', bgcolor: alpha(item.color, 0.05) }
-            }}
-          >
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, color: item.color, mb: 0.5 }}>{item.count}</Typography>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  {item.label}
-                </Typography>
-              </Box>
-              <Box sx={{ p: 1, borderRadius: 2, bgcolor: item.bg, color: item.color, display: 'flex' }}>
-                {item.icon}
-              </Box>
-            </Stack>
+          <Box component="li" key={item.key} sx={{ display: 'flex' }}>
+            <Box
+              component="button"
+              type="button"
+              disabled={isCalendar}
+              onClick={() => setStatusFilter(item.key)}
+              aria-pressed={isActive}
+              sx={{
+                display: 'flex',
+                alignItems: 'baseline',
+                gap: 1,
+                p: 0,
+                m: 0,
+                border: 'none',
+                background: 'none',
+                cursor: isCalendar ? 'default' : 'pointer',
+                color: isActive ? '#3b82f6' : 'text.primary',
+                fontWeight: isActive ? 800 : 600,
+                fontSize: '0.875rem',
+                textDecoration: isActive ? 'underline' : 'none',
+                textUnderlineOffset: 4,
+                '&:disabled': { color: 'text.primary' },
+              }}
+            >
+              <Typography component="span" variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                {item.label}
+              </Typography>
+              <Typography component="span" variant="body1" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                {stats[item.value]}
+              </Typography>
+            </Box>
           </Box>
         );
       })}
-    </Stack>
+    </Box>
   );
 };

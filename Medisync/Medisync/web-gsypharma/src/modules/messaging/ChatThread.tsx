@@ -12,7 +12,8 @@ import {
   Chip,
   Popover,
   Fade,
-  Stack
+  Stack,
+  Alert
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon,
@@ -108,11 +109,14 @@ export const ChatThread: React.FC<Props> = React.memo(({
 
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
+    // jsdom (tests) has no scrollIntoView — guard so the thread still
+    // renders there. In a real browser this always exists.
     if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      messagesEndRef.current.scrollIntoView?.({ behavior: 'smooth' });
     }
   }, [messages]);
 
@@ -177,6 +181,7 @@ export const ChatThread: React.FC<Props> = React.memo(({
 
   const startRecording = async () => {
     try {
+      setMicError(null);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
@@ -190,7 +195,8 @@ export const ChatThread: React.FC<Props> = React.memo(({
       setMediaRecorder(recorder);
       setIsRecording(true);
     } catch (err) {
-      alert('Could not access microphone');
+      // Inline error in the thread — never a browser alert dialog.
+      setMicError('Could not access microphone');
     }
   };
 
@@ -216,16 +222,18 @@ export const ChatThread: React.FC<Props> = React.memo(({
     );
   }
 
-  const roleColors: Record<string, string> = { DOCTOR: '#a855f7', STAFF: '#3b82f6', PATIENT: '#22c55e' };
+  // Role colours: blue for staff, navy for doctor, green for patient.
+  // Green here marks a role, not a status — and there is no purple.
+  const roleColors: Record<string, string> = { DOCTOR: '#0f172a', STAFF: '#3b82f6', PATIENT: '#22c55e' };
   const roleLabel = conversation.role === 'DOCTOR' ? 'Doctor' : conversation.role === 'STAFF' ? 'Staff' : 'Patient';
   const isPartnerTyping = typingUsers.has(conversation.id);
 
   return (
     <Box sx={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
       {/* Main Conversation Thread */}
-      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', borderRight: showInfo ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', borderRight: showInfo ? '1px solid #e2e8f0' : 'none' }}>
         {/* Header */}
-        <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)', zIndex: 10 }}>
+        <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid #e2e8f0', zIndex: 10, background: '#ffffff' }}>
           <IconButton size="small" onClick={onBack} sx={{ display: { xs: 'flex', md: 'none' } }}>
             <ArrowBackIcon />
           </IconButton>
@@ -277,10 +285,10 @@ export const ChatThread: React.FC<Props> = React.memo(({
           display: 'flex',
           flexDirection: 'column',
           gap: 1.5,
-          bgcolor: 'rgba(255,255,255,0.01)',
+          bgcolor: '#ffffff',
           '&::-webkit-scrollbar': { width: 6 },
           '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
-          '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 3 },
+          '&::-webkit-scrollbar-thumb': { bgcolor: '#cbd5e1', borderRadius: 3 },
         }}>
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress size={24} /></Box>
@@ -343,7 +351,8 @@ export const ChatThread: React.FC<Props> = React.memo(({
                       p: 1.2,
                       px: 2,
                       borderRadius: isSent ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                      bgcolor: isSent ? 'primary.main' : 'rgba(255,255,255,0.08)',
+                      bgcolor: isSent ? 'primary.main' : '#f8fafc',
+                      border: isSent ? 'none' : '1px solid #e2e8f0',
                       color: isSent ? '#fff' : 'text.primary',
                       position: 'relative'
                     }}>
@@ -358,7 +367,7 @@ export const ChatThread: React.FC<Props> = React.memo(({
                         </Box>
                       )}
                       {msg.file_url && !msg.image_url && (
-                        <Paper component="a" href={msg.file_url} target="_blank" elevation={0} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, mb: 1, borderRadius: 1.5, bgcolor: 'rgba(0,0,0,0.1)', color: 'inherit', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.05)' }}>
+                        <Paper component="a" href={msg.file_url} target="_blank" elevation={0} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, mb: 1, borderRadius: '6px', bgcolor: '#f8fafc', color: 'inherit', textDecoration: 'none', border: '1px solid #e2e8f0' }}>
                           <DocIcon fontSize="small" />
                           <Typography variant="caption" noWrap sx={{ fontWeight: 600 }}>{msg.file_name || 'Attachment'}</Typography>
                         </Paper>
@@ -396,20 +405,25 @@ export const ChatThread: React.FC<Props> = React.memo(({
         </Box>
 
         {/* Input Area */}
-        <Box sx={{ p: 1.5, borderTop: '1px solid rgba(255,255,255,0.06)', bgcolor: 'background.paper' }}>
+        <Box sx={{ p: 1.5, borderTop: '1px solid #e2e8f0', bgcolor: 'background.paper' }}>
+          {micError && (
+            <Alert severity="error" sx={{ mb: 1.5, borderRadius: '6px', fontWeight: 700 }}>
+              {micError}
+            </Alert>
+          )}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             {!isRecording && (
               <>
                 <IconButton size="small" onClick={() => fileInputRef.current?.click()} color="primary"><ImageIcon fontSize="medium" /></IconButton>
                 <IconButton size="small" onClick={() => docInputRef.current?.click()} color="primary"><DocIcon fontSize="medium" /></IconButton>
-                <IconButton size="small" onClick={(e) => setEmojiAnchor(e.currentTarget)} color="primary"><EmojiIcon fontSize="medium" /></IconButton>
+                <IconButton size="small" onClick={(e) => setEmojiAnchor(e.currentTarget)} color="primary" aria-label="Add emoji"><EmojiIcon fontSize="medium" /></IconButton>
               </>
             )}
 
-            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 5, px: 2, minHeight: 40, ml: 0.5 }}>
+            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', bgcolor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 5, px: 2, minHeight: 40, ml: 0.5 }}>
               {isRecording ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
-                  <Box sx={{ width: 8, height: 8, bgcolor: 'error.main', borderRadius: '50%', animation: 'pulse 1s infinite' }} />
+                  <Box sx={{ width: 8, height: 8, bgcolor: 'error.main', borderRadius: '50%' }} />
                   <Typography variant="body2" sx={{ fontWeight: 600, color: 'error.main' }}>Recording Audio...</Typography>
                   <Box sx={{ flex: 1 }} />
                   <Tooltip title="Cancel">
@@ -439,7 +453,6 @@ export const ChatThread: React.FC<Props> = React.memo(({
                 '&:hover': { bgcolor: isRecording || text.trim() ? 'primary.dark' : 'rgba(59, 130, 246, 0.1)' },
                 borderRadius: '50%',
                 p: 1.2,
-                transition: 'all 0.2s'
               }}
             >
               {text.trim() ? <SendIcon fontSize="small" /> : isRecording ? <StopIcon fontSize="small" /> : <MicIcon fontSize="small" />}
@@ -455,20 +468,20 @@ export const ChatThread: React.FC<Props> = React.memo(({
             width: { xs: '100%', sm: 320 },
             height: '100%',
             bgcolor: 'background.paper',
-            borderLeft: '1px solid rgba(255,255,255,0.06)',
+            borderLeft: '1px solid #e2e8f0',
             display: 'flex',
             flexDirection: 'column',
             overflowY: 'auto',
             '&::-webkit-scrollbar': { width: 6 },
-            '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
+            '&::-webkit-scrollbar-thumb': { bgcolor: '#cbd5e1', borderRadius: 3 },
           }}>
             {/* User Profile Info */}
             <Box sx={{ p: 4, pt: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-              <Avatar 
-                src={conversation.profile_picture_url} 
-                sx={{ 
-                  width: 90, height: 90, borderRadius: 4, bgcolor: 'primary.main', fontSize: '1.8rem', fontWeight: 800,
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.2)'
+              <Avatar
+                src={conversation.profile_picture_url}
+                sx={{
+                  width: 90, height: 90, borderRadius: '6px', bgcolor: 'primary.main', fontSize: '1.8rem', fontWeight: 800,
+                  boxShadow: 'none'
                 }}
               >
                 {getInitials(conversation.name)}
@@ -491,24 +504,23 @@ export const ChatThread: React.FC<Props> = React.memo(({
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, mt: 1.5 }}>
                 {sharedMedia.length > 0 ? (
                   sharedMedia.map((m, idx) => (
-                    <Box 
-                      key={idx} 
+                    <Box
+                      key={idx}
                       onClick={() => window.open(m.image_url!, '_blank')}
-                      sx={{ 
-                        aspectRatio: '1/1', 
-                        borderRadius: 1.5, 
-                        overflow: 'hidden', 
+                      sx={{
+                        aspectRatio: '1/1',
+                        borderRadius: '6px',
+                        overflow: 'hidden',
                         cursor: 'pointer',
-                        bgcolor: 'rgba(255,255,255,0.02)',
-                        border: '1px solid rgba(255,255,255,0.05)',
-                        '&:hover img': { transform: 'scale(1.1)' }
+                        bgcolor: '#f8fafc',
+                        border: '1px solid #e2e8f0',
                       }}
                     >
-                      <img src={m.image_url} alt="Media" style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} />
+                      <img src={m.image_url} alt="Media" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </Box>
                   ))
                 ) : (
-                  <Box sx={{ gridColumn: 'span 3', textAlign: 'center', py: 4, bgcolor: 'rgba(255,255,255,0.02)', borderRadius: 2 }}>
+                  <Box sx={{ gridColumn: 'span 3', textAlign: 'center', py: 4, bgcolor: '#f8fafc', borderRadius: '6px' }}>
                     <ImageIcon sx={{ opacity: 0.2, mb: 1 }} />
                     <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled' }}>No media shared</Typography>
                   </Box>
@@ -530,17 +542,17 @@ export const ChatThread: React.FC<Props> = React.memo(({
                       href={m.file_url} 
                       target="_blank" 
                       elevation={0} 
-                      sx={{ 
-                        p: 1.5, 
-                        borderRadius: 2, 
-                        bgcolor: 'rgba(255,255,255,0.03)', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 1.5, 
-                        textDecoration: 'none', 
+                      sx={{
+                        p: 1.5,
+                        borderRadius: '6px',
+                        bgcolor: '#f8fafc',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        textDecoration: 'none',
                         color: 'inherit',
-                        border: '1px solid rgba(255,255,255,0.05)',
-                        '&:hover': { bgcolor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(59, 130, 246, 0.2)' }
+                        border: '1px solid #e2e8f0',
+                        '&:hover': { bgcolor: '#eff6ff', borderColor: '#3b82f6' }
                       }}
                     >
                       <Box sx={{ width: 36, height: 36, borderRadius: 1.5, bgcolor: 'rgba(59, 130, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'primary.main' }}>
@@ -553,7 +565,7 @@ export const ChatThread: React.FC<Props> = React.memo(({
                     </Paper>
                   ))
                 ) : (
-                  <Box sx={{ textAlign: 'center', py: 4, bgcolor: 'rgba(255,255,255,0.02)', borderRadius: 2 }}>
+                  <Box sx={{ textAlign: 'center', py: 4, bgcolor: '#f8fafc', borderRadius: '6px' }}>
                     <DocIcon sx={{ opacity: 0.2, mb: 1 }} />
                     <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled' }}>No files shared</Typography>
                   </Box>
@@ -575,11 +587,11 @@ export const ChatThread: React.FC<Props> = React.memo(({
           paper: {
             sx: {
               p: 1,
-              borderRadius: 3,
+              borderRadius: '6px',
               maxWidth: 220,
               bgcolor: 'background.paper',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-              border: '1px solid rgba(255,255,255,0.1)'
+              boxShadow: 'none',
+              border: '1px solid #e2e8f0'
             }
           }
         }}

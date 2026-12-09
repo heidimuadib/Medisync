@@ -1,8 +1,8 @@
 import React from 'react';
-import { Dialog, DialogContent, Box, Typography, Stack, Avatar, IconButton, alpha, useTheme } from '@mui/material';
-import { X, ArrowRight, Calendar, Clock, MapPin, Stethoscope } from 'lucide-react';
-import { type Appointment, STATUS_CONFIG } from '../brain/appointment-core';
-import { getGlassStyle, getSubtle } from './glassStyles.tsx';
+import { Dialog, DialogContent, Box, Typography, Stack, Avatar, IconButton } from '@mui/material';
+import { X, ArrowRight, Calendar, MapPin, Stethoscope } from 'lucide-react';
+import { type Appointment, STATUS_CONFIG, formatAppointmentDate } from '../brain/appointment-core';
+import { panelSx, subtle } from './panelStyles';
 
 interface Props {
   selectedDayDetail: Appointment[] | null;
@@ -11,103 +11,100 @@ interface Props {
   onSelect?: (apt: Appointment) => void;
 }
 
-export const DayDetailModal: React.FC<Props> = ({ selectedDayDetail, onClose, isDark, onSelect }) => {
-  const subtle = (o: number) => getSubtle(isDark, o);
+/**
+ * Day detail dialog (spec §4.7): plain white, rows are real buttons,
+ * status as plain text.
+ */
+export const DayDetailModal: React.FC<Props> = ({ selectedDayDetail, onClose, onSelect }) => {
+  const subtleFn = (o: number) => subtle(o);
 
   if (!selectedDayDetail || selectedDayDetail.length === 0) return null;
 
   // Derive the date from the first appointment
   const dateStr = selectedDayDetail[0]?.date || '';
-  const formattedDate = dateStr 
-    ? new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  const formattedDate = dateStr
+    ? formatAppointmentDate(dateStr)
     : 'Selected Day';
 
   return (
-    <Dialog 
-      open={Boolean(selectedDayDetail)} 
+    <Dialog
+      open={Boolean(selectedDayDetail)}
       onClose={onClose}
       maxWidth="sm"
       fullWidth
       slotProps={{
         paper: {
           sx: {
-            borderRadius: 6,
-            background: isDark ? '#0f172a' : '#fff',
-            backgroundImage: 'none',
-            border: `1px solid ${subtle(0.1)}`,
-            boxShadow: '0 24px 70px rgba(0,0,0,0.5)',
+            ...panelSx,
             maxHeight: '80vh'
           }
         }
       }}
     >
       {/* Header */}
-      <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${subtle(0.05)}` }}>
+      <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${subtleFn(0.05)}` }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <Calendar size={20} color="#3b82f6" />
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 900, fontFamily: '"Outfit", sans-serif', lineHeight: 1.2 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
               {formattedDate}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 400 }}>
               {selectedDayDetail.length} {selectedDayDetail.length === 1 ? 'Appointment' : 'Appointments'}
             </Typography>
           </Box>
         </Stack>
-        <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary' }}>
+        <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary' }} aria-label="Close">
           <X size={20} />
         </IconButton>
       </Box>
 
       {/* Content */}
       <DialogContent sx={{ p: 3 }}>
-        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, mb: 2, display: 'block', letterSpacing: 1 }}>
-          SELECT AN APPOINTMENT ({selectedDayDetail.length})
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, mb: 2, display: 'block' }}>
+          Select an appointment ({selectedDayDetail.length})
         </Typography>
-        
+
         <Stack spacing={2}>
           {selectedDayDetail.map((apt) => {
             const sc = STATUS_CONFIG[apt.status] || STATUS_CONFIG.PENDING;
             return (
-              <Box 
+              <Box
                 key={apt.id}
+                component="button"
+                type="button"
                 onClick={() => {
                   if (onSelect) {
                     onSelect(apt);
                     onClose();
                   }
                 }}
-                sx={{ 
-                  p: 2.5, borderRadius: 4, bgcolor: subtle(0.03), 
-                  border: `1px solid ${subtle(0.05)}`, 
+                sx={{
+                  p: 2.5, borderRadius: '6px', bgcolor: '#ffffff',
+                  border: `1px solid ${subtleFn(0.05)}`,
                   cursor: onSelect ? 'pointer' : 'default',
-                  position: 'relative', overflow: 'hidden',
-                  transition: 'all 0.2s',
-                  '&:hover': onSelect ? { 
-                    bgcolor: alpha(sc.color, 0.05), 
-                    transform: 'translateX(6px)', 
-                    borderColor: sc.color 
-                  } : {}
+                  textAlign: 'left',
+                  color: '#0f172a',
+                  fontFamily: 'inherit',
+                  width: '100%',
+                  '&:hover': onSelect ? { bgcolor: '#f8fafc' } : {}
                 }}
               >
-                {/* Status accent bar */}
-                <Box sx={{ position: 'absolute', top: 0, left: 0, width: 3, height: '100%', bgcolor: sc.color }} />
-
                 <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
                   <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                    <Avatar 
+                    <Avatar
                       src={apt.doctorAvatar}
-                      sx={{ 
-                        width: 48, height: 48, 
-                        bgcolor: alpha(sc.color, 0.1), color: sc.color, 
-                        fontWeight: 900, fontSize: '1rem',
-                        border: `1px solid ${alpha(sc.color, 0.2)}`
+                      sx={{
+                        width: 48, height: 48,
+                        bgcolor: '#eff6ff', color: '#3b82f6',
+                        fontWeight: 700, fontSize: '1rem',
+                        border: '1px solid #e2e8f0'
                       }}
                     >
                       {apt.doctorName.replace('Dr. ', '').charAt(0)}
                     </Avatar>
                     <Box>
-                      <Typography variant="body1" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+                      <Typography variant="body1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
                         {apt.doctorName}
                       </Typography>
                       <Stack direction="row" spacing={1.5} sx={{ mt: 0.5 }}>
@@ -123,7 +120,7 @@ export const DayDetailModal: React.FC<Props> = ({ selectedDayDetail, onClose, is
                       </Typography>
                     </Box>
                   </Stack>
-                  {onSelect && <ArrowRight size={20} color={subtle(0.3)} />}
+                  {onSelect && <ArrowRight size={20} color="#94a3b8" />}
                 </Stack>
               </Box>
             );

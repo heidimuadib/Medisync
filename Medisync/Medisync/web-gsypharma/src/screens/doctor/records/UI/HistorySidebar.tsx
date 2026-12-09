@@ -3,24 +3,34 @@ import { Box, Typography, Stack, Divider, IconButton } from '@mui/material';
 import HistoryIcon from '@mui/icons-material/History';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { type PastVisit } from '../brain/recordsTypes';
-import { getPanelStyle } from './glassStyles';
+// Plain white surfaces (spec §3).
+const panelSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+  padding: 3,
+  position: 'relative',
+  overflow: 'hidden',
+} as const;
+
 
 interface Props {
   history: PastVisit[];
   isDark: boolean;
 }
 
-export const HistorySidebar: React.FC<Props> = ({ history, isDark }) => {
-  const panelStyle = getPanelStyle(isDark);
+export const HistorySidebar: React.FC<Props> = ({ history }) => {
 
   return (
-    <Box sx={{ ...panelStyle, height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <Box sx={{ ...panelSx, height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-        <Box sx={{ 
-          p: 1, 
-          borderRadius: 2, 
-          bgcolor: 'rgba(168, 85, 247, 0.1)', 
-          color: '#a855f7',
+        <Box sx={{
+          p: 1,
+          borderRadius: '6px',
+          bgcolor: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          color: 'primary.main',
           display: 'flex'
         }}>
           <HistoryIcon />
@@ -28,7 +38,7 @@ export const HistorySidebar: React.FC<Props> = ({ history, isDark }) => {
         <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Visit History</Typography>
       </Box>
 
-      <Stack spacing={2} sx={{ overflowY: 'auto', flex: 1, pr: 1, '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' } }}>
+      <Stack spacing={2} sx={{ overflowY: 'auto', flex: 1, pr: 1, '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(15,23,42,0.1)' } }}>
         {history.map((visit, idx) => (
           <Box key={visit.id}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 0.5 }}>
@@ -39,7 +49,7 @@ export const HistorySidebar: React.FC<Props> = ({ history, isDark }) => {
                 <ChevronRightIcon fontSize="small" />
               </IconButton>
             </Box>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: isDark ? '#f8fafc' : '#0f172a' }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary' }}>
               {visit.diagnosis}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
@@ -50,7 +60,7 @@ export const HistorySidebar: React.FC<Props> = ({ history, isDark }) => {
             </Typography>
             
             {idx < history.length - 1 && (
-              <Divider sx={{ mt: 2, borderColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
+              <Divider sx={{ mt: 2, borderColor: '#e2e8f0' }} />
             )}
           </Box>
         ))}
