@@ -4,6 +4,12 @@ import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import { type ConsultationStatus } from '../brain/recordsTypes';
 
+/**
+ * Records header (spec §4.13) — plain white, navy text. The patient name
+ * is plain text, the status is plain text with a plain dot, and the
+ * print button is kept as-is (pre-existing, no handler). "GSY Pharma Clinical Suite" is the real brand.
+ */
+
 interface Props {
   patientName: string;
   referenceId: string;
@@ -11,54 +17,49 @@ interface Props {
   isDark: boolean;
 }
 
-export const HeaderSection: React.FC<Props> = ({ patientName, referenceId, status, isDark }) => {
+export const HeaderSection: React.FC<Props> = ({ patientName, referenceId, status }) => {
 
   return (
-    <Box sx={{ 
-      display: 'flex', 
-      alignItems: 'center', 
+    <Box sx={{
+      display: 'flex',
+      alignItems: 'center',
       justifyContent: 'space-between',
       mb: 3,
       p: 2.5,
       px: 4,
-      borderRadius: 5,
-      bgcolor: isDark ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.6)',
-      backdropFilter: 'blur(20px)',
-      border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.8)'}`,
-      boxShadow: isDark ? '0 10px 40px -10px rgba(0,0,0,0.4)' : '0 10px 40px -10px rgba(0,0,0,0.05)',
+      borderRadius: '6px',
+      bgcolor: '#ffffff',
+      border: '1px solid #e2e8f0',
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-        <Box sx={{ 
-          width: 50, 
-          height: 50, 
-          borderRadius: 3.5, 
-          bgcolor: 'primary.main', 
-          display: 'flex', 
-          alignItems: 'center', 
+        <Box sx={{
+          width: 50,
+          height: 50,
+          borderRadius: '6px',
+          bgcolor: 'primary.main',
+          display: 'flex',
+          alignItems: 'center',
           justifyContent: 'center',
           color: '#fff',
-          boxShadow: '0 8px 16px -4px rgba(59, 130, 246, 0.5)'
         }}>
           <AccountCircleIcon fontSize="large" />
         </Box>
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Typography variant="h5" sx={{ 
-              fontWeight: 900, 
+            <Typography variant="h5" sx={{
+              fontWeight: 900,
               fontFamily: 'Outfit, sans-serif',
-              background: isDark ? 'linear-gradient(90deg, #fff, #94a3b8)' : 'linear-gradient(90deg, #0f172a, #475569)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
+              color: 'text.primary',
               letterSpacing: -0.5
             }}>
               {patientName}
             </Typography>
-            <Box sx={{ 
-              px: 1.5, 
-              py: 0.25, 
-              borderRadius: 1.5, 
-              bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`
+            <Box sx={{
+              px: 1.5,
+              py: 0.25,
+              borderRadius: '6px',
+              bgcolor: '#f8fafc',
+              border: '1px solid #e2e8f0'
             }}>
                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 0.5 }}>
                  {referenceId.substring(0, 11).toUpperCase()}
@@ -78,42 +79,36 @@ export const HeaderSection: React.FC<Props> = ({ patientName, referenceId, statu
       </Box>
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
-        <Box sx={{ 
-          px: 2.5, 
-          py: 0.8, 
-          borderRadius: 3, 
-          bgcolor: status === 'COMPLETED' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(59, 130, 246, 0.1)',
-          color: status === 'COMPLETED' ? '#10b981' : '#3b82f6',
-          border: `1px solid ${status === 'COMPLETED' ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.2)'}`,
+        <Box sx={{
+          px: 2.5,
+          py: 0.8,
+          borderRadius: '6px',
+          bgcolor: '#f8fafc',
+          color: status === 'COMPLETED' ? '#059669' : '#3b82f6',
+          border: '1px solid #e2e8f0',
           display: 'flex',
           alignItems: 'center',
           gap: 1.2
         }}>
-          <Box sx={{ 
-            width: 8, 
-            height: 8, 
-            borderRadius: '50%', 
+          <Box sx={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
             bgcolor: 'currentColor',
-            boxShadow: '0 0 10px currentColor',
-            animation: status === 'IN_PROGRESS' ? 'pulse 2s infinite' : 'none',
-            '@keyframes pulse': {
-              '0%': { opacity: 1, transform: 'scale(1)', boxShadow: '0 0 0px currentColor' },
-              '50%': { opacity: 0.5, transform: 'scale(0.8)', boxShadow: '0 0 12px currentColor' },
-              '100%': { opacity: 1, transform: 'scale(1)', boxShadow: '0 0 0px currentColor' }
-            }
           }} />
-          <Typography variant="caption" sx={{ fontWeight: 900, textTransform: 'uppercase', letterSpacing: 1.5 }}>
+          <Typography variant="caption" sx={{ fontWeight: 900 }}>
             {status.replace('_', ' ')}
           </Typography>
         </Box>
-        <IconButton sx={{ 
+        <IconButton sx={{
           width: 44,
           height: 44,
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+          bgcolor: '#f8fafc',
           color: 'text.secondary',
-          borderRadius: 2.5,
-          transition: 'all 0.2s',
-          '&:hover': { color: 'primary.main', bgcolor: 'rgba(59, 130, 246, 0.1)', transform: 'translateY(-2px)' }
+          border: '1px solid #e2e8f0',
+          borderRadius: '6px',
+          transition: 'background-color 0.15s ease, color 0.15s ease',
+          '&:hover': { color: 'primary.main', bgcolor: '#eff6ff' }
         }}>
           <PrintOutlinedIcon fontSize="small" />
         </IconButton>

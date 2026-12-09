@@ -2,7 +2,29 @@ import React from 'react';
 import { Box, Typography, TextField } from '@mui/material';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import { type SOAPNotes } from '../brain/recordsTypes';
-import { getPanelStyle, getInputStyle } from './glassStyles';
+// Plain white surfaces (spec §3).
+const panelSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+  padding: 3,
+  position: 'relative',
+  overflow: 'hidden',
+} as const;
+
+const inputSx = {
+  '& .MuiOutlinedInput-root': {
+    backgroundColor: '#ffffff',
+    borderRadius: '6px',
+    transition: 'border-color 0.15s ease',
+    '& fieldset': { borderColor: '#e2e8f0' },
+    '&:hover fieldset': { borderColor: 'primary.main' },
+    '&.Mui-focused fieldset': { borderWidth: '2px' },
+  },
+  '& .MuiInputLabel-root': { fontFamily: 'Outfit, sans-serif', fontWeight: 600 },
+} as const;
+
 
 interface Props {
   soap: SOAPNotes;
@@ -10,9 +32,7 @@ interface Props {
   isDark: boolean;
 }
 
-export const SOAPNotesPanel: React.FC<Props> = ({ soap, updateSoap, isDark }) => {
-  const panelStyle = getPanelStyle(isDark);
-  const inputStyle = getInputStyle(isDark);
+export const SOAPNotesPanel: React.FC<Props> = ({ soap, updateSoap }) => {
 
   const SoapArea = ({ title, field, placeholder, lines = 3 }: { title: string, field: keyof SOAPNotes, placeholder: string, lines?: number }) => (
     <Box sx={{ mb: 3 }}>
@@ -26,19 +46,20 @@ export const SOAPNotesPanel: React.FC<Props> = ({ soap, updateSoap, isDark }) =>
         placeholder={placeholder}
         value={soap[field]}
         onChange={(e) => updateSoap(field, e.target.value)}
-        sx={inputStyle}
+        sx={inputSx}
       />
     </Box>
   );
 
   return (
-    <Box sx={{ ...panelStyle, height: '100%' }}>
+    <Box sx={{ ...panelSx, height: '100%' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-        <Box sx={{ 
-          p: 1, 
-          borderRadius: 2, 
-          bgcolor: 'rgba(16, 185, 129, 0.1)', 
-          color: 'success.main',
+        <Box sx={{
+          p: 1,
+          borderRadius: '6px',
+          bgcolor: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          color: 'primary.main',
           display: 'flex'
         }}>
           <EditNoteIcon />

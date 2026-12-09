@@ -56,7 +56,7 @@ export const getVitalStatus = {
     const [sys, dia] = parts;
     if (sys >= 180 || dia >= 120) return { label: 'Critical', color: '#ef4444' };
     if (sys >= 140 || dia >= 90) return { label: 'Elevated', color: '#f59e0b' };
-    if (sys < 90 || dia < 60) return { label: 'Low', color: '#a78bfa' };
+    if (sys < 90 || dia < 60) return { label: 'Low', color: '#475569' };
     return { label: 'Normal', color: '#10b981' };
   },
   hr: (val: string): VitalStatus => {
@@ -64,7 +64,7 @@ export const getVitalStatus = {
     if (!v) return { label: '--', color: '#94a3b8' };
     if (v > 120 || v < 50) return { label: 'Critical', color: '#ef4444' };
     if (v > 100) return { label: 'Elevated', color: '#f59e0b' };
-    if (v < 60) return { label: 'Low', color: '#a78bfa' };
+    if (v < 60) return { label: 'Low', color: '#475569' };
     return { label: 'Normal', color: '#10b981' };
   },
   temp: (val: string): VitalStatus => {
@@ -72,14 +72,14 @@ export const getVitalStatus = {
     if (!v) return { label: '--', color: '#94a3b8' };
     if (v >= 39.5) return { label: 'Critical', color: '#ef4444' };
     if (v >= 37.5) return { label: 'Elevated', color: '#f59e0b' };
-    if (v < 36.0) return { label: 'Low', color: '#a78bfa' };
+    if (v < 36.0) return { label: 'Low', color: '#475569' };
     return { label: 'Normal', color: '#10b981' };
   },
   spo2: (val: string): VitalStatus => {
     const v = Number(val);
     if (!v) return { label: '--', color: '#94a3b8' };
     if (v < 90) return { label: 'Critical', color: '#ef4444' };
-    if (v < 95) return { label: 'Low', color: '#a78bfa' };
+    if (v < 95) return { label: 'Low', color: '#475569' };
     return { label: 'Normal', color: '#10b981' };
   },
   rr: (val: string): VitalStatus => {
@@ -163,6 +163,10 @@ export const useVitalsState = () => {
   const [vitalsForm, setVitalsForm] = useState<VitalsForm>(EMPTY_FORM);
   const [history, setHistory] = useState<VitalsHistoryRecord[]>([]);
   const [historyFilter, setHistoryFilter] = useState<'today' | 'week' | 'month' | 'all'>('all');
+  // Inline form validation error, rendered inside the form (spec §4.18).
+  // Validation failures never become a toast: a toast disappears, an
+  // inline error stays next to the fields it is about.
+  const [formError, setFormError] = useState<string | null>(null);
 
   const lastFetchedPatientId = useRef<string | null>(null);
   const hasLoadedOnce = useRef(false);
@@ -178,7 +182,7 @@ export const useVitalsState = () => {
   const bmiStatus = useMemo((): VitalStatus => {
     const v = parseFloat(bmi);
     if (!v) return { label: '--', color: '#94a3b8' };
-    if (v < 18.5) return { label: 'Low', color: '#a78bfa' };
+    if (v < 18.5) return { label: 'Low', color: '#475569' };
     if (v < 25) return { label: 'Normal', color: '#10b981' };
     if (v < 30) return { label: 'Elevated', color: '#f59e0b' };
     return { label: 'Critical', color: '#ef4444' };
@@ -208,14 +212,12 @@ export const useVitalsState = () => {
       }
       hasLoadedOnce.current = true;
     } catch {
-      // Fallback to mock data if API fails
-      const mock: VitalsPatient[] = [
-        { id: '1', name: 'Juan Dela Cruz', ticketNumber: 'A-101', age: 45, gender: 'Male', status: 'needs_vitals', avatarInitials: 'JD', lastVisitDate: new Date().toISOString() },
-        { id: '2', name: 'Maria Santos', ticketNumber: 'B-045', age: 32, gender: 'Female', status: 'updated', avatarInitials: 'MS', lastVisitDate: new Date().toISOString() },
-        { id: '3', name: 'Pedro Reyes', ticketNumber: 'A-103', age: 67, gender: 'Male', status: 'needs_vitals', avatarInitials: 'PR', lastVisitDate: new Date().toISOString() },
-      ];
-      setPatients(mock);
-      if (!hasLoadedOnce.current) { setSelectedPatient(mock[0]); hasLoadedOnce.current = true; }
+      // No fallback patients: when the clinic system is unreachable the
+      // list is empty and says so. Invented patients would be worse than
+      // an empty list — a staff member could record vitals against a
+      // person who does not exist.
+      setPatients([]);
+      hasLoadedOnce.current = true;
     } finally {
       setPatientsLoading(false);
     }
@@ -239,9 +241,10 @@ export const useVitalsState = () => {
 
   // ── Save vitals ───────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
-    if (!selectedPatient) { showToast('Please select a patient first.', 'error'); return; }
+    if (!selectedPatient) { setFormError('Please select a patient first.'); return; }
     const { bp, hr, temp, spo2 } = vitalsForm;
-    if (!bp && !hr && !temp && !spo2) { showToast('Please enter at least one vital sign.', 'error'); return; }
+    if (!bp && !hr && !temp && !spo2) { setFormError('Please enter at least one vital sign.'); return; }
+    setFormError(null);
     setSaving(true);
     try {
       let systolic_bp: number | undefined;
@@ -292,10 +295,12 @@ export const useVitalsState = () => {
 
   const handleInputChange = useCallback((field: keyof VitalsForm, value: string) => {
     setVitalsForm(prev => ({ ...prev, [field]: value }));
+    setFormError(null);
   }, []);
 
   const handleClear = useCallback(() => {
     setVitalsForm(EMPTY_FORM);
+    setFormError(null);
   }, []);
 
   const handleSelectPatient = useCallback((patient: VitalsPatient) => {
@@ -327,6 +332,7 @@ export const useVitalsState = () => {
     historyLoading,
     saving,
     toast,
+    formError,
     vitalsForm,
     bmi,
     bmiStatus,

@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Box, Typography, List, ListItem, ListItemButton, ListItemIcon,
@@ -10,10 +10,9 @@ import {
   DialogTitle
 } from '@mui/material';
 import {
-  LayoutDashboard, Calendar, Users, LogOut, Sun, Moon,
+  LayoutDashboard, Calendar, Users, LogOut,
   ChevronLeft, ChevronRight, MessageSquare, Menu as MenuIcon
 } from 'lucide-react';
-import { ColorModeContext } from '../../../ThemeContext';
 import { MessagingFAB, MessagingProvider, useMessaging } from '../../../modules/messaging';
 import { CallOverlay } from '../../../modules/messaging/CallOverlay';
 import api from '../../../api';
@@ -23,8 +22,6 @@ const PatientLayoutInner: React.FC = () => {
   const location = useLocation();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
-  const { toggleColorMode } = useContext(ColorModeContext);
-  const isDarkMode = theme.palette.mode === 'dark';
 
   const {
     isCalling,
@@ -109,7 +106,7 @@ const PatientLayoutInner: React.FC = () => {
         display: 'flex',
         flexDirection: 'column',
         p: 2,
-        bgcolor: isDarkMode ? 'rgba(15,23,52,0.6)' : 'rgba(255,255,255,0.6)',
+        bgcolor: '#ffffff',
       }}
     >
       {/* Header & Toggle (Desktop) */}
@@ -125,7 +122,7 @@ const PatientLayoutInner: React.FC = () => {
               width: 32, height: 32, borderRadius: 1.2,
               overflow: 'hidden',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(0,0,0,0.1)',
+              border: '1px solid #e2e8f0',
             }}>
               <Box component="img" src="/gsypharma_logo.png" sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             </Box>
@@ -133,8 +130,8 @@ const PatientLayoutInner: React.FC = () => {
               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1 }}>
                 GSY Pharma
               </Typography>
-              <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.6rem', letterSpacing: 1, textTransform: 'uppercase' }}>
-                Patient Portal
+              <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600, fontSize: '0.6rem' }}>
+                Patient portal
               </Typography>
             </Box>
           </Box>
@@ -143,8 +140,8 @@ const PatientLayoutInner: React.FC = () => {
           onClick={() => setCollapsed(!collapsed)}
           size="small"
           sx={{
-            color: 'text.secondary',
-            bgcolor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
+            color: '#475569',
+            bgcolor: '#f8fafc',
           }}
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -166,7 +163,7 @@ const PatientLayoutInner: React.FC = () => {
         </Box>
       </Box>
 
-      <Divider sx={{ mb: 2, borderColor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
+      <Divider sx={{ mb: 2, borderColor: '#e2e8f0' }} />
 
       {/* Nav */}
       <List component="nav" sx={{ flex: 1, px: 0 }}>
@@ -184,12 +181,12 @@ const PatientLayoutInner: React.FC = () => {
                 to={item.path}
                 onClick={mobileOpen ? handleDrawerToggle : undefined}
                 sx={{
-                  borderRadius: 3,
+                  borderRadius: 1.5,
                   justifyContent: collapsed ? 'center' : 'flex-start',
                   px: collapsed ? 1.5 : 2,
                   py: 1.25,
-                  color: isActive ? 'primary.main' : 'text.secondary',
-                  bgcolor: isActive ? (isDarkMode ? 'rgba(54, 91, 239, 0.1)' : 'rgba(59, 130, 246, 0.08)') : 'transparent',
+                  color: isActive ? '#3b82f6' : 'text.secondary',
+                  bgcolor: isActive ? '#eff6ff' : 'transparent',
                 }}
               >
                 <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, color: 'inherit', justifyContent: 'center' }}>
@@ -206,22 +203,12 @@ const PatientLayoutInner: React.FC = () => {
         })}
       </List>
 
-      <Divider sx={{ my: 1.5, borderColor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }} />
+      <Divider sx={{ my: 1.5, borderColor: '#e2e8f0' }} />
 
       <Stack spacing={1}>
         <ListItemButton
-          onClick={toggleColorMode}
-          sx={{ borderRadius: 3, px: 2, color: 'text.secondary' }}
-        >
-          <ListItemIcon sx={{ minWidth: 38, color: 'inherit' }}>
-            {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
-          </ListItemIcon>
-          <ListItemText primary={isDarkMode ? 'Light Mode' : 'Dark Mode'} />
-        </ListItemButton>
-
-        <ListItemButton
           onClick={() => setShowLogoutConfirm(true)}
-          sx={{ borderRadius: 3, px: 2, color: '#ef4444' }}
+          sx={{ borderRadius: 1.5, px: 2, color: '#ef4444', '&:hover': { bgcolor: '#fef2f2' } }}
         >
           <ListItemIcon sx={{ minWidth: 38, color: 'inherit' }}>
             <LogOut size={20} />
@@ -241,7 +228,7 @@ const PatientLayoutInner: React.FC = () => {
       maxWidth: '100vw',
       overflow: 'hidden',
       boxSizing: 'border-box',
-      bgcolor: isDarkMode ? '#030711' : '#eef2ff',
+      bgcolor: '#f8fafc',
     }}>
       {/* Logout Confirmation Dialog */}
       <Dialog
@@ -249,7 +236,7 @@ const PatientLayoutInner: React.FC = () => {
         onClose={() => setShowLogoutConfirm(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: 1.5, p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <LogOut size={20} color={theme.palette.error.main} /> Sign Out
@@ -262,7 +249,7 @@ const PatientLayoutInner: React.FC = () => {
         <DialogActions sx={{ p: 3, gap: 1 }}>
           <Button
             onClick={() => setShowLogoutConfirm(false)}
-            sx={{ fontWeight: 700, borderRadius: 2 }}
+            sx={{ fontWeight: 700, borderRadius: 1.5 }}
           >
             Stay Logged In
           </Button>
@@ -270,7 +257,7 @@ const PatientLayoutInner: React.FC = () => {
             variant="contained"
             color="error"
             onClick={handleLogout}
-            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+            sx={{ fontWeight: 800, borderRadius: 1.5, px: 3 }}
           >
             Sign Out
           </Button>
@@ -285,9 +272,8 @@ const PatientLayoutInner: React.FC = () => {
           top: 0,
           left: 0,
           width: '100vw',
-          bgcolor: isDarkMode ? 'rgba(3, 7, 17, 0.95)' : 'rgba(238, 242, 255, 0.98)',
-          backdropFilter: 'blur(20px)',
-          borderBottom: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`,
+          bgcolor: '#ffffff',
+          borderBottom: '1px solid #e2e8f0',
           zIndex: 1300,
         }}
       >
@@ -324,9 +310,9 @@ const PatientLayoutInner: React.FC = () => {
           '& .MuiDrawer-paper': {
             boxSizing: 'border-box',
             width: 280,
-            bgcolor: isDarkMode ? '#030711' : '#fff',
+            bgcolor: '#ffffff',
             borderRight: 'none',
-            boxShadow: '20px 0 50px rgba(0,0,0,0.3)'
+            boxShadow: 'none'
           },
         }}
       >
@@ -344,11 +330,8 @@ const PatientLayoutInner: React.FC = () => {
           height: '100vh',
           zIndex: 1100,
           flexDirection: 'column',
-          background: isDarkMode
-            ? 'linear-gradient(180deg, rgba(15,23,52,0.95) 0%, rgba(8,14,36,0.98) 100%)'
-            : 'linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.55) 100%)',
-          backdropFilter: 'blur(24px)',
-          borderRight: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+          background: '#ffffff',
+          borderRight: '1px solid #e2e8f0',
           transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >

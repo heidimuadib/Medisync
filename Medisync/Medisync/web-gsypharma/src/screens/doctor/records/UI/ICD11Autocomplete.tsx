@@ -36,7 +36,7 @@ interface Props {
   isDark: boolean;
 }
 
-export const ICD11Autocomplete: React.FC<Props> = ({ selectedCodes, onSelect, onRemove, isDark }) => {
+export const ICD11Autocomplete: React.FC<Props> = ({ selectedCodes, onSelect, onRemove }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ICDCode[]>([]);
   const [loading, setLoading] = useState(false);
@@ -144,11 +144,11 @@ export const ICD11Autocomplete: React.FC<Props> = ({ selectedCodes, onSelect, on
         }}
         sx={{
           '& .MuiOutlinedInput-root': {
-            borderRadius: 3,
-            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-            transition: 'all 0.2s',
-            '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9' },
-            '&.Mui-focused': { bgcolor: isDark ? 'rgba(255,255,255,0.08)' : '#fff' }
+            borderRadius: '6px',
+            bgcolor: '#ffffff',
+            transition: 'border-color 0.15s ease, background-color 0.15s ease',
+            '&:hover': { bgcolor: '#f8fafc' },
+            '&.Mui-focused': { bgcolor: '#ffffff' }
           }
         }}
       />
@@ -164,10 +164,10 @@ export const ICD11Autocomplete: React.FC<Props> = ({ selectedCodes, onSelect, on
             zIndex: 1000,
             maxHeight: 400,
             overflowY: 'auto',
-            borderRadius: 3,
-            border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
-            bgcolor: isDark ? '#1e293b' : '#fff'
+            borderRadius: '6px',
+            border: '1px solid #e2e8f0',
+            boxShadow: 'none',
+            bgcolor: '#ffffff'
           }}
         >
           {query.trim().length < 4 ? (
@@ -176,8 +176,8 @@ export const ICD11Autocomplete: React.FC<Props> = ({ selectedCodes, onSelect, on
             </Box>
           ) : results.length > 0 ? (
             <List sx={{ p: 0 }}>
-              <Typography variant="caption" sx={{ px: 2, py: 1, display: 'block', bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc', fontWeight: 800, borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
-                SUGGESTIONS (ICD-11)
+              <Typography variant="caption" sx={{ px: 2, py: 1, display: 'block', bgcolor: '#f8fafc', fontWeight: 800, borderBottom: '1px solid #e2e8f0' }}>
+                Suggestions (ICD-11)
               </Typography>
               {results.map((item, idx) => (
                 <ListItemButton 
@@ -224,9 +224,9 @@ export const ICD11Autocomplete: React.FC<Props> = ({ selectedCodes, onSelect, on
             }
             onDelete={() => onRemove(item.code)} 
             sx={{ 
-              borderRadius: 2, 
-              fontWeight: 700, 
-              bgcolor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)', 
+              borderRadius: '6px',
+              fontWeight: 700,
+              bgcolor: '#eff6ff',
               color: 'primary.main',
               border: '1px solid currentColor',
               height: 'auto',

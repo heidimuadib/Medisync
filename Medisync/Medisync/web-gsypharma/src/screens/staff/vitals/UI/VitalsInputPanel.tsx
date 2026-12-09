@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Box, Typography, TextField, Button, Grid, Chip,
-  Avatar, InputAdornment, CircularProgress
+  Avatar, InputAdornment, CircularProgress, Alert
 } from '@mui/material';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import ThermostatIcon from '@mui/icons-material/Thermostat';
@@ -26,7 +26,8 @@ interface Props {
   onSave: () => void;
   onClear: () => void;
   saving: boolean;
-  isDark: boolean;
+  /** Inline validation error, rendered inside the form — never a toast. */
+  error: string | null;
 }
 
 // ─── Status Badge ────────────────────────────────────────────────────
@@ -55,7 +56,6 @@ interface VitalsFieldProps {
   value: string;
   unit: string;
   onChange: (field: keyof VitalsForm, value: string) => void;
-  isDark: boolean;
   readOnly?: boolean;
 }
 
@@ -106,7 +106,6 @@ const VitalsField: React.FC<VitalsFieldProps> = React.memo(({
         display: 'flex',
         alignItems: 'center',
         gap: 0.5,
-        transition: 'all 0.3s ease'
       }}>
         {status.label !== '--' && (
           <Box sx={{
@@ -122,7 +121,7 @@ const VitalsField: React.FC<VitalsFieldProps> = React.memo(({
 
 // ─── Main Component ──────────────────────────────────────────────────
 export const VitalsInputPanel: React.FC<Props> = React.memo(({
-  patient, form, bmi, bmiStatus, onChange, onSave, onClear, saving, isDark
+  patient, form, bmi, bmiStatus, onChange, onSave, onClear, saving, error
 }) => {
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
@@ -147,8 +146,8 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
   const rrStatus = getVitalStatus.rr(form.rr);
   const tempStatus = getVitalStatus.temp(form.temp);
   const spo2Status = getVitalStatus.spo2(form.spo2);
-  const weightStatus: VitalStatus = { label: '--', color: isDark ? '#94a3b8' : '#64748b' };
-  const heightStatus: VitalStatus = { label: '--', color: isDark ? '#94a3b8' : '#64748b' };
+  const weightStatus: VitalStatus = { label: '--', color: '#64748b' };
+  const heightStatus: VitalStatus = { label: '--', color: '#64748b' };
 
   // Calculate Progress
   const requiredFields = ['bp', 'hr', 'temp', 'rr', 'spo2'];
@@ -166,13 +165,11 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-      {/* Patient Header Card — More compact */}
+      {/* Patient Header Card — plain white */}
       <Box sx={{
         px: 3, py: 1.5,
-        background: isDark
-          ? 'linear-gradient(135deg, rgba(59,130,246,0.12) 0%, rgba(139,92,246,0.08) 100%)'
-          : 'linear-gradient(135deg, rgba(59,130,246,0.06) 0%, rgba(139,92,246,0.03) 100%)',
-        borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+        background: '#ffffff',
+        borderBottom: '1px solid rgba(0,0,0,0.06)',
       }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -213,15 +210,21 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
             <Typography variant="caption" sx={{ fontWeight: 800, color: progress === 100 ? 'success.main' : 'text.secondary' }}>
               {Math.round(progress)}% Complete
             </Typography>
-            <Box sx={{ width: 60, height: 4, bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', borderRadius: 2, overflow: 'hidden' }}>
+            <Box sx={{ width: 60, height: 4, bgcolor: 'rgba(0,0,0,0.05)', borderRadius: 2, overflow: 'hidden' }}>
               <Box sx={{
                 width: `${progress}%`, height: '100%',
                 bgcolor: progress === 100 ? 'success.main' : 'primary.main',
-                transition: 'width 0.4s ease, background-color 0.4s ease'
               }} />
             </Box>
           </Box>
         </Box>
+
+        {/* Inline validation error — inside the form, not a toast. */}
+        {error && (
+          <Alert severity="error" sx={{ mb: 2.5, borderRadius: '6px', fontWeight: 700 }}>
+            {error}
+          </Alert>
+        )}
 
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -231,7 +234,6 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               icon={<BloodtypeIcon sx={{ fontSize: 16 }} />}
               status={bpStatus} value={form.bp}
               onChange={(_f, v) => handleBPChange(v)}
-              isDark={isDark}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -239,7 +241,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               label="Heart Rate" field="hr" placeholder="72" unit="bpm"
               hint="Normal: 60–100 bpm"
               icon={<MonitorHeartIcon sx={{ fontSize: 16 }} />}
-              status={hrStatus} value={form.hr} onChange={onChange} isDark={isDark}
+              status={hrStatus} value={form.hr} onChange={onChange}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -247,7 +249,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               label="Temperature" field="temp" placeholder="36.5" unit="°C"
               hint="Normal: 36.1–37.2 °C"
               icon={<ThermostatIcon sx={{ fontSize: 16 }} />}
-              status={tempStatus} value={form.temp} onChange={onChange} isDark={isDark}
+              status={tempStatus} value={form.temp} onChange={onChange}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -255,7 +257,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               label="Respiratory Rate" field="rr" placeholder="16" unit="bpm"
               hint="Normal: 12–20 breaths/min"
               icon={<AirIcon sx={{ fontSize: 16 }} />}
-              status={rrStatus} value={form.rr} onChange={onChange} isDark={isDark}
+              status={rrStatus} value={form.rr} onChange={onChange}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -263,7 +265,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               label="Oxygen Saturation" field="spo2" placeholder="98" unit="%"
               hint="Normal: ≥ 95%"
               icon={<WaterDropIcon sx={{ fontSize: 16 }} />}
-              status={spo2Status} value={form.spo2} onChange={onChange} isDark={isDark}
+              status={spo2Status} value={form.spo2} onChange={onChange}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -271,12 +273,12 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               <VitalsField
                 label="Weight" field="weight" placeholder="65" unit="kg"
                 hint="" icon={<ScaleIcon sx={{ fontSize: 16 }} />}
-                status={weightStatus} value={form.weight} onChange={onChange} isDark={isDark}
+                status={weightStatus} value={form.weight} onChange={onChange}
               />
               <VitalsField
                 label="Height" field="height" placeholder="165" unit="cm"
                 hint="" icon={<HeightIcon sx={{ fontSize: 16 }} />}
-                status={heightStatus} value={form.height} onChange={onChange} isDark={isDark}
+                status={heightStatus} value={form.height} onChange={onChange}
               />
             </Box>
           </Grid>
@@ -285,8 +287,8 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
           {(form.weight || form.height) && (
             <Grid size={{ xs: 12, sm: 4 }}>
               <Box sx={{
-                p: 1.5, borderRadius: 3, display: 'flex', alignItems: 'center', gap: 1.5,
-                bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
+                p: 1.5, borderRadius: '6px', display: 'flex', alignItems: 'center', gap: 1.5,
+                bgcolor: '#f8fafc',
                 border: `1px solid ${bmiStatus.color}30`,
                 height: '100%',
                 boxSizing: 'border-box'
@@ -312,8 +314,8 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
               onChange={(e) => onChange('notes', e.target.value)}
               sx={{
                 '& .MuiOutlinedInput-root': {
-                  borderRadius: 3,
-                  bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
+                  borderRadius: '6px',
+                  bgcolor: '#f8fafc',
                   fontSize: '0.85rem'
                 }
               }}
@@ -326,7 +328,7 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
       {/* Action Footer */}
       <Box sx={{
         p: 2.5, pt: 2,
-        borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+        borderTop: '1px solid rgba(0,0,0,0.06)',
         display: 'flex', gap: 2,
       }}>
         <Button
@@ -336,11 +338,10 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
           disabled={saving}
           fullWidth
           sx={{
-            py: 1.4, borderRadius: 3, fontWeight: 900, fontSize: '0.9rem',
-            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-            boxShadow: '0 4px 20px rgba(59,130,246,0.4)',
-            '&:hover': { boxShadow: '0 6px 28px rgba(59,130,246,0.55)', transform: 'translateY(-1px)' },
-            transition: 'all 0.2s ease',
+            py: 1.4, borderRadius: '6px', fontWeight: 900, fontSize: '0.9rem',
+            bgcolor: '#3b82f6',
+            boxShadow: 'none',
+            '&:hover': { bgcolor: '#2563eb', boxShadow: 'none' },
           }}
         >
           {saving ? 'Saving...' : 'Save Vitals'}
@@ -351,8 +352,8 @@ export const VitalsInputPanel: React.FC<Props> = React.memo(({
           onClick={onClear}
           disabled={saving}
           sx={{
-            py: 1.4, borderRadius: 3, fontWeight: 700, minWidth: 100,
-            borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)',
+            py: 1.4, borderRadius: '6px', fontWeight: 700, minWidth: 100,
+            borderColor: 'rgba(0,0,0,0.15)',
             '&:hover': { borderColor: 'error.main', color: 'error.main' },
           }}
         >

@@ -14,17 +14,13 @@ import {
 import api from '../../../api';
 import PhilippineAddressSelector from '../../shared_queueandappointment/PhilippineAddressSelector';
 
-// --- Theme / Style Helpers ---
-const getGlassStyle = (isDark: boolean) => ({
-  background: isDark ? 'rgba(15, 23, 42, 0.6)' : 'rgba(255, 255, 255, 0.8)',
-  backdropFilter: 'blur(20px)',
-  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
-  borderRadius: 6,
-  boxShadow: isDark
-    ? '0 10px 40px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.05)'
-    : '0 10px 40px rgba(148, 163, 184, 0.12), inset 0 1px 0 rgba(255,255,255,0.6)',
-  transition: 'all 0.3s ease',
-});
+// --- Plain white surfaces (spec §3). ---
+const surfaceSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+} as const;
 
 
 
@@ -32,7 +28,7 @@ const getGlassStyle = (isDark: boolean) => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const InfoRow = ({ label, value, icon: Icon, helper, isEditing, onChange, placeholder, editComponent, inputProps }: any) => (
   <Box sx={{ mb: 3 }}>
-    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, mb: 1, display: 'block' }}>
+    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, mb: 1, display: 'block' }}>
       {label}
     </Typography>
     {isEditing ? (
@@ -52,7 +48,7 @@ const InfoRow = ({ label, value, icon: Icon, helper, isEditing, onChange, placeh
                   <Box sx={{ color: 'primary.main', opacity: 0.8, mr: 1, display: 'flex' }}><Icon size={18} /></Box>
                 ) : undefined,
                 disableUnderline: true,
-                sx: { borderRadius: 2, bgcolor: 'rgba(255,255,255,0.05)' }
+                sx: { borderRadius: '6px', bgcolor: '#f8fafc' }
               }
             }}
           />
@@ -78,7 +74,7 @@ const InfoRow = ({ label, value, icon: Icon, helper, isEditing, onChange, placeh
 const SectionHeader = ({ title, icon: Icon, color }: any) => (
   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
     <Box sx={{
-      p: 1, borderRadius: 2,
+      p: 1, borderRadius: '6px',
       bgcolor: alpha(color || '#3b82f6', 0.1),
       color: color || '#3b82f6',
       display: 'flex'
@@ -91,8 +87,6 @@ const SectionHeader = ({ title, icon: Icon, color }: any) => (
 
 export const DoctorProfileScreen: React.FC = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const glass = getGlassStyle(isDark);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [user, setUser] = useState<any>(JSON.parse(localStorage.getItem('user') || '{}'));
@@ -256,15 +250,6 @@ export const DoctorProfileScreen: React.FC = () => {
       position: 'relative',
       minHeight: '100vh'
     }}>
-      {/* --- Dynamic Background --- */}
-      <Box sx={{
-        position: 'fixed', top: 0, left: 0, right: 0, height: 400,
-        background: isDark
-          ? 'linear-gradient(180deg, rgba(30,58,138,0.1) 0%, transparent 100%)'
-          : 'linear-gradient(180deg, rgba(59,130,246,0.05) 0%, transparent 100%)',
-        zIndex: -1, pointerEvents: 'none'
-      }} />
-
       {/* --- Header Section --- */}
       <Box sx={{ mb: 6 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { sm: 'flex-end' }, gap: 2 }}>
@@ -284,10 +269,10 @@ export const DoctorProfileScreen: React.FC = () => {
                   color="inherit"
                   onClick={handleCancelEdit}
                   sx={{
-                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
                     borderWidth: 2,
-                    borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)',
-                    '&:hover': { borderWidth: 2, bgcolor: 'rgba(255,255,255,0.05)' }
+                    borderColor: '#e2e8f0',
+                    '&:hover': { borderWidth: 2, bgcolor: '#f8fafc' }
                   }}
                 >
                   Cancel
@@ -297,9 +282,9 @@ export const DoctorProfileScreen: React.FC = () => {
                   startIcon={<CheckCircle2 size={18} />}
                   onClick={handleToggleEdit}
                   sx={{
-                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
                     bgcolor: 'success.main',
-                    boxShadow: '0 8px 24px rgba(16,185,129,0.3)',
+                    boxShadow: 'none',
                     '&:hover': { bgcolor: 'success.dark' }
                   }}
                 >
@@ -313,9 +298,9 @@ export const DoctorProfileScreen: React.FC = () => {
                   startIcon={<Edit2 size={18} />}
                   onClick={handleToggleEdit}
                   sx={{
-                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
                     bgcolor: 'primary.main',
-                    boxShadow: '0 8px 24px rgba(59,130,246,0.3)',
+                    boxShadow: 'none',
                     '&:hover': { bgcolor: 'primary.dark' }
                   }}
                 >
@@ -327,7 +312,7 @@ export const DoctorProfileScreen: React.FC = () => {
                   startIcon={<LogOut size={18} />}
                   onClick={() => setShowLogoutDialog(true)}
                   sx={{
-                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                    borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
                     borderWidth: 2,
                     '&:hover': { borderWidth: 2 }
                   }}
@@ -347,14 +332,11 @@ export const DoctorProfileScreen: React.FC = () => {
 
             {/* 1. Identity Hero Card */}
             <Box sx={{
-              ...glass, p: 4,
+              ...surfaceSx, p: 4,
               display: 'flex',
               flexDirection: { xs: 'column', sm: 'row' },
               alignItems: 'center',
               gap: 4,
-              background: isDark
-                ? 'linear-gradient(135deg, rgba(30,58,138,0.3) 0%, rgba(15,23,42,0.6) 100%)'
-                : 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.9) 100%)',
             }}>
               <Box sx={{ position: 'relative' }}>
                 <input
@@ -371,8 +353,8 @@ export const DoctorProfileScreen: React.FC = () => {
                     bgcolor: 'primary.main',
                     fontSize: '3rem',
                     fontWeight: 900,
-                    boxShadow: '0 8px 32px rgba(59,130,246,0.4)',
-                    border: '4px solid rgba(255,255,255,0.1)'
+                    boxShadow: 'none',
+                    border: '4px solid #e2e8f0'
                   }}
                 >
                   {initials}
@@ -382,10 +364,10 @@ export const DoctorProfileScreen: React.FC = () => {
                   sx={{
                     position: 'absolute', bottom: 0, right: 0,
                     bgcolor: 'primary.main', color: '#fff',
-                    p: 1, border: `3px solid ${isDark ? '#0f172a' : '#fff'}`,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-                    '&:hover': { bgcolor: 'primary.dark', transform: 'scale(1.1)' },
-                    transition: '0.2s',
+                    p: 1, border: '3px solid #fff',
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: 'primary.dark' },
+                    transition: 'background-color 0.15s ease',
                     zIndex: 2
                   }}
                 >
@@ -412,7 +394,7 @@ export const DoctorProfileScreen: React.FC = () => {
                     bgcolor: 'rgba(16,185,129,0.1)',
                     color: '#10b981',
                     fontWeight: 900,
-                    borderRadius: 2,
+                    borderRadius: '6px',
                     px: 1
                   }}
                 />
@@ -420,7 +402,7 @@ export const DoctorProfileScreen: React.FC = () => {
             </Box>
 
             {/* 2. Personal Information Section */}
-            <Box sx={{ ...glass, p: 4 }}>
+            <Box sx={{ ...surfaceSx, p: 4 }}>
               <SectionHeader title="Personal Information" icon={UserIcon} color="#3b82f6" />
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, sm: 6 }}>
@@ -460,7 +442,7 @@ export const DoctorProfileScreen: React.FC = () => {
                         slotProps={{
                           input: {
                             disableUnderline: true,
-                            sx: { borderRadius: 2, bgcolor: 'rgba(255,255,255,0.05)' }
+                            sx: { borderRadius: '6px', bgcolor: '#f8fafc' }
                           }
                         }}
                       >
@@ -529,20 +511,20 @@ export const DoctorProfileScreen: React.FC = () => {
           <Stack spacing={4}>
 
             {/* 3. Professional Credentials Section */}
-            <Box sx={{ ...glass, p: 4 }}>
-              <SectionHeader title="Professional Credentials" icon={Award} color="#8b5cf6" />
+            <Box sx={{ ...surfaceSx, p: 4 }}>
+              <SectionHeader title="Professional Credentials" icon={Award} color="#3b82f6" />
               <Stack spacing={3}>
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, mb: 1, display: 'block' }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, mb: 1, display: 'block' }}>
                     Medical License No.
                   </Typography>
-                  <Typography variant="body1" sx={{ fontWeight: 800, color: '#8b5cf6', fontFamily: 'monospace', fontSize: '1.1rem' }}>
+                  <Typography variant="body1" sx={{ fontWeight: 800, color: 'text.primary', fontFamily: 'monospace', fontSize: '1.1rem' }}>
                     {user.license_number || 'Not verified'}
                   </Typography>
                 </Box>
                 
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, mb: 1, display: 'block' }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, mb: 1, display: 'block' }}>
                     PTR Number
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 800, color: 'text.secondary', fontFamily: 'monospace' }}>
@@ -551,7 +533,7 @@ export const DoctorProfileScreen: React.FC = () => {
                 </Box>
 
                 <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, mb: 1, display: 'block' }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, mb: 1, display: 'block' }}>
                     Specialization
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 700 }}>
@@ -563,13 +545,9 @@ export const DoctorProfileScreen: React.FC = () => {
 
 
             {/* 4. Account Security */}
-            <Box sx={{ ...glass, p: 4, position: 'relative', overflow: 'hidden' }}>
-              <Box sx={{
-                position: 'absolute', top: -20, right: -20, width: 100, height: 100,
-                bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: '50%', zIndex: 0
-              }} />
+            <Box sx={{ ...surfaceSx, p: 4 }}>
               <Typography variant="h6" sx={{ fontWeight: 900, mb: 3, display: 'flex', alignItems: 'center', gap: 1.5, letterSpacing: -0.5, position: 'relative' }}>
-                <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
+                <Box sx={{ p: 1, borderRadius: '6px', bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
                   <ShieldCheck size={20} />
                 </Box>
                 Account Security
@@ -584,13 +562,13 @@ export const DoctorProfileScreen: React.FC = () => {
                   startIcon={<Lock size={18} />}
                   onClick={() => setShowPasswordDialog(true)}
                   sx={{
-                    borderRadius: 3,
+                    borderRadius: '6px',
                     fontWeight: 900,
                     py: 1.5,
-                    background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    bgcolor: 'primary.main',
+                    boxShadow: 'none',
                     '&:hover': {
-                      background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
+                      bgcolor: 'primary.dark',
                     }
                   }}
                 >
@@ -618,7 +596,7 @@ export const DoctorProfileScreen: React.FC = () => {
         onClose={() => setShowPasswordDialog(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '6px', p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 950, letterSpacing: -1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Lock size={20} /> Change Password
@@ -658,7 +636,7 @@ export const DoctorProfileScreen: React.FC = () => {
             variant="contained"
             onClick={handleChangePassword}
             disabled={passwordLoading}
-            sx={{ fontWeight: 900, borderRadius: 2, px: 3 }}
+            sx={{ fontWeight: 900, borderRadius: '6px', px: 3 }}
           >
             {passwordLoading ? 'Updating...' : 'Update Password'}
           </Button>
@@ -671,7 +649,7 @@ export const DoctorProfileScreen: React.FC = () => {
         onClose={() => setShowLogoutDialog(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '6px', p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 950, letterSpacing: -1, display: 'flex', alignItems: 'center', gap: 1.5, color: 'error.main' }}>
           <LogOut size={20} /> Confirm Log Out
@@ -691,7 +669,7 @@ export const DoctorProfileScreen: React.FC = () => {
               fontWeight: 900, 
               borderRadius: 2, 
               px: 3,
-              boxShadow: '0 4px 12px rgba(239, 68, 68, 0.2)'
+              boxShadow: 'none'
             }}
           >
             Yes, Log Out
@@ -714,11 +692,10 @@ export const DoctorProfileScreen: React.FC = () => {
           severity={toast.severity}
           sx={{
             width: '100%',
-            borderRadius: 3,
+            borderRadius: '6px',
             fontWeight: 800,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            backdropFilter: 'blur(10px)',
-            bgcolor: alpha(theme.palette[toast.severity].main, 0.9),
+            boxShadow: 'none',
+            bgcolor: theme.palette[toast.severity].main,
             color: '#fff',
             '& .MuiAlert-icon': { color: '#fff' }
           }}

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  Box, Typography, Stack, Grid, Avatar, Button, Chip,
+  Box, Typography, Stack, Grid, Avatar, Button,
   TextField, useTheme, alpha, Divider,
   Dialog, DialogTitle, DialogContent, DialogActions,
   Snackbar, Alert, Slide, MenuItem
@@ -15,42 +15,14 @@ import { IconButton } from '@mui/material';
 import api from '../../../api';
 import PhilippineAddressSelector from '../../shared_queueandappointment/PhilippineAddressSelector';
 
-// --- Theme / Style Helpers ---
-const getGlassStyle = (isDark: boolean) => ({
-  background: isDark ? 'rgba(15, 23, 42, 0.6)' : 'rgba(255, 255, 255, 0.8)',
-  backdropFilter: 'blur(20px)',
-  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
-  borderRadius: 6,
-  boxShadow: isDark
-    ? '0 10px 40px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.05)'
-    : '0 10px 40px rgba(148, 163, 184, 0.12), inset 0 1px 0 rgba(255,255,255,0.6)',
-  transition: 'all 0.3s ease',
-});
-
-
-// --- Mock Data ---
-const MOCK_PROFILE = {
-  firstName: 'Eleanor',
-  lastName: 'Rigby',
-  role: 'Clinical Staff',
-  department: 'Triage & Queueing',
-  email: 'e.rigby@gsypharma.com',
-  phone: '+1 (555) 019-2837',
-  employeeId: 'EMP-9021',
-  branch: 'GSY Main Clinic - Medical Hub',
-  gender: 'Female',
-  status: 'Active Account',
-  permissions: ['Queue Management', 'Vitals Entry', 'Appointment Moderation'],
-  assignedDoctors: [
-    { name: 'Dr. Sarah Jenkins', specialization: 'Cardiology' },
-    { name: 'Dr. Michael Chen', specialization: 'Dermatology' }
-  ],
-  recentActivity: [
-    { action: 'Recorded Vitals for Queue A-021', time: '10 mins ago' },
-    { action: 'Approved Appointment Request #829', time: '1 hour ago' },
-    { action: 'Called Patient to Room 3', time: '2 hours ago' },
-  ]
+// --- Plain panel style (spec §4.19): white, bordered, no glass. ---
+const plainPanel = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
 };
+
 
 // --- Sub-components ---
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,7 +49,7 @@ const InfoRow = ({ label, value, icon: Icon, helper }: any) => (
 const SectionHeader = ({ title, icon: Icon, color }: any) => (
   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
     <Box sx={{
-      p: 1, borderRadius: 2,
+      p: 1, borderRadius: '6px',
       bgcolor: alpha(color || '#3b82f6', 0.1),
       color: color || '#3b82f6',
       display: 'flex'
@@ -90,8 +62,6 @@ const SectionHeader = ({ title, icon: Icon, color }: any) => (
 
 export const StaffProfileScreen: React.FC = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const glass = getGlassStyle(isDark);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [user, setUser] = useState<any>(JSON.parse(localStorage.getItem('user') || '{}'));
@@ -286,7 +256,7 @@ export const StaffProfileScreen: React.FC = () => {
         onClose={() => setShowLogoutConfirm(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '6px', p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 950, letterSpacing: -1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <LogOut size={20} color={theme.palette.error.main} /> Sign Out
@@ -297,27 +267,19 @@ export const StaffProfileScreen: React.FC = () => {
           </Typography>
         </DialogContent>
         <DialogActions sx={{ p: 3, gap: 1 }}>
-          <Button onClick={() => setShowLogoutConfirm(false)} sx={{ fontWeight: 700, borderRadius: 2 }}>
+          <Button onClick={() => setShowLogoutConfirm(false)} sx={{ fontWeight: 700, borderRadius: '6px' }}>
             Cancel
           </Button>
           <Button
             variant="contained"
             color="error"
             onClick={handleLogout}
-            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+            sx={{ fontWeight: 800, borderRadius: '6px', px: 3 }}
           >
             Sign Out
           </Button>
         </DialogActions>
       </Dialog>
-      {/* --- Dynamic Background --- */}
-      <Box sx={{
-        position: 'fixed', top: 0, left: 0, right: 0, height: 400,
-        background: isDark
-          ? 'linear-gradient(180deg, rgba(30,58,138,0.1) 0%, transparent 100%)'
-          : 'linear-gradient(180deg, rgba(59,130,246,0.05) 0%, transparent 100%)',
-        zIndex: -1, pointerEvents: 'none'
-      }} />
 
       {/* --- Header Section --- */}
       <Box sx={{ mb: 6 }}>
@@ -336,7 +298,7 @@ export const StaffProfileScreen: React.FC = () => {
                 <Button
                   variant="outlined"
                   onClick={handleCancel}
-                  sx={{ borderRadius: 3, px: 3, py: 1.2, fontWeight: 900, borderWidth: 2 }}
+                  sx={{ borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900, borderWidth: 2 }}
                 >
                   Cancel
                 </Button>
@@ -346,10 +308,10 @@ export const StaffProfileScreen: React.FC = () => {
                   onClick={handleSaveProfile}
                   disabled={loading}
                   sx={{
-                    borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
-                    bgcolor: 'success.main',
-                    boxShadow: '0 8px 24px rgba(16,185,129,0.3)',
-                    '&:hover': { bgcolor: 'success.dark' }
+                    borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
+                    bgcolor: 'primary.main',
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: 'primary.dark' }
                   }}
                 >
                   {loading ? 'Saving...' : 'Save Changes'}
@@ -361,9 +323,9 @@ export const StaffProfileScreen: React.FC = () => {
                 startIcon={<Edit2 size={18} />}
                 onClick={() => setIsEditing(true)}
                 sx={{
-                  borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                  borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
                   bgcolor: 'primary.main',
-                  boxShadow: '0 8px 24px rgba(59,130,246,0.3)',
+                  boxShadow: 'none',
                 }}
               >
                 Edit Profile
@@ -375,7 +337,7 @@ export const StaffProfileScreen: React.FC = () => {
               startIcon={<LogOut size={18} />}
               onClick={() => setShowLogoutConfirm(true)}
               sx={{
-                borderRadius: 3, px: 3, py: 1.2, fontWeight: 900,
+                borderRadius: '6px', px: 3, py: 1.2, fontWeight: 900,
                 borderWidth: 2,
                 '&:hover': { borderWidth: 2 }
               }}
@@ -393,14 +355,11 @@ export const StaffProfileScreen: React.FC = () => {
 
             {/* 1. Identity Hero Card */}
             <Box sx={{
-              ...glass, p: 4,
+              ...plainPanel, p: 4,
               display: 'flex',
               flexDirection: { xs: 'column', sm: 'row' },
               alignItems: 'center',
               gap: 4,
-              background: isDark
-                ? 'linear-gradient(135deg, rgba(30,58,138,0.3) 0%, rgba(15,23,42,0.6) 100%)'
-                : 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.9) 100%)',
             }}>
               <Box sx={{ position: 'relative' }}>
                 <input
@@ -410,28 +369,28 @@ export const StaffProfileScreen: React.FC = () => {
                   accept="image/*"
                   onChange={handleAvatarUpload}
                 />
-                <Avatar 
+                <Avatar
                   src={user.profile_picture_url}
                   sx={{
                     width: 120, height: 120,
                     bgcolor: 'primary.main',
                     fontSize: '3rem',
                     fontWeight: 900,
-                    boxShadow: '0 8px 32px rgba(59,130,246,0.4)',
-                    border: '4px solid rgba(255,255,255,0.1)'
+                    boxShadow: 'none',
+                    border: '4px solid #f8fafc'
                   }}
                 >
                   {initials}
                 </Avatar>
                 <IconButton
                   onClick={() => fileInputRef.current?.click()}
+                  aria-label="Change profile picture"
                   sx={{
                     position: 'absolute', bottom: 0, right: 0,
                     bgcolor: 'primary.main', color: '#fff',
-                    p: 1, border: `3px solid ${isDark ? '#0f172a' : '#fff'}`,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-                    '&:hover': { bgcolor: 'primary.dark', transform: 'scale(1.1)' },
-                    transition: '0.2s',
+                    p: 1, border: '3px solid #ffffff',
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: 'primary.dark' },
                     zIndex: 2
                   }}
                 >
@@ -442,29 +401,29 @@ export const StaffProfileScreen: React.FC = () => {
                 <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: -1, mb: 0.5 }}>
                   {displayName}
                 </Typography>
-                <Stack direction="row" spacing={1} sx={{ justifyContent: { xs: 'center', sm: 'flex-start' }, alignItems: 'center', mb: 2 }}>
-                  <Typography variant="subtitle1" sx={{ color: 'primary.main', fontWeight: 800 }}>
-                    {user.role || MOCK_PROFILE.role}
-                  </Typography>
-                  <Typography sx={{ color: 'text.secondary', opacity: 0.5 }}>•</Typography>
-                  <Typography variant="subtitle1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                    {user.department || MOCK_PROFILE.department}
-                  </Typography>
-                </Stack>
-                <Chip
-                  icon={<CheckCircle2 size={14} />}
-                  label="Active Account"
-                  sx={{
-                    bgcolor: 'rgba(16,185,129,0.1)',
-                    color: '#10b981',
-                    fontWeight: 900,
-                    borderRadius: 2,
-                    px: 1
-                  }}
-                />
+                {/* Role and department render only when the real record
+                    has them — nothing invented fills in. */}
+                {(user.role || user.department) && (
+                  <Stack direction="row" spacing={1} sx={{ justifyContent: { xs: 'center', sm: 'flex-start' }, alignItems: 'center', mb: 2 }}>
+                    {user.role && (
+                      <Typography variant="subtitle1" sx={{ color: 'primary.main', fontWeight: 800 }}>
+                        {user.role}
+                      </Typography>
+                    )}
+                    {user.role && user.department && (
+                      <Typography sx={{ color: 'text.secondary', opacity: 0.5 }}>•</Typography>
+                    )}
+                    {user.department && (
+                      <Typography variant="subtitle1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                        {user.department}
+                      </Typography>
+                    )}
+                  </Stack>
+                )}
               </Box>
-            </Box>            {/* 2. Personal Information Section */}
-            <Box sx={{ ...glass, p: 4 }}>
+            </Box>
+            {/* 2. Personal Information Section */}
+            <Box sx={{ ...plainPanel, p: 4 }}>
               <SectionHeader title="Personal Information" icon={UserIcon} color="#3b82f6" />
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, sm: 4 }}>
@@ -618,14 +577,16 @@ export const StaffProfileScreen: React.FC = () => {
                     <InfoRow label="Address" value={formData.address || 'Not provided'} icon={MapPin} />
                   )}
                 </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <InfoRow
-                    label="Work Email"
-                    value={user.email || MOCK_PROFILE.email}
-                    icon={Mail}
-                    helper="Please contact IT to change your official work email."
-                  />
-                </Grid>
+                {user.email && (
+                  <Grid size={{ xs: 12 }}>
+                    <InfoRow
+                      label="Work Email"
+                      value={user.email}
+                      icon={Mail}
+                      helper="Please contact IT to change your official work email."
+                    />
+                  </Grid>
+                )}
               </Grid>
             </Box>
           </Stack>
@@ -636,8 +597,8 @@ export const StaffProfileScreen: React.FC = () => {
           <Stack spacing={4}>
 
             {/* 3. Assigned Physicians Section */}
-            <Box sx={{ ...glass, p: 4 }}>
-              <SectionHeader title="Assigned Physicians" icon={Stethoscope} color="#8b5cf6" />
+            <Box sx={{ ...plainPanel, p: 4 }}>
+              <SectionHeader title="Assigned Physicians" icon={Stethoscope} color="#3b82f6" />
               <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, mb: 3 }}>
                 You are currently prioritizing patients for the following physicians:
               </Typography>
@@ -646,13 +607,13 @@ export const StaffProfileScreen: React.FC = () => {
                   <Box
                     key={i}
                     sx={{
-                      p: 2, borderRadius: 3,
-                      bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                      border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`,
+                      p: 2, borderRadius: '6px',
+                      bgcolor: '#f8fafc',
+                      border: '1px solid #e2e8f0',
                       display: 'flex', alignItems: 'center', gap: 2
                     }}
                   >
-                    <Avatar sx={{ bgcolor: alpha('#8b5cf6', 0.1), color: '#8b5cf6', width: 40, height: 40 }}>
+                    <Avatar sx={{ bgcolor: alpha('#3b82f6', 0.1), color: '#3b82f6', width: 40, height: 40 }}>
                       <Stethoscope size={20} />
                     </Avatar>
                     <Box>
@@ -662,9 +623,9 @@ export const StaffProfileScreen: React.FC = () => {
                   </Box>
                 )) : (
                   <Box sx={{
-                    p: 3, textAlign: 'center', borderRadius: 3,
-                    bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
-                    border: `1px dashed ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`
+                    p: 3, textAlign: 'center', borderRadius: '6px',
+                    bgcolor: '#f8fafc',
+                    border: '1px dashed #e2e8f0'
                   }}>
                     <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, fontStyle: 'italic' }}>
                       No physicians currently assigned.
@@ -675,18 +636,14 @@ export const StaffProfileScreen: React.FC = () => {
             </Box>
 
 
-            <Box sx={{ ...glass, p: 4, position: 'relative', overflow: 'hidden' }}>
-              <Box sx={{
-                position: 'absolute', top: -20, right: -20, width: 100, height: 100,
-                bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: '50%', zIndex: 0
-              }} />
-              <Typography variant="h6" sx={{ fontWeight: 900, mb: 3, display: 'flex', alignItems: 'center', gap: 1.5, letterSpacing: -0.5, position: 'relative' }}>
-                <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
+            <Box sx={{ ...plainPanel, p: 4 }}>
+              <Typography variant="h6" sx={{ fontWeight: 900, mb: 3, display: 'flex', alignItems: 'center', gap: 1.5, letterSpacing: -0.5 }}>
+                <Box sx={{ p: 1, borderRadius: '6px', bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
                   <ShieldCheck size={20} />
                 </Box>
                 Account Security
               </Typography>
-              <Stack spacing={2} sx={{ position: 'relative' }}>
+              <Stack spacing={2}>
                 <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                   Protect your staff account by maintaining a secure password.
                 </Typography>
@@ -696,14 +653,12 @@ export const StaffProfileScreen: React.FC = () => {
                   startIcon={<Lock size={18} />}
                   onClick={() => setShowPasswordDialog(true)}
                   sx={{
-                    borderRadius: 3,
+                    borderRadius: '6px',
                     fontWeight: 900,
                     py: 1.5,
-                    background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                    '&:hover': {
-                      background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
-                    }
+                    bgcolor: '#0f172a',
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: '#1e293b' }
                   }}
                 >
                   Change Login Password
@@ -730,7 +685,7 @@ export const StaffProfileScreen: React.FC = () => {
         onClose={() => setShowPasswordDialog(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '6px', p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 950, letterSpacing: -1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Lock size={20} /> Change Password
@@ -770,7 +725,7 @@ export const StaffProfileScreen: React.FC = () => {
             variant="contained"
             onClick={handleChangePassword}
             disabled={passwordLoading}
-            sx={{ fontWeight: 900, borderRadius: 2, px: 3 }}
+            sx={{ fontWeight: 900, borderRadius: '6px', px: 3 }}
           >
             {passwordLoading ? 'Updating...' : 'Update Password'}
           </Button>
@@ -791,12 +746,8 @@ export const StaffProfileScreen: React.FC = () => {
           severity={toast.severity}
           sx={{
             width: '100%',
-            borderRadius: 3,
+            borderRadius: '6px',
             fontWeight: 800,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            backdropFilter: 'blur(10px)',
-            bgcolor: alpha(theme.palette[toast.severity].main, 0.9),
-            color: '#fff',
             '& .MuiAlert-icon': { color: '#fff' }
           }}
         >

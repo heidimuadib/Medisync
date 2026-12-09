@@ -1,7 +1,14 @@
 import React from 'react';
 import { Box, Typography, Stack } from '@mui/material';
-import { getDoctorGlassStyle, getSubtle } from './glassStyles';
 import { type DoctorAppointment, STATUS_UI_CONFIG } from '../brain/types';
+
+const surfaceSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+};
+
+const subtle = (o: number) => `rgba(15, 23, 42, ${o})`;
 
 interface Props {
   currentDate: Date;
@@ -10,9 +17,7 @@ interface Props {
   isDark: boolean;
 }
 
-export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onSelectDate, isDark }) => {
-  const glassStyle = getDoctorGlassStyle(isDark);
-  const subtle = (o: number) => getSubtle(isDark, o);
+export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onSelectDate }) => {
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -35,7 +40,7 @@ export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onS
           p: 2, 
           borderBottom: `1px solid ${subtle(0.04)}`, 
           borderRight: `1px solid ${subtle(0.04)}`,
-          bgcolor: isDark ? 'rgba(0,0,0,0.1)' : 'rgba(0,0,0,0.02)',
+          bgcolor: 'rgba(15, 23, 42, 0.02)',
           opacity: 0.3
         }} />
       );
@@ -56,8 +61,8 @@ export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onS
             p: { xs: 0.8, md: 1.5 },
             borderBottom: `1px solid ${subtle(0.06)}`,
             borderRight: (firstDay + d) % 7 === 0 ? 'none' : `1px solid ${subtle(0.06)}`,
-            bgcolor: isToday ? (isDark ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.04)') : 'transparent',
-            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+            bgcolor: isToday ? 'rgba(59,130,246,0.04)' : 'transparent',
+            transition: 'background-color 0.15s ease',
             cursor: 'pointer',
             position: 'relative',
             outline: isToday ? '2px solid #3b82f6' : 'none',
@@ -65,9 +70,6 @@ export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onS
             zIndex: isToday ? 2 : 1,
             '&:hover': {
               bgcolor: subtle(0.04),
-              zIndex: 3,
-              transform: 'translateY(-2px)',
-              boxShadow: isDark ? '0 10px 40px rgba(0,0,0,0.5)' : '0 10px 40px rgba(0,0,0,0.05)',
             }
           }}>
           <Typography 
@@ -119,7 +121,7 @@ export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onS
           {isToday && (
             <Typography variant="caption" sx={{ 
               position: 'absolute', top: 12, right: 12,
-              color: '#3b82f6', fontWeight: 900, fontSize: '0.55rem', textTransform: 'uppercase', letterSpacing: 1,
+              color: '#3b82f6', fontWeight: 900, fontSize: '0.55rem',
               display: { xs: 'none', md: 'block' }
             }}>
               Today
@@ -132,21 +134,21 @@ export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onS
   };
 
   return (
-    <Box sx={{ 
-      ...glassStyle, 
+    <Box sx={{
+      ...surfaceSx,
       width: '100%',
       minHeight: 500,
-      display: 'flex', 
-      flexDirection: 'column', 
+      display: 'flex',
+      flexDirection: 'column',
       overflow: 'hidden',
-      boxShadow: isDark ? '0 25px 50px -12px rgba(0,0,0,0.5)' : '0 25px 50px -12px rgba(0,0,0,0.05)',
+      boxShadow: 'none',
       border: `1px solid ${subtle(0.12)}`
     }}>
       {/* Calendar Weekday Header */}
-      <Box sx={{ 
-        display: 'grid', 
-        gridTemplateColumns: 'repeat(7, 1fr)', 
-        bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+      <Box sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(7, 1fr)',
+        bgcolor: '#f8fafc',
         borderBottom: `1px solid ${subtle(0.08)}`
       }}>
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => {
@@ -157,11 +159,9 @@ export const DoctorCalendar: React.FC<Props> = ({ currentDate, appointments, onS
               variant="caption" 
               sx={{ 
                 py: 1.5, 
-                textAlign: 'center', 
-                fontWeight: 900, 
-                color: 'text.secondary', 
-                letterSpacing: 1, 
-                textTransform: 'uppercase',
+                textAlign: 'center',
+                fontWeight: 900,
+                color: 'text.secondary',
                 fontSize: { xs: '0.6rem', md: '0.65rem' },
                 opacity: 0.6
               }}>

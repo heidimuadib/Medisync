@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Box, Container, Typography, Link, Stack } from '@mui/material';
 import { Navbar } from '../components/Navbar';
 import { LegalModal, type LegalDocType } from '../components/LegalModal';
@@ -10,6 +11,7 @@ interface GlobalLayoutProps {
 }
 
 export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginClick, onRegisterClick }) => {
+  const navigate = useNavigate();
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocType>(null);
 
@@ -18,34 +20,42 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
     setLegalModalOpen(true);
   };
 
+  // The app has one sign-in page (/login); the role a user lands on is
+  // decided after sign-in. The footer therefore sends each portal to its
+  // own login entry: patient uses the patient login, doctor and staff go
+  // to /login with the portal named, so the three links are distinct and
+  // the auth screens (Phase 3) can use the portal parameter.
+  const portalLinks = [
+    { label: 'Patient Login', action: () => { if (onLoginClick) onLoginClick(); else navigate('/login'); } },
+    { label: 'Doctor Portal', action: () => navigate('/login?portal=doctor') },
+    { label: 'Staff Dashboard', action: () => navigate('/login?portal=staff') },
+  ];
+
   return (
-    <Box sx={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
+    <Box sx={{
+      minHeight: '100vh',
+      display: 'flex',
       flexDirection: 'column',
-      bgcolor: '#040914' // Matching --bg-primary
+      bgcolor: '#ffffff'
     }}>
       <Navbar onLoginClick={onLoginClick} onRegisterClick={onRegisterClick} />
-      
+
       <Box component="main" sx={{ flex: 1, pt: 0 }}>
         {children}
       </Box>
-      
+
       <Box component="footer" sx={{
         mt: 10,
         pt: 8,
         pb: 5,
-        bgcolor: 'rgba(12, 19, 45, 0.5)', // --bg-glass-card
-        backdropFilter: 'blur(16px)',
-        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: '32px 32px 0 0',
-        boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
+        bgcolor: '#ffffff',
+        borderTop: '1px solid #e2e8f0',
       }}>
         <Container maxWidth="xl">
-          <Stack 
-            direction={{ xs: 'column', md: 'row' }} 
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
             spacing={5}
-            sx={{ 
+            sx={{
               justifyContent: 'space-between',
               alignItems: 'flex-start'
             }}
@@ -53,48 +63,43 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
             {/* Footer Brand */}
             <Box sx={{ maxWidth: 300 }}>
               <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
-                <Box 
-                  component="img" 
-                  src="/gsypharma_logo.png" 
-                  alt="GSY Pharma Logo" 
-                  sx={{ width: 40, height: 40, borderRadius: 2, objectFit: 'contain' }} 
+                <Box
+                  component="img"
+                  src="/gsypharma_logo.png"
+                  alt="GSY Pharma Logo"
+                  sx={{ width: 40, height: 40, borderRadius: 1.5, objectFit: 'contain' }}
                 />
                 <Box>
-                  <Typography variant="h6" sx={{ 
-                    color: 'white', 
+                  <Typography variant="h6" sx={{
+                    color: '#0f172a',
                     fontWeight: 700,
-                    textShadow: '0 0 20px rgba(59, 130, 246, 0.5)' // glow-text
                   }}>
                     GSY Pharma
                   </Typography>
                 </Box>
               </Stack>
-              <Typography variant="body2" sx={{ color: '#94a3b8', lineHeight: 1.6 }}>
-                Premier healthcare technology provider committed to modernizing clinic management and elevating patient care through secure, innovative digital solutions.
+              <Typography variant="body2" sx={{ color: '#475569', lineHeight: 1.6 }}>
+                GSY Pharma is the clinic&apos;s patient portal: check the live queue, book a visit, find your doctor, and message the clinic.
               </Typography>
             </Box>
 
             {/* Footer Links */}
             <Box>
-              <Typography variant="subtitle1" sx={{ color: 'white', fontWeight: 600, mb: 2.5 }}>
+              <Typography variant="subtitle1" sx={{ color: '#0f172a', fontWeight: 600, mb: 2.5 }}>
                 Portals
               </Typography>
               <Stack spacing={1.5}>
-                {[
-                  { label: 'Patient Login', action: onLoginClick },
-                  { label: 'Doctor Portal', action: onLoginClick },
-                  { label: 'Staff Dashboard', action: onLoginClick }
-                ].map((item) => (
+                {portalLinks.map((item) => (
                   <Link
                     key={item.label}
                     component="button"
                     variant="body2"
-                    onClick={() => item.action?.()}
-                    sx={{ 
-                      color: '#94a3b8', 
+                    onClick={() => item.action()}
+                    sx={{
+                      color: '#475569',
                       textAlign: 'left',
                       textDecoration: 'none',
-                      transition: 'all 0.2s',
+                      transition: 'color 0.2s',
                       '&:hover': { color: '#3b82f6' }
                     }}
                   >
@@ -106,7 +111,7 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
 
             {/* Footer Links - Additional (Optional) */}
             <Box>
-              <Typography variant="subtitle1" sx={{ color: 'white', fontWeight: 600, mb: 2.5 }}>
+              <Typography variant="subtitle1" sx={{ color: '#0f172a', fontWeight: 600, mb: 2.5 }}>
                 Legal
               </Typography>
               <Stack spacing={1.5}>
@@ -116,11 +121,11 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
                     component="button"
                     variant="body2"
                     onClick={() => openLegalModal(label as LegalDocType)}
-                    sx={{ 
-                      color: '#94a3b8', 
+                    sx={{
+                      color: '#475569',
                       textAlign: 'left',
                       textDecoration: 'none',
-                      transition: 'all 0.2s',
+                      transition: 'color 0.2s',
                       '&:hover': { color: '#3b82f6' }
                     }}
                   >
@@ -132,18 +137,18 @@ export const GlobalLayout: React.FC<GlobalLayoutProps> = ({ children, onLoginCli
           </Stack>
 
           {/* Copyright */}
-          <Box sx={{ mt: 8, pt: 3, borderTop: '1px solid rgba(255, 255, 255, 0.05)', textAlign: 'center' }}>
-            <Typography variant="caption" sx={{ color: '#64748b' }}>
+          <Box sx={{ mt: 8, pt: 3, borderTop: '1px solid #e2e8f0', textAlign: 'center' }}>
+            <Typography variant="caption" sx={{ color: '#475569' }}>
               © {new Date().getFullYear()} GSY Pharma. All rights reserved.
             </Typography>
           </Box>
         </Container>
       </Box>
 
-      <LegalModal 
-        open={legalModalOpen} 
-        docType={activeLegalDoc} 
-        onClose={() => setLegalModalOpen(false)} 
+      <LegalModal
+        open={legalModalOpen}
+        docType={activeLegalDoc}
+        onClose={() => setLegalModalOpen(false)}
       />
     </Box>
   );

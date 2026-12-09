@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { getGlassStyle, getSubtle } from './glassStyles.tsx';
-import { STATUS_CONFIG, type Appointment, MOCK_APPOINTMENTS } from '../brain/appointment-core';
+import { STATUS_CONFIG, type Appointment } from '../brain/appointment-core';
+import { panelSx, subtle } from './panelStyles';
 
 interface Props {
   currentDate: Date;
@@ -11,12 +11,15 @@ interface Props {
   onOpenDetail: (apt: Appointment) => void;
 }
 
-export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appointments, setSelectedDayDetail, onOpenDetail }) => {
+/**
+ * Appointment calendar (spec §4.7): same function, plain white cells.
+ * Day cells are real buttons; the status dots are flat, with no shadow.
+ */
+export const AppointmentCalendar: React.FC<Props> = ({ currentDate, appointments, setSelectedDayDetail, onOpenDetail }) => {
   if (!currentDate || !(currentDate instanceof Date) || isNaN(currentDate.getTime())) {
     return null;
   }
-  const glassStyle = getGlassStyle(isDark);
-  const subtle = (o: number) => getSubtle(isDark, o);
+  const subtleFn = (o: number) => subtle(o);
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -31,7 +34,7 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
   const renderCells = () => {
     const cells = [];
     for (let i = 0; i < firstDay; i++) cells.push(<Box key={`empty-${i}`} />);
-    
+
     for (let d = 1; d <= days; d++) {
       const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const dayAppts = appointments.filter(a => a.date === dateStr);
@@ -40,6 +43,9 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
       cells.push(
         <Box
           key={d}
+          component="button"
+          type="button"
+          aria-label={`${d}${dayAppts.length > 0 ? `, ${dayAppts.length} appointment${dayAppts.length === 1 ? '' : 's'}` : ''}`}
           onClick={() => {
             if (dayAppts.length === 1) {
               onOpenDetail(dayAppts[0]);
@@ -50,23 +56,21 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
           sx={{
             minHeight: { xs: 80, sm: 100 },
             p: 1.5,
-            borderRadius: 3,
+            borderRadius: '6px',
             cursor: 'pointer',
-            bgcolor: isToday ? 'primary.main' : subtle(0.02),
+            bgcolor: isToday ? 'primary.main' : '#ffffff',
             color: isToday ? '#fff' : 'text.primary',
-            border: isToday ? 'none' : `1px solid ${subtle(0.06)}`,
+            border: isToday ? 'none' : `1px solid ${subtleFn(0.06)}`,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
+            fontFamily: 'inherit',
+            textAlign: 'left',
             '&:hover': {
-              bgcolor: isToday ? 'primary.dark' : subtle(0.04),
-              transform: 'scale(1.02)',
-              zIndex: 1,
-              boxShadow: isToday ? '0 8px 24px rgba(59,130,246,0.4)' : '0 8px 24px rgba(0,0,0,0.1)',
+              bgcolor: isToday ? 'primary.dark' : '#f8fafc',
             },
-            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
           }}>
-          <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '0.9rem' }}>{d}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.9rem' }}>{d}</Typography>
           <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 1 }}>
             {dayAppts.map(a => (
               <Box
@@ -74,7 +78,6 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
                 sx={{
                   width: 6, height: 6, borderRadius: '50%',
                   bgcolor: STATUS_CONFIG[a.status].color,
-                  boxShadow: `0 0 8px ${STATUS_CONFIG[a.status].color}`,
                 }}
               />
             ))}
@@ -86,7 +89,7 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
   };
 
   return (
-    <Box sx={{ ...glassStyle, p: 3, overflow: 'hidden' }}>
+    <Box sx={{ ...panelSx, p: 3, overflow: 'hidden' }}>
       <Box sx={{
         display: 'grid',
         gridTemplateColumns: 'repeat(7, 1fr)',
@@ -95,7 +98,7 @@ export const AppointmentCalendar: React.FC<Props> = ({ currentDate, isDark, appo
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => (
           <Typography key={w} variant="caption" sx={{
             textAlign: 'center',
-            fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase',
+            fontWeight: 700, color: 'text.secondary',
             letterSpacing: 1.2, pb: 2, fontSize: '0.65rem'
           }}>
             {w}

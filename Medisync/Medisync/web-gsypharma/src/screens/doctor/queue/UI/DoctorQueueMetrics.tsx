@@ -1,56 +1,14 @@
 import React from 'react';
-import { Box, Typography, Grid, styled, alpha, Stack, TextField, MenuItem, InputAdornment, useTheme } from '@mui/material';
+import { Box, Typography, TextField, MenuItem, InputAdornment, Stack, Button } from '@mui/material';
 import { Search } from 'lucide-react';
 import type { DoctorQueueStats } from '../brain/doctorQueueTypes';
 
-const GlassCard = styled(Box)(({ theme }) => ({
-  background: alpha(theme.palette.background.paper, 0.05),
-  backdropFilter: 'blur(20px)',
-  border: `1px solid ${alpha(theme.palette.divider, 0.1)}`,
-  borderRadius: 24,
-  padding: theme.spacing(3),
-}));
-
-const SearchInput = styled(TextField)(({ theme }) => ({
-  '& .MuiOutlinedInput-root': {
-    backgroundColor: alpha(theme.palette.background.paper, 0.05),
-    backdropFilter: 'blur(10px)',
-    borderRadius: 16,
-    '& fieldset': { borderColor: alpha(theme.palette.divider, 0.1) },
-    '&:hover fieldset': { borderColor: alpha('#3b82f6', 0.3) },
-    '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
-  },
-}));
-
-const StatCard = styled(Box, {
-  shouldForwardProp: (prop) => prop !== 'activecolor',
-})(({ theme, activecolor }: { theme?: any, activecolor?: string }) => ({
-  flex: 1,
-  padding: '1rem',
-  borderRadius: 20,
-  background: alpha(activecolor || (theme as any).palette.divider, 0.05),
-  border: `1px solid ${alpha(activecolor || (theme as any).palette.divider, 0.1)}`,
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'center',
-  alignItems: 'center',
-  gap: 2,
-  transition: 'all 0.2s ease',
-  cursor: 'pointer',
-  '&:hover': {
-    transform: 'translateY(-2px)',
-    background: alpha(activecolor || (theme as any).palette.divider, 0.08),
-  }
-}));
-
-const PulseDot = styled(Box)(({ color }: { color: string }) => ({
-  width: 6,
-  height: 6,
-  borderRadius: '50%',
-  backgroundColor: color,
-  boxShadow: `0 0 10px ${color}`,
-  animation: 'pulse 2s infinite'
-}));
+/**
+ * Doctor queue figures — one plain list. The numbers are counted from
+ * the fetched queue in useDoctorQueue; nothing here is invented. Each
+ * row is a filter button; the active filter is bold with a blue edge,
+ * never a colour.
+ */
 
 interface Props {
   stats: DoctorQueueStats;
@@ -62,75 +20,110 @@ interface Props {
   setFilterType: (t: string) => void;
 }
 
-export const DoctorQueueMetrics: React.FC<Props> = ({ 
-  stats, currentFilter, onFilterStatus, searchQuery, setSearchQuery, filterType, setFilterType 
+export const DoctorQueueMetrics: React.FC<Props> = ({
+  stats, currentFilter, onFilterStatus, searchQuery, setSearchQuery, filterType, setFilterType
 }) => {
-  const theme = useTheme();
   const metrics = [
-    { key: 'ALL', label: 'ALL', value: stats.all, color: '#8b5cf6' },
-    { key: 'ACTIVE', label: 'ACTIVE', value: stats.active, color: '#3b82f6', pulse: true },
-    { key: 'SERVING', label: 'SERVING', value: stats.serving, color: '#ef4444', pulse: true },
-    { key: 'DONE', label: 'DONE', value: stats.done, color: '#10b981' },
+    { key: 'ALL', label: 'All', value: stats.all },
+    { key: 'ACTIVE', label: 'Active', value: stats.active },
+    { key: 'SERVING', label: 'Serving', value: stats.serving },
+    { key: 'DONE', label: 'Done', value: stats.done },
   ];
 
   return (
-    <GlassCard>
-      <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 900, letterSpacing: 2, display: 'block', mb: 2 }}>
-        LIVE STATISTICS
+    <Box sx={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', p: 3 }}>
+      <Typography variant="subtitle2" sx={{ color: 'text.secondary', mb: 2 }}>
+        Live statistics
       </Typography>
-      
-      <Grid container spacing={1.5} sx={{ mb: 3 }}>
-        {metrics.map((m) => (
-          <Grid size={{ xs: 6 }} key={m.key}>
-            <StatCard
-              activecolor={m.color}
-              onClick={() => onFilterStatus(currentFilter === m.key ? 'ALL' : m.key)}
-              sx={{
-                border: currentFilter === m.key ? `2px solid ${m.color}` : undefined,
-                boxShadow: currentFilter === m.key ? `0 0 15px ${alpha(m.color, 0.1)}` : undefined,
-              }}
+
+      <Box
+        component="ul"
+        aria-label="Queue figures"
+        sx={{ listStyle: 'none', m: 0, p: 0, mb: 3 }}
+      >
+        {metrics.map((m) => {
+          const isActive = currentFilter === m.key;
+          return (
+            <Box
+              component="li"
+              key={m.key}
+              sx={{ borderBottom: '1px solid #e2e8f0', '&:last-child': { borderBottom: 'none' } }}
             >
-              <Typography variant="h5" sx={{ fontWeight: 900, color: m.color, fontFamily: '"Outfit", sans-serif' }}>
-                {m.value}
-              </Typography>
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-                {m.pulse && <PulseDot color={m.color} />}
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, fontSize: '0.65rem' }}>
+              <Button
+                fullWidth
+                aria-pressed={isActive}
+                onClick={() => onFilterStatus(currentFilter === m.key ? 'ALL' : m.key)}
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  py: 1,
+                  px: 0.5,
+                  borderLeft: isActive ? '3px solid #3b82f6' : '3px solid transparent',
+                  borderRadius: '6px',
+                  color: 'text.primary',
+                  textTransform: 'none',
+                  fontWeight: isActive ? 800 : 400,
+                }}
+              >
+                <Typography component="span" sx={{ fontWeight: isActive ? 800 : 400 }}>
                   {m.label}
                 </Typography>
-              </Stack>
-            </StatCard>
-          </Grid>
-        ))}
-      </Grid>
+                <Typography
+                  component="span"
+                  sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {m.value}
+                </Typography>
+              </Button>
+            </Box>
+          );
+        })}
+      </Box>
 
-      <Box sx={{ pt: 2, borderTop: `1px solid ${alpha(theme.palette.divider, 0.1)}` }}>
+      <Box sx={{ pt: 2, borderTop: '1px solid #e2e8f0' }}>
         <Stack spacing={1.5}>
-          <SearchInput
+          <TextField
             fullWidth
             size="small"
-            placeholder="Search patient..."
+            label="Search patient"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             slotProps={{
               input: {
-                startAdornment: <InputAdornment position="start"><Search size={16} color={theme.palette.text.secondary} /></InputAdornment>,
-              }
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search size={16} />
+                  </InputAdornment>
+                ),
+              },
+            }}
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                backgroundColor: '#ffffff',
+                borderRadius: '6px',
+              },
             }}
           />
-          <SearchInput
+          <TextField
             select
             fullWidth
+            label="Queue type"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
             size="small"
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                backgroundColor: '#ffffff',
+                borderRadius: '6px',
+              },
+            }}
           >
-            <MenuItem value="ALL">All Types</MenuItem>
-            <MenuItem value="walk-in">Walk-in Only</MenuItem>
-            <MenuItem value="scheduled">Scheduled Only</MenuItem>
-          </SearchInput>
+            <MenuItem value="ALL">All types</MenuItem>
+            <MenuItem value="walk-in">Walk-in only</MenuItem>
+            <MenuItem value="scheduled">Scheduled only</MenuItem>
+          </TextField>
         </Stack>
       </Box>
-    </GlassCard>
+    </Box>
   );
 };

@@ -1,4 +1,7 @@
-/* Layout Utilities for Staff Screens without Tailwind */
+/* Layout Utilities for Staff Screens without Tailwind.
+   Light-only: white panels, navy text, blue accent. This file is not
+   imported anywhere (dead CSS) but is kept as the staff utility sheet,
+   so it is fixed in place rather than deleted. */
 .screen-header {
   display: flex;
   justify-content: space-between;
@@ -9,7 +12,7 @@
 .screen-title {
   font-size: 1.5rem;
   font-family: var(--font-heading);
-  color: white;
+  color: #0f172a;
 }
 
 /* Grids */
@@ -52,11 +55,11 @@
   justify-content: center;
 }
 
-.icon-box.blue { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-.icon-box.green { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
-.icon-box.purple { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
-.icon-box.teal { background: rgba(20, 184, 166, 0.2); color: #2dd4bf; }
-.icon-box.yellow { background: rgba(234, 179, 8, 0.2); color: #facc15; }
+.icon-box.blue { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+.icon-box.green { background: rgba(34, 197, 94, 0.1); color: #16a34a; }
+.icon-box.teal { background: rgba(20, 184, 166, 0.1); color: #0d9488; }
+.icon-box.yellow { background: rgba(234, 179, 8, 0.1); color: #a16207; }
+/* No .icon-box.purple: purple is not a staff colour. */
 
 /* Forms */
 .form-grid {
@@ -73,17 +76,21 @@
 .input-field {
   width: 100%;
   padding: 12px 16px;
-  background: rgba(16, 26, 56, 0.6);
-  border: 1px solid var(--border-glass);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: var(--radius-sm);
-  color: white;
+  color: #0f172a;
   font-family: var(--font-body);
-  transition: all 0.3s ease;
 }
 
 .input-field:focus {
-  border-color: var(--primary-accent);
-  outline: none;
+  border-color: #3b82f6;
+}
+
+/* A real visible focus ring — the old rule removed the outline. */
+.input-field:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
 }
 
 /* Table */
@@ -96,17 +103,17 @@
 .data-table th {
   padding: 12px 16px;
   color: var(--text-muted);
-  border-bottom: 1px solid var(--border-glass);
+  border-bottom: 1px solid var(--border);
   font-weight: 500;
 }
 
 .data-table td {
   padding: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .data-table tr:hover td {
-  background: rgba(255, 255, 255, 0.02);
+  background: #f8fafc;
 }
 
 .status-badge {
@@ -118,14 +125,14 @@
 
 .status-badge.waiting {
   background: rgba(234, 179, 8, 0.1);
-  color: #facc15;
+  color: #a16207;
 }
 
 /* Profile specific */
 .profile-avatar {
   width: 96px;
   height: 96px;
-  background: rgba(59, 130, 246, 0.2);
+  background: rgba(59, 130, 246, 0.1);
   border: 2px solid var(--primary-accent);
   color: var(--primary-accent);
   border-radius: 50%;
@@ -140,14 +147,14 @@
   border-top: 2px solid transparent;
 }
 
-.queue-column.waiting { border-top-color: #facc15; }
-.queue-column.vitals { border-top-color: #60a5fa; }
-.queue-column.consult { border-top-color: #4ade80; }
+.queue-column.waiting { border-top-color: #f59e0b; }
+.queue-column.vitals { border-top-color: #3b82f6; }
+.queue-column.consult { border-top-color: #22c55e; }
 
 .queue-item {
   padding: 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-glass);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: var(--radius-sm);
 }
 

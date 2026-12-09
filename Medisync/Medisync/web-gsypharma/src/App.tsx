@@ -63,7 +63,7 @@ function App() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<PatientDashboardDirector />} />
           <Route path="queue" element={<PatientQueueScreen />} />
-          {/* Add dummy routes for now to avoid 404s if clicked */}
+          {/* Patient portal screens */}
           <Route path="appointments" element={<PatientAppointmentScreen />} />
           <Route path="messages" element={<MessagingPage userRole="PATIENT" />} />
           <Route

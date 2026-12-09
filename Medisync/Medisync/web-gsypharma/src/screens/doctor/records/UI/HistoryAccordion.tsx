@@ -9,7 +9,17 @@ import AssignmentIcon from '@mui/icons-material/Assignment';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import { type PastVisit, type MedicalCase } from '../brain/recordsTypes';
-import { getPanelStyle } from './glassStyles';
+
+// Plain white surfaces (spec §3).
+const panelSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+  padding: 3,
+  position: 'relative',
+  overflow: 'hidden',
+} as const;
 
 interface Props {
   history: MedicalCase[];
@@ -18,8 +28,7 @@ interface Props {
   compact?: boolean; // For use inside ConsultationSheet
 }
 
-export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResumeCase, isDark, compact = false }) => {
-  const panelStyle = getPanelStyle(isDark);
+export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResumeCase, compact = false }) => {
   const [selectedVisit, setSelectedVisit] = useState<PastVisit | null>(null);
 
   const handleClose = useCallback(() => setSelectedVisit(null), []);
@@ -27,7 +36,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
 
   if (history.length === 0 && !compact) {
     return (
-      <Box sx={{ ...panelStyle, py: 6, textAlign: 'center', mb: 3 }}>
+      <Box sx={{ ...panelSx, py: 6, textAlign: 'center', mb: 3 }}>
          <Typography variant="body1" color="text.secondary" sx={{ fontStyle: 'italic' }}>No previous medical threads found for this patient.</Typography>
       </Box>
     );
@@ -40,14 +49,13 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
            <Accordion 
              key={medCase.caseId}
              defaultExpanded={compact}
-             sx={{ 
-               ...panelStyle, 
-               p: 0, 
+             sx={{
+               ...panelSx,
+               p: 0,
                overflow: 'hidden',
                '&:before': { display: 'none' },
-               boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.2)' : '0 2px 10px rgba(0,0,0,0.05)',
-               transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-               '&:hover': !compact ? { transform: 'translateY(-2px)' } : {}
+               boxShadow: 'none',
+               transition: 'border-color 0.15s ease',
              }}
            >
              <AccordionSummary 
@@ -78,17 +86,17 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                </Box>
                
                {!compact && (
-                 <Box 
-                   sx={{ 
-                     px: 2, 
-                     py: 0.5, 
-                     borderRadius: 2, 
-                     bgcolor: 'primary.main', 
-                     color: '#fff', 
-                     fontSize: '0.8125rem', 
+                 <Box
+                   sx={{
+                     px: 2,
+                     py: 0.5,
+                     borderRadius: '6px',
+                     bgcolor: 'primary.main',
+                     color: '#fff',
+                     fontSize: '0.8125rem',
                      fontWeight: 800,
                      ml: 2,
-                     transition: 'all 0.2s',
+                     transition: 'background-color 0.15s ease',
                      '&:hover': { bgcolor: 'primary.dark' }
                    }}
                  >
@@ -106,25 +114,24 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                    overflowX: compact ? 'visible' : 'auto', 
                    pb: 1, 
                    '&::-webkit-scrollbar': { height: 6 }, 
-                   '&::-webkit-scrollbar-thumb': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)', borderRadius: 10 } 
+                   '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(15,23,42,0.1)', borderRadius: 10 }
                  }}
                >
                  {medCase.visits.map((visit) => (
                    <Box 
                      key={visit.id} 
                      onClick={() => handleSelectVisit(visit)}
-                     sx={{ 
-                       minWidth: compact ? '100%' : 280, 
-                       p: 2, 
-                       borderRadius: 2, 
+                     sx={{
+                       minWidth: compact ? '100%' : 280,
+                       p: 2,
+                       borderRadius: '6px',
                        cursor: 'pointer',
-                       border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.1)'}`,
-                       bgcolor: isDark ? 'rgba(15, 23, 42, 0.3)' : '#ffffff',
+                       border: '1px solid #e2e8f0',
+                       bgcolor: '#ffffff',
                        transition: 'border-color 0.15s ease, background-color 0.15s ease',
                        '&:hover': {
                          borderColor: 'primary.main',
-                         bgcolor: isDark ? 'rgba(59, 130, 246, 0.05)' : 'rgba(59, 130, 246, 0.02)',
-                         boxShadow: '0 4px 15px rgba(0,0,0,0.1)'
+                         bgcolor: '#f8fafc',
                        }
                      }}
                    >
@@ -158,12 +165,12 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
         slotProps={{
           paper: {
             sx: {
-              borderRadius: 6,
-              bgcolor: isDark ? '#0a0f1e' : '#ffffff', // Deeper, more solid background
+              borderRadius: '6px',
+              bgcolor: '#ffffff',
               backgroundImage: 'none',
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.8)',
-              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0,0,0,0.1)'}`,
-              opacity: 1 // Force full opacity
+              boxShadow: 'none',
+              border: '1px solid #e2e8f0',
+              opacity: 1
             }
           }
         }}
@@ -176,7 +183,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                   Clinical Note
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
-                  <Typography variant="caption" sx={{ fontWeight: 800, color: 'primary.main', textTransform: 'uppercase', letterSpacing: 1.2 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, color: 'primary.main' }}>
                     {new Date(selectedVisit.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                   </Typography>
                   <Box sx={{ width: 4, height: 4, borderRadius: '50%', bgcolor: 'text.secondary', opacity: 0.3 }} />
@@ -185,17 +192,17 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                   </Typography>
                 </Box>
               </Box>
-              <IconButton onClick={handleClose} sx={{ bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }}>
+              <IconButton onClick={handleClose} sx={{ bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                 <CloseIcon />
               </IconButton>
             </DialogTitle>
 
             <DialogContent sx={{ p: 4, pt: 1 }}>
-              <Box sx={{ mb: 4, p: 2.5, borderRadius: 3, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}` }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 1, display: 'block', mb: 1 }}>
+              <Box sx={{ mb: 4, p: 2.5, borderRadius: '6px', bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', display: 'block', mb: 1 }}>
                   Chief Complaint / Reason for Visit
                 </Typography>
-                <Typography variant="body1" sx={{ fontWeight: 800, color: isDark ? '#fff' : 'text.primary' }}>
+                <Typography variant="body1" sx={{ fontWeight: 800, color: 'text.primary' }}>
                   {selectedVisit.notes || 'No complaint documented.'}
                 </Typography>
               </Box>
@@ -203,7 +210,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
               <Grid container spacing={4}>
                 {/* VITALS SECTION */}
                 <Grid xs={12} md={4}>
-                  <Box sx={{ p: 3, borderRadius: 4, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}` }}>
+                  <Box sx={{ p: 3, borderRadius: '6px', bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, color: 'primary.main' }}>
                       <MonitorHeartIcon fontSize="small" />
                       <Typography variant="subtitle2" sx={{ fontWeight: 900, textTransform: 'uppercase' }}>Vitals Recorded</Typography>
@@ -252,7 +259,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                         </Typography>
                       </Box>
 
-                      <Box sx={{ mb: 2, p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(59, 130, 246, 0.05)' : 'rgba(59, 130, 246, 0.03)', borderLeft: '4px solid #3b82f6' }}>
+                      <Box sx={{ mb: 2, p: 2, borderRadius: 2, bgcolor: '#eff6ff', borderLeft: '4px solid #3b82f6' }}>
                         <Typography variant="body2" component="div">
                           <Box component="span" sx={{ fontWeight: 900, color: 'primary.main', mr: 1 }}>Diagnosis:</Box>
                           <Box component="span" sx={{ fontWeight: 800 }}>{selectedVisit.diagnosis}</Box>
@@ -268,21 +275,21 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                         
                         <Stack spacing={2}>
                           {selectedVisit.soap?.planDiagnostics && (
-                            <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}` }}>
+                            <Box sx={{ p: 2, borderRadius: '6px', bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                                <Typography variant="caption" sx={{ fontWeight: 800, color: 'success.main', display: 'block', mb: 0.5 }}>DIAGNOSTICS & TESTS</Typography>
                                <Typography variant="body2">{selectedVisit.soap.planDiagnostics}</Typography>
                             </Box>
                           )}
                           
                           {selectedVisit.soap?.planMedications && (
-                            <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}` }}>
+                            <Box sx={{ p: 2, borderRadius: '6px', bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                                <Typography variant="caption" sx={{ fontWeight: 800, color: 'primary.main', display: 'block', mb: 0.5 }}>MEDICATION & RX</Typography>
                                <Typography variant="body2">{selectedVisit.soap.planMedications}</Typography>
                             </Box>
                           )}
 
                           {selectedVisit.soap?.planInstructions && (
-                            <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}` }}>
+                            <Box sx={{ p: 2, borderRadius: '6px', bgcolor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                                <Typography variant="caption" sx={{ fontWeight: 800, color: 'warning.main', display: 'block', mb: 0.5 }}>SPECIAL INSTRUCTIONS</Typography>
                                <Typography variant="body2">{selectedVisit.soap.planInstructions}</Typography>
                             </Box>
@@ -291,8 +298,8 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                           {selectedVisit.followUpDate && (
                             <Box sx={{ 
                               p: 2, 
-                              borderRadius: 3, 
-                              bgcolor: 'rgba(59, 130, 246, 0.05)', 
+                              borderRadius: '6px', 
+                              bgcolor: '#eff6ff', 
                               border: '1px dashed #3b82f6',
                               display: 'flex',
                               alignItems: 'center',
@@ -317,9 +324,9 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                                      sx={{ 
                                        minWidth: 100,
                                        height: 100,
-                                       borderRadius: 2.5,
-                                       bgcolor: 'rgba(255,255,255,0.03)',
-                                       border: '1px solid rgba(255,255,255,0.1)',
+                                       borderRadius: '6px',
+                                       bgcolor: '#f8fafc',
+                                       border: '1px solid #e2e8f0',
                                        display: 'flex',
                                        flexDirection: 'column',
                                        alignItems: 'center',
@@ -327,7 +334,7 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
                                        cursor: 'pointer',
                                        gap: 1,
                                        transition: 'border-color 0.15s ease, background-color 0.15s ease',
-                                       '&:hover': { bgcolor: 'rgba(255,255,255,0.08)', transform: 'translateY(-2px)', borderColor: 'primary.main' }
+                                       '&:hover': { bgcolor: '#eff6ff', borderColor: 'primary.main' }
                                      }}
                                    >
                                       <DescriptionOutlinedIcon color="primary" />
@@ -352,12 +359,12 @@ export const HistoryAccordion: React.FC<Props> = React.memo(({ history, onResume
             </DialogContent>
 
             <Divider sx={{ opacity: 0.1 }} />
-            <DialogActions sx={{ p: 3, bgcolor: isDark ? 'rgba(0,0,0,0.2)' : '#f8fafc' }}>
+            <DialogActions sx={{ p: 3, bgcolor: '#f8fafc' }}>
               <Box sx={{ flex: 1, pl: 1 }}>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Attending Physician</Typography>
                 <Typography variant="body2" sx={{ fontWeight: 900 }}>{selectedVisit.doctor}</Typography>
               </Box>
-              <Button onClick={handleClose} variant="contained" sx={{ px: 4, borderRadius: 2, fontWeight: 800 }}>
+              <Button onClick={handleClose} variant="contained" sx={{ px: 4, borderRadius: '6px', fontWeight: 800 }}>
                 Close
               </Button>
             </DialogActions>

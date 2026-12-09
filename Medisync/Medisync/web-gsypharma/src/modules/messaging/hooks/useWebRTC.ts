@@ -62,7 +62,6 @@ export function useWebRTC({
   const isInitiatorRef = useRef(false);
 
   const cleanup = useCallback(() => {
-    console.log('[WebRTC] Cleaning up call state...');
     intentionalEndRef.current = true;
     isInitiatorRef.current = false;
     if (pcRef.current) {
@@ -105,7 +104,6 @@ export function useWebRTC({
     };
 
     pc.ontrack = (event) => {
-      console.log('[WebRTC] Received remote track');
       const stream = event.streams[0];
       if (!startTimeRef.current && stream) {
         startTimeRef.current = Date.now();
@@ -116,7 +114,6 @@ export function useWebRTC({
 
     pc.onconnectionstatechange = () => {
       const state = pc.connectionState;
-      console.log(`[WebRTC] Connection state: ${state}`);
       
       if (state === 'connected' && !startTimeRef.current) {
         startTimeRef.current = Date.now();
@@ -155,7 +152,6 @@ export function useWebRTC({
 
   const initiateCall = useCallback(async (targetId: string, roomId: string | null, type: 'audio' | 'video' = 'video') => {
     if (!targetId) return;
-    console.log(`[WebRTC] Initiating ${type} call to ${targetId}, Room: ${roomId}`);
     activeTargetIdRef.current = targetId;
     activeRoomIdRef.current = roomId;
     isInitiatorRef.current = true;
@@ -193,7 +189,6 @@ export function useWebRTC({
     activeRoomIdRef.current = incomingRoom;
     isInitiatorRef.current = false;
 
-    console.log('[WebRTC] Answering call from:', incomingOffer.from, 'Room:', incomingRoom);
     setIsCalling(true);
     setIsRinging(false);
     startTimeRef.current = null;
@@ -228,7 +223,6 @@ export function useWebRTC({
     const target = activeTargetIdRef.current || (incomingOffer ? incomingOffer.from : null);
     const room = activeRoomIdRef.current;
     const duration = getDuration();
-    console.log('[WebRTC] Ending call manually. Target:', target, 'Room:', room);
     if (target) {
       socket.emit('call:end', { targetId: target, roomId: room });
     }
@@ -261,7 +255,6 @@ export function useWebRTC({
 
   useEffect(() => {
     const handleOffer = (data: any) => {
-      console.log('[WebRTC] Received call offer');
       if (pcRef.current && !data.wasTakeover) return;
       isInitiatorRef.current = false;
       setIncomingOffer(data);
@@ -272,7 +265,6 @@ export function useWebRTC({
     };
 
     const handleAnswer = async (data: any) => {
-      console.log('[WebRTC] Received call answer');
       if (pcRef.current) {
         await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.answer));
         while (iceCandidatesQueue.current.length > 0) {
@@ -296,11 +288,9 @@ export function useWebRTC({
       
       // 🛡️ Room Isolation: Only end if the room matches or it's a direct signal
       if (incomingRoom && myRoom && String(incomingRoom) !== String(myRoom)) {
-        console.log('[WebRTC] Ignoring call:ended from different room:', incomingRoom);
         return;
       }
 
-      console.log('[WebRTC] Call ended by remote. Room:', incomingRoom || 'N/A');
       const duration = getDuration();
       cleanup();
       if (onCallEnded) onCallEnded({ type: callTypeRef.current, status: 'ended', duration });
@@ -315,7 +305,6 @@ export function useWebRTC({
       const myRoom = activeRoomIdRef.current;
 
       if (incomingRoom && myRoom && String(incomingRoom) !== String(myRoom)) {
-        console.log('[WebRTC] Ignoring call:dismissed from different room:', incomingRoom);
         return;
       }
 
@@ -323,11 +312,9 @@ export function useWebRTC({
       // If we are the one who started the call, we should ignore "dismissed" events.
       // These events are usually broadcast by the server to other devices to "clear" ringing.
       if (isInitiatorRef.current) {
-        console.log('[WebRTC] Ignoring dismissal as we are the initiator. Room:', incomingRoom);
         return;
       }
 
-      console.log('[WebRTC] Call dismissed/rejected by remote. Room:', incomingRoom || 'N/A');
       const wasRinging = isRinging;
       
       // 🛡️ Handshake Protection: If we already have a remote description, 
@@ -336,7 +323,6 @@ export function useWebRTC({
         cleanup();
         if (onCallEnded && wasRinging) onCallEnded({ type: callTypeRef.current, status: 'rejected' });
       } else {
-        console.log('[WebRTC] Ignoring late dismissal signal (Call already connected)');
       }
     };
 

@@ -95,7 +95,7 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
           bottom: 24,
           right: 24,
           zIndex: theme.zIndex.speedDial,
-          boxShadow: '0 8px 28px rgba(59, 130, 246, 0.4)',
+          boxShadow: 'none',
         }}
       >
         <Badge
@@ -121,18 +121,15 @@ export const MessagingFAB: React.FC<Props> = ({ userRole, hideOnDesktop = false 
             zIndex: theme.zIndex.modal + 1,
             display: 'flex',
             flexDirection: 'column',
-            bgcolor: 'background.paper',
-            background: isDesktop ? 'rgba(12, 19, 45, 0.7)' : 'rgba(12, 19, 45, 0.95)',
-            backdropFilter: 'blur(32px)',
-            WebkitBackdropFilter: 'blur(32px)',
-            borderRadius: 6,
+            bgcolor: '#ffffff',
+            borderRadius: '6px',
             overflow: 'hidden',
-            boxShadow: '0 20px 80px rgba(0,0,0,0.5)',
-            border: '1px solid rgba(255,255,255,0.1)'
+            boxShadow: 'none',
+            border: '1px solid #e2e8f0'
           }}
         >
           {/* Header */}
-          <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <Box sx={{ p: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 2, borderBottom: '1px solid #e2e8f0' }}>
             {showThread && (
               <IconButton size="small" onClick={handleBackToList}>
                 <ArrowBackIcon />

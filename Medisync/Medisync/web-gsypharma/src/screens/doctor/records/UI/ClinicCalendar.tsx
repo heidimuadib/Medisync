@@ -12,7 +12,7 @@ interface Props {
   variant?: 'popover' | 'inline';
 }
 
-export const ClinicCalendar: React.FC<Props> = ({ value, onChange, isDark, label = "Date", variant = 'popover' }) => {
+export const ClinicCalendar: React.FC<Props> = ({ value, onChange, label = "Date", variant = 'popover' }) => {
   const [anchorEl, setAnchorEl] = useState<HTMLDivElement | null>(null);
   const [viewDate, setViewDate] = useState(new Date(value || new Date()));
 
@@ -106,16 +106,16 @@ export const ClinicCalendar: React.FC<Props> = ({ value, onChange, isDark, label
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  borderRadius: 2,
+                  borderRadius: '6px',
                   fontSize: '0.8rem',
                   fontWeight: isSelected(day) ? 900 : 700,
-                  transition: 'all 0.2s',
+                  transition: 'background-color 0.15s ease',
                   bgcolor: isSelected(day) 
                     ? 'primary.main' 
-                    : isToday(day) ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                    : isToday(day) ? '#eff6ff' : 'transparent',
                   color: isSelected(day) ? '#fff' : isToday(day) ? 'primary.main' : 'text.primary',
                   '&:hover': {
-                    bgcolor: isSelected(day) ? 'primary.dark' : 'rgba(59, 130, 246, 0.05)'
+                    bgcolor: isSelected(day) ? 'primary.dark' : '#eff6ff'
                   }
                 }}
               >
@@ -134,9 +134,9 @@ export const ClinicCalendar: React.FC<Props> = ({ value, onChange, isDark, label
     return (
       <Box sx={{ 
         p: 2, 
-        borderRadius: 4, 
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-        border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`
+        borderRadius: '6px',
+        bgcolor: '#f8fafc',
+        border: '1px solid #e2e8f0'
       }}>
         <CalendarContent />
       </Box>
@@ -160,8 +160,8 @@ export const ClinicCalendar: React.FC<Props> = ({ value, onChange, isDark, label
           }}
           sx={{
             '& .MuiOutlinedInput-root': {
-              borderRadius: 3,
-              bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
+              borderRadius: '6px',
+              bgcolor: '#ffffff',
               cursor: 'pointer'
             }
           }}
@@ -186,11 +186,11 @@ export const ClinicCalendar: React.FC<Props> = ({ value, onChange, isDark, label
             mt: 1,
             p: 2,
             width: 320,
-            borderRadius: 4,
-            bgcolor: isDark ? '#1e293b' : '#ffffff',
+            borderRadius: '6px',
+            bgcolor: '#ffffff',
             backgroundImage: 'none',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
-            border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`
+            boxShadow: 'none',
+            border: '1px solid #e2e8f0'
           }
         }}
       >

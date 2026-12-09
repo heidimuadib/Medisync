@@ -5,7 +5,6 @@ export interface Patient {
   id: string;
   name: string;
   ticketNumber: string;
-  waitTime: string;
   status: 'SERVING' | 'WAITING' | 'NEXT' | 'COMPLETED' | 'ARRIVED' | 'CALLING' | 'DONE' | 'SKIPPED' | 'CANCELLED';
 }
 
@@ -30,6 +29,7 @@ export const useStaffDashboardState = () => {
   const [appointments, setAppointments] = useState<DashboardAppointment[]>([]);
   const [activities, setActivities] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -45,7 +45,6 @@ export const useStaffDashboardState = () => {
         id: q.id,
         name: `${q.patient_first_name} ${q.patient_last_name}`,
         ticketNumber: q.queue_number,
-        waitTime: 'TBD', // Logic could be added here
         status: q.status
       }));
       setQueue(mappedQueue);
@@ -61,15 +60,13 @@ export const useStaffDashboardState = () => {
       }));
       setAppointments(mappedAppts);
 
-      // Dynamic Activity Logs from real data
-      const newActivities: ActivityLog[] = [
-        { id: 'sys-1', message: `Systems operations stable`, time: 'Live', type: 'SYSTEM' }
-      ];
+      // Activity log from real data only — counts, never a status claim.
+      const newActivities: ActivityLog[] = [];
 
       if (todayQueue.length > 0) {
         const servingCount = todayQueue.filter((q: any) => q.status === 'SERVING').length;
         if (servingCount > 0) {
-          newActivities.push({ id: 'q-1', message: `${servingCount} patient(s) currently being served`, time: 'Live', type: 'QUEUE' });
+          newActivities.push({ id: 'q-1', message: `${servingCount} patient${servingCount === 1 ? '' : 's'} currently being served`, time: 'Live', type: 'QUEUE' });
         } else {
           newActivities.push({ id: 'q-2', message: `New queue activity detected`, time: 'Recently', type: 'QUEUE' });
         }
@@ -77,12 +74,14 @@ export const useStaffDashboardState = () => {
 
       const pendingAppts = todayAppts.filter((a: any) => a.status === 'PENDING').length;
       if (pendingAppts > 0) {
-        newActivities.push({ id: 'a-1', message: `${pendingAppts} appointment(s) awaiting approval`, time: 'Recently', type: 'APPT' });
+        newActivities.push({ id: 'a-1', message: `${pendingAppts} appointment${pendingAppts === 1 ? '' : 's'} awaiting approval`, time: 'Recently', type: 'APPT' });
       }
 
       setActivities(newActivities);
+      setError(null);
     } catch (err) {
       console.error('Failed to fetch dashboard data', err);
+      setError('Could not load the live queue — the clinic system is unreachable right now.');
     } finally {
       setLoading(false);
     }
@@ -146,6 +145,8 @@ export const useStaffDashboardState = () => {
     appointments,
     activities,
     loading,
+    error,
+    fetchData,
     handleCallNext,
     handleApproveAppt,
     handleCancelAppt

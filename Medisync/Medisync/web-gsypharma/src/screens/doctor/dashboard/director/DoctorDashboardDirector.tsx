@@ -1,4 +1,4 @@
-import { Box, Grid, Typography, Stack, useTheme, Button } from '@mui/material';
+import { Box, Grid, Typography, Stack, useTheme } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 
 // Brain
@@ -7,12 +7,11 @@ import { useDoctorDashboardState } from '../brain/useDoctorDashboardState';
 // UI
 import {
   DoctorHero,
-  DoctorSummaryCards,
+  DoctorTodayList,
   NowServingPanel,
   TodaysAppointmentsPanel,
   PendingQueuePanel,
-  ClinicalToolsMenu,
-  DoctorRecentActivity
+  ClinicalToolsMenu
 } from '../UI/DashboardComponents';
 
 export const DoctorDashboardDirector: React.FC = () => {
@@ -22,62 +21,51 @@ export const DoctorDashboardDirector: React.FC = () => {
   const state = useDoctorDashboardState();
 
   return (
-    <Box sx={{ 
-      p: { xs: 1.5, md: 2 }, 
+    <Box sx={{
+      p: { xs: 1.5, md: 2 },
       width: '100%',
       maxWidth: '100%',
-      minHeight: '100vh', 
-      display: 'block', 
+      minHeight: '100vh',
+      display: 'block',
       position: 'relative',
       overflowY: 'auto',
       overflowX: 'hidden',
-      msOverflowStyle: 'none',
-      scrollbarWidth: 'none',
-      '&::-webkit-scrollbar': { display: 'none' }
     }}>
-      {/* Ambient background glows for professional clinical aesthetic */}
-      {isDark && (
-        <>
-          <Box sx={{ position: 'fixed', top: '-10%', left: '-10%', width: '60%', height: '60%', background: 'radial-gradient(circle, rgba(59,130,246,0.04) 0%, transparent 60%)', pointerEvents: 'none', zIndex: -1 }} />
-          <Box sx={{ position: 'fixed', bottom: '-10%', right: '-10%', width: '50%', height: '50%', background: 'radial-gradient(circle, rgba(239,68,68,0.03) 0%, transparent 60%)', pointerEvents: 'none', zIndex: -1 }} />
-        </>
-      )}
-
-      {/* 1. Header / Hero */}
-      <DoctorHero 
-        doctor={state.doctor} 
-        greeting={state.greeting} 
-        currentDate={state.currentDate} 
-        isDark={isDark} 
+      {/* 1. Header / greeting — one plain line */}
+      <DoctorHero
+        doctor={state.doctor}
+        greeting={state.greeting}
+        currentDate={state.currentDate}
+        isDark={isDark}
       />
 
-      {/* 2. Key Daily Metrics */}
-      <DoctorSummaryCards stats={state.stats} isDark={isDark} />
+      {/* 2. Today's figures — one plain list */}
+      <DoctorTodayList stats={state.stats} />
 
-      {/* 3. Main Operational Layout */}
+      {/* 3. Main operational layout */}
       <Grid container spacing={4} sx={{ mt: 1 }}>
-        
-        {/* Left Column (Current Focus & Clinical Tools) */}
+
+        {/* Left column (current consultation and shortcuts) */}
         <Grid size={{ xs: 12, lg: 8 }}>
           <Stack spacing={4}>
-            
-            {/* Now Serving Panel - Primary Action Area */}
+
+            {/* Now Serving — primary action area */}
             <Box>
-               <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-                 CURRENT CONSULTATION
+               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', mb: 2, display: 'block' }}>
+                 Current consultation
                </Typography>
-               <NowServingPanel 
-                 consultation={state.currentConsultation} 
-                 onEnd={state.handleEndConsultation} 
+               <NowServingPanel
+                 consultation={state.currentConsultation}
+                 onEnd={state.handleEndConsultation}
                  onCallNext={state.handleCallNext}
-                 isDark={isDark} 
+                 isDark={isDark}
                />
             </Box>
 
-            {/* Quick Clinical Tools */}
+            {/* Quick clinical tools */}
             <Box>
-               <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-                 CLINICAL SHORTCUTS
+               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', mb: 2, display: 'block' }}>
+                 Clinical shortcuts
                </Typography>
                <ClinicalToolsMenu isDark={isDark} onNavigate={(path) => navigate(path)} />
             </Box>
@@ -85,25 +73,25 @@ export const DoctorDashboardDirector: React.FC = () => {
           </Stack>
         </Grid>
 
-        {/* Right Column (Focus on Queue) */}
+        {/* Right column (queue and schedule) */}
         <Grid size={{ xs: 12, lg: 4 }}>
           <Stack spacing={4}>
-            
-            {/* Next in Line - Simplified */}
-            <PendingQueuePanel 
-              queue={state.pendingQueue} 
+
+            {/* Next in line */}
+            <PendingQueuePanel
+              queue={state.pendingQueue}
               onStart={state.handleStartConsultation}
-              isDark={isDark} 
+              isDark={isDark}
             />
 
-            {/* Today's Appointments moved to sidebar */}
+            {/* Today's appointments */}
             <Box>
-               <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: 1.5, mb: 2, display: 'block' }}>
-                 APPOINTMENT SCHEDULE
+               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', mb: 2, display: 'block' }}>
+                 Appointment schedule
                </Typography>
-               <TodaysAppointmentsPanel 
-                 appointments={state.appointments} 
-                 isDark={isDark} 
+               <TodaysAppointmentsPanel
+                 appointments={state.appointments}
+                 isDark={isDark}
                  onViewAll={() => navigate('/doctor/appointments')}
                />
             </Box>

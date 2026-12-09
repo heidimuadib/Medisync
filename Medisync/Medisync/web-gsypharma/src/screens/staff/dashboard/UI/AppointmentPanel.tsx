@@ -1,80 +1,69 @@
 import React from 'react';
-import { Box, Typography, Stack, Button, Avatar, Chip, alpha } from '@mui/material';
-import { ExternalLink, Calendar } from 'lucide-react';
-import { getSubtle } from './glassStyles';
+import { Box, Typography, Button } from '@mui/material';
 import { type DashboardAppointment } from '../brain/useStaffDashboardState';
+
+/**
+ * Appointments needing attention — a plain list (spec §4.15). Status is
+ * plain text, not a pill. Approve / Decline keep their handlers and order.
+ * The old "View all" and "Schedule new" buttons had no handlers, so they
+ * are gone, not restyled.
+ */
 
 interface Props {
   appointments: DashboardAppointment[];
   onApprove: (id: string) => void;
   onCancel: (id: string) => void;
-  isDark: boolean;
 }
 
-export const AppointmentPanel: React.FC<Props> = ({ appointments, onApprove, onCancel, isDark }) => {
-  const subtle = (o: number) => getSubtle(isDark, o);
-
+export const AppointmentPanel: React.FC<Props> = ({ appointments, onApprove, onCancel }) => {
   return (
-    <Box sx={{
-      background: isDark ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.65)',
-      backdropFilter: 'blur(24px)',
-      WebkitBackdropFilter: 'blur(24px)',
-      border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
-      borderRadius: 6,
-      p: 3,
-      height: { lg: 'calc(100vh - 380px)' },
-      display: 'flex',
-      flexDirection: 'column',
-      boxShadow: isDark ? '0 20px 40px rgba(0,0,0,0.3)' : '0 20px 40px rgba(148, 163, 184, 0.08)',
-      overflow: 'hidden'
-    }}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 950, letterSpacing: -0.5 }}>Appointments</Typography>
-        <Button size="small" variant="text" sx={{ fontWeight: 900, fontSize: '0.65rem', color: 'primary.main', bgcolor: alpha('#3b82f6', 0.05), px: 1.5, borderRadius: 2, height: 22 }}>VIEW ALL</Button>
-      </Stack>
-
-      <Stack spacing={1.5} sx={{
-        flex: 1,
-        overflowY: 'auto',
-        pr: 1,
-        msOverflowStyle: 'none',
-        scrollbarWidth: 'none',
-        '&::-webkit-scrollbar': { display: 'none' },
-      }}>
-        {appointments.map(appt => (
-          <Box key={appt.id} sx={{
-            p: 2, borderRadius: 3, bgcolor: subtle(0.02), border: `1px solid ${subtle(0.04)}`,
-            transition: 'all 0.2s ease', '&:hover': { bgcolor: subtle(0.05) }
-          }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                <Avatar sx={{ bgcolor: subtle(0.1), color: 'text.primary', fontWeight: 800, width: 40, height: 40, fontSize: '0.9rem' }}>
-                  {appt.patientName.charAt(0)}
-                </Avatar>
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{appt.patientName}</Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>{appt.time} • {appt.doctor}</Typography>
-                </Box>
-              </Stack>
-              <Chip
-                size="small"
-                label={appt.status}
-                sx={{
-                  height: 20, fontSize: '0.6rem', fontWeight: 900,
-                  bgcolor: appt.status === 'PENDING' ? 'rgba(245,158,11,0.1)' : 'rgba(59,130,246,0.1)',
-                  color: appt.status === 'PENDING' ? '#f59e0b' : '#3b82f6'
-                }}
-              />
-            </Stack>
-
-            <Stack direction="row" spacing={1} sx={{ mt: 2, justifyContent: 'flex-end' }}>
-              {appt.status === 'PENDING' ? (
-                <>
+    <Box
+      sx={{
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '6px',
+        p: 3,
+      }}
+    >
+      <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
+        Appointments
+      </Typography>
+      {appointments.length === 0 ? (
+        <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
+          No appointments today.
+        </Typography>
+      ) : (
+        <Box
+          component="ul"
+          aria-label="Appointments"
+          sx={{ listStyle: 'none', m: 0, p: 0 }}
+        >
+          {appointments.map((appt) => (
+            <Box
+              component="li"
+              key={appt.id}
+              sx={{
+                py: 2,
+                borderTop: '1px solid #e2e8f0',
+                '&:first-of-type': { borderTop: 'none' },
+              }}
+            >
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {appt.patientName}
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {appt.time} · {appt.doctor}
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+                {appt.status}
+              </Typography>
+              {appt.status === 'PENDING' && (
+                <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
                   <Button
                     size="small"
                     variant="contained"
                     onClick={() => onApprove(appt.id)}
-                    sx={{ bgcolor: '#3b82f6', borderRadius: 1.5, px: 2, fontWeight: 800, fontSize: '0.7rem' }}
+                    sx={{ borderRadius: '6px', fontWeight: 800 }}
                   >
                     Approve
                   </Button>
@@ -82,39 +71,16 @@ export const AppointmentPanel: React.FC<Props> = ({ appointments, onApprove, onC
                     size="small"
                     variant="text"
                     onClick={() => onCancel(appt.id)}
-                    sx={{ color: 'text.secondary', borderRadius: 1.5, fontWeight: 800, fontSize: '0.7rem' }}
+                    sx={{ borderRadius: '6px', fontWeight: 800, color: 'text.secondary' }}
                   >
                     Decline
                   </Button>
-                </>
-              ) : (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<ExternalLink size={12} />}
-                  sx={{ borderRadius: 1.5, px: 2, fontWeight: 800, fontSize: '0.7rem', color: 'text.secondary', borderColor: subtle(0.1) }}
-                >
-                  Details
-                </Button>
+                </Box>
               )}
-            </Stack>
-          </Box>
-        ))}
-      </Stack>
-
-      <Button
-        fullWidth
-        variant="outlined"
-        startIcon={<Calendar size={20} />}
-        sx={{
-          mt: 4, py: 1.8, borderRadius: 4, fontWeight: 950,
-          borderColor: isDark ? alpha('#fff', 0.1) : alpha('#000', 0.1),
-          color: 'text.primary',
-          '&:hover': { bgcolor: subtle(0.05), borderColor: 'primary.main' }
-        }}
-      >
-        SCHEDULE NEW
-      </Button>
+            </Box>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 };

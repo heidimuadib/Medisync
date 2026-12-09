@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AppBar, Toolbar, Box, Button as MuiButton, Typography, Stack, IconButton, Drawer, List, ListItem, ListItemButton, ListItemText, useTheme, useMediaQuery } from '@mui/material';
+import { AppBar, Toolbar, Box, Button as MuiButton, Typography, Stack, IconButton, Drawer, List, ListItem, ListItemButton, ListItemText } from '@mui/material';
 import { Menu as MenuIcon, X as CloseIcon, Smartphone } from 'lucide-react';
 
 interface NavbarProps {
@@ -8,10 +8,10 @@ interface NavbarProps {
   onRegisterClick?: () => void;
 }
 
+const APK_URL = 'https://github.com/heidimuadib/GSY-Pharma---APP/releases/latest/download/GSY.Pharma.apk';
+
 export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick }) => {
   const navigate = useNavigate();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [activeSection, setActiveSection] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -25,7 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
   useEffect(() => {
     const handleScroll = () => {
       const sections = ['features', 'workflow', 'security', 'about'];
-      
+
       // If at the very top, clear active section
       if (window.scrollY < 200) {
         setActiveSection('');
@@ -70,18 +70,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
 
   return (
     <AppBar
-      position="fixed"
+      position="sticky"
       elevation={0}
       sx={{
-        top: 16,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 'calc(100% - 48px)',
-        maxWidth: 1536,
-        bgcolor: 'rgba(12, 19, 45, 0.5)',
-        backdropFilter: 'blur(16px)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: 8,
+        top: 0,
+        left: 0,
+        width: '100%',
+        bgcolor: '#ffffff',
+        borderBottom: '1px solid #e2e8f0',
         px: 2,
         py: 0.5
       }}>
@@ -97,11 +93,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
           <Typography
             variant="h5"
             component="div"
-            sx={{ 
-              fontWeight: 900, 
-              color: 'white', 
+            sx={{
+              fontWeight: 900,
+              color: '#0f172a',
               letterSpacing: '-0.5px',
-              fontSize: { xs: '1.2rem', md: '1.5rem' } 
+              fontSize: { xs: '1.2rem', md: '1.5rem' }
             }}>
             GSY Pharma
           </Typography>
@@ -116,13 +112,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
               href={`#${item.id}`}
               onClick={() => setActiveSection(item.id)}
               sx={{
-                color: activeSection === item.id ? 'white' : 'text.secondary',
+                color: activeSection === item.id ? '#0f172a' : '#475569',
                 textDecoration: 'none',
                 fontSize: 14,
                 fontWeight: activeSection === item.id ? 700 : 600,
                 position: 'relative',
-                '&:hover': { color: 'white' },
-                transition: 'all 0.2s',
+                '&:hover': { color: '#0f172a' },
+                transition: 'color 0.2s',
                 '&::after': {
                   content: '""',
                   position: 'absolute',
@@ -132,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
                   width: activeSection === item.id ? '20px' : '0px',
                   height: '2px',
                   bgcolor: '#3b82f6',
-                  borderRadius: 2,
+                  borderRadius: 1.5,
                   transition: 'width 0.3s ease',
                 }
               }}
@@ -142,22 +138,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
           ))}
           <Typography
             component="a"
-            href="https://github.com/heidimuadib/GSY-Pharma---APP/releases/latest/download/GSY.Pharma.apk"
+            href={APK_URL}
             target="_blank"
             rel="noopener noreferrer"
             sx={{
-              color: '#4ade80',
+              color: '#3b82f6',
               textDecoration: 'none',
               fontSize: 14,
               fontWeight: 700,
-              '&:hover': { color: '#22c55e' },
+              '&:hover': { color: '#2563eb' },
               transition: 'color 0.2s',
               display: 'flex',
               alignItems: 'center',
               gap: 0.5,
             }}
           >
-            📱 Download App
+            Download App
           </Typography>
         </Stack>
 
@@ -168,12 +164,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
               variant="text"
               onClick={handleLogin}
               sx={{
-                color: 'rgba(255,255,255,0.8)',
+                color: '#475569',
                 fontWeight: 600,
                 fontSize: 14,
                 textTransform: 'none',
                 px: 2,
-                '&:hover': { color: 'white', bgcolor: 'transparent', textShadow: '0 0 10px rgba(255,255,255,0.3)' }
+                '&:hover': { color: '#0f172a', bgcolor: '#f8fafc' }
               }}>
               Log In
             </MuiButton>
@@ -181,32 +177,34 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
               variant="contained"
               onClick={handleRegister}
               sx={{
-                borderRadius: 8,
+                borderRadius: 1.5,
                 textTransform: 'none',
                 fontWeight: 600,
                 fontSize: 14,
                 px: 2.5,
-                background: 'linear-gradient(to right, #3b82f6, #8b5cf6)',
-                boxShadow: '0 4px 14px rgba(99, 102, 241, 0.4)',
-                transition: 'all 0.2s',
+                backgroundColor: '#3b82f6',
+                backgroundImage: 'none',
+                boxShadow: 'none',
+                transition: 'background-color 0.2s',
                 '&:hover': {
-                  background: 'linear-gradient(to right, #2563eb, #7c3aed)',
-                  boxShadow: '0 6px 20px rgba(99, 102, 241, 0.6)',
-                  transform: 'translateY(-1px)'
+                  backgroundColor: '#2563eb',
+                  backgroundImage: 'none',
+                  boxShadow: 'none',
                 }
               }}>
-              Get Started
+              Register
             </MuiButton>
           </Stack>
 
           {/* Burger Menu Button (Mobile Only) */}
           <IconButton
             onClick={toggleDrawer(true)}
-            sx={{ 
+            aria-label="Open menu"
+            sx={{
               display: { xs: 'flex', md: 'none' },
-              color: 'white',
-              bgcolor: 'rgba(255,255,255,0.05)',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' }
+              color: '#0f172a',
+              bgcolor: '#f8fafc',
+              '&:hover': { bgcolor: '#eff6ff' }
             }}
           >
             <MenuIcon size={24} />
@@ -223,17 +221,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
           paper: {
             sx: {
               width: 280,
-              bgcolor: '#040914',
+              bgcolor: '#ffffff',
               backgroundImage: 'none',
-              borderLeft: '1px solid rgba(255,255,255,0.08)',
+              borderLeft: '1px solid #e2e8f0',
               p: 3
             }
           }
         }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
-          <Typography variant="h6" sx={{ color: 'white', fontWeight: 900 }}>Menu</Typography>
-          <IconButton onClick={toggleDrawer(false)} sx={{ color: 'rgba(255,255,255,0.5)' }}>
+          <Typography variant="h6" sx={{ color: '#0f172a', fontWeight: 900 }}>Menu</Typography>
+          <IconButton onClick={toggleDrawer(false)} aria-label="Close menu" sx={{ color: '#475569' }}>
             <CloseIcon size={24} />
           </IconButton>
         </Box>
@@ -241,22 +239,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
         <List sx={{ mb: 4 }}>
           {navItems.map((item) => (
             <ListItem key={item.id} disablePadding sx={{ mb: 1 }}>
-              <ListItemButton 
-                component="a" 
-                href={`#${item.id}`} 
+              <ListItemButton
+                component="a"
+                href={`#${item.id}`}
                 onClick={() => {
                   setActiveSection(item.id);
                   setDrawerOpen(false);
                 }}
-                sx={{ 
-                  borderRadius: 2,
-                  bgcolor: activeSection === item.id ? 'rgba(59,130,246,0.1)' : 'transparent',
-                  color: activeSection === item.id ? '#60a5fa' : 'rgba(255,255,255,0.7)',
-                  '&:hover': { bgcolor: 'rgba(255,255,255,0.05)', color: 'white' }
+                sx={{
+                  borderRadius: 1.5,
+                  bgcolor: activeSection === item.id ? '#eff6ff' : 'transparent',
+                  color: activeSection === item.id ? '#3b82f6' : '#475569',
+                  '&:hover': { bgcolor: '#f8fafc', color: '#0f172a' }
                 }}
               >
-                <ListItemText 
-                  primary={item.label} 
+                <ListItemText
+                  primary={item.label}
                   slotProps={{
                     primary: { sx: { fontWeight: activeSection === item.id ? 700 : 500 } }
                   }}
@@ -265,22 +263,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
             </ListItem>
           ))}
           <ListItem disablePadding>
-            <ListItemButton 
+            <ListItemButton
               component="a"
-              href="https://github.com/heidimuadib/GSY-Pharma---APP/releases/latest/download/GSY.Pharma.apk"
+              href={APK_URL}
               target="_blank"
-              sx={{ 
-                borderRadius: 2,
-                color: '#4ade80',
-                '&:hover': { bgcolor: 'rgba(74,222,128,0.05)', color: '#22c55e' }
+              sx={{
+                borderRadius: 1.5,
+                color: '#3b82f6',
+                '&:hover': { bgcolor: '#eff6ff', color: '#2563eb' }
               }}
             >
               <Smartphone size={20} style={{ marginRight: 12 }} />
-              <ListItemText 
-                primary="Download App" 
+              <ListItemText
+                primary="Download App"
                 slotProps={{
                   primary: { sx: { fontWeight: 700 } }
-                }} 
+                }}
               />
             </ListItemButton>
           </ListItem>
@@ -293,11 +291,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
             onClick={handleLogin}
             sx={{
               py: 1.5,
-              borderRadius: 3,
+              borderRadius: 1.5,
               textTransform: 'none',
-              borderColor: 'rgba(255,255,255,0.1)',
-              color: 'white',
-              '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.05)' }
+              borderColor: '#e2e8f0',
+              color: '#0f172a',
+              '&:hover': { borderColor: '#3b82f6', bgcolor: '#eff6ff' }
             }}
           >
             Log In
@@ -308,14 +306,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onLoginClick, onRegisterClick })
             onClick={handleRegister}
             sx={{
               py: 1.5,
-              borderRadius: 3,
+              borderRadius: 1.5,
               textTransform: 'none',
-              background: 'linear-gradient(to right, #3b82f6, #8b5cf6)',
-              boxShadow: '0 4px 14px rgba(99, 102, 241, 0.4)',
-              fontWeight: 700
+              backgroundColor: '#3b82f6',
+              backgroundImage: 'none',
+              boxShadow: 'none',
+              fontWeight: 700,
+              '&:hover': { backgroundColor: '#2563eb' }
             }}
           >
-            Get Started
+            Register
           </MuiButton>
         </Stack>
       </Drawer>

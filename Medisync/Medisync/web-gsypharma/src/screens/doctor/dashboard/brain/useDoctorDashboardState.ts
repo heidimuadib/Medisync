@@ -107,7 +107,6 @@ export const useDoctorDashboardState = () => {
         id: w.id,
         queueNumber: w.queue_number,
         patientName: w.patient_name,
-        waitTime: 'TBD',
         status: w.status
       })));
 
@@ -172,7 +171,5 @@ export const useDoctorDashboardState = () => {
     handleStartConsultation,
     handleCallNext,
     handleEndConsultation,
-    handleOpenRecord: (patientName: string) => console.log('Open record:', patientName),
-    handleViewAllAppointments: () => console.log('View all appointments'),
   };
 };

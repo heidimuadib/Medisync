@@ -1,13 +1,12 @@
 .navbar {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 48px);
-  max-width: 1200px;
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
   z-index: 1000;
   padding: 12px 24px;
-  border-radius: var(--radius-xl);
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .navbar-container {
@@ -26,7 +25,7 @@
   font-family: var(--font-heading);
   font-size: 1.5rem;
   font-weight: 700;
-  color: white;
+  color: #0f172a;
   letter-spacing: -0.5px;
 }
 
@@ -43,8 +42,12 @@
 }
 
 .nav-link:hover {
-  color: white;
-  text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+  color: #0f172a;
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
 }
 
 .navbar-actions {
@@ -56,5 +59,12 @@
 @media (max-width: 768px) {
   .navbar-links {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar, .nav-link {
+    transition: none;
+    animation: none;
   }
 }

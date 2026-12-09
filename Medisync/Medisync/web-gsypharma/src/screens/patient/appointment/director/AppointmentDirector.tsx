@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Stack, Tabs, Tab, TextField, MenuItem, IconButton, useTheme, Snackbar, Alert, Portal } from '@mui/material';
+import { Box, Typography, Stack, Tabs, Tab, TextField, MenuItem, IconButton, Snackbar, Alert, Portal } from '@mui/material';
 import { LayoutGrid, CalendarDays, Plus } from 'lucide-react';
 
 // Brain
@@ -13,13 +13,8 @@ import { BookingWizardUI } from '../UI/BookingWizardUI';
 import { DayDetailModal } from '../UI/DayDetailModal';
 import { AppointmentDetailModal } from '../UI/AppointmentDetailModal';
 import { ModernConfirmModal } from '../UI/ModernConfirmModal';
-import { getSubtle } from '../UI/glassStyles.tsx';
 
 export const AppointmentDirector: React.FC = () => {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const subtle = (o: number) => getSubtle(isDark, o);
-
   const {
     activeTab, setActiveTab,
     viewMode, setViewMode,
@@ -49,16 +44,8 @@ export const AppointmentDirector: React.FC = () => {
 
   if (loading) {
     return (
-      <Box sx={{ p: 4, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-        <Stack spacing={3} sx={{ alignItems: 'center' }}>
-          <Box sx={{
-            width: 80, height: 80, borderRadius: '50%', border: '4px solid',
-            borderColor: 'primary.main', borderTopColor: 'transparent',
-            animation: 'spin 1s linear infinite'
-          }} />
-          <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.secondary' }}>Loading your appointments...</Typography>
-          <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }` }} />
-        </Stack>
+      <Box sx={{ p: 4, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }} role="status">
+        <Typography variant="h6" sx={{ fontWeight: 700, color: 'text.secondary' }}>Loading your appointments...</Typography>
       </Box>
     );
   }
@@ -69,16 +56,16 @@ export const AppointmentDirector: React.FC = () => {
         {/* --- HEADER --- */}
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <Box>
-            <Typography variant="h3" sx={{ fontWeight: 900, letterSpacing: -2 }}>My Appointments</Typography>
-            <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600, mt: 0.5 }}>Manage your health journey and upcoming visits.</Typography>
+            <Typography variant="h3" sx={{ fontWeight: 700, color: '#0f172a' }}>My Appointments</Typography>
+            <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 400, mt: 0.5 }}>Your appointments, upcoming and past.</Typography>
           </Box>
           <IconButton
             onClick={handleBookingOpen}
+            aria-label="Book appointment"
             sx={{
-              bgcolor: 'primary.main', color: '#fff', p: 1.5, borderRadius: 3,
-              boxShadow: '0 8px 32px rgba(59,130,246,0.3)',
-              '&:hover': { bgcolor: 'primary.dark', transform: 'translateY(-2px)' },
-              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
+              bgcolor: 'primary.main', color: '#fff', p: 1.5, borderRadius: '6px',
+              boxShadow: 'none',
+              '&:hover': { bgcolor: 'primary.dark' },
             }}>
             <Plus size={24} />
           </IconButton>
@@ -86,7 +73,7 @@ export const AppointmentDirector: React.FC = () => {
 
         <AppointmentStats
           stats={stats}
-          isDark={isDark}
+          isDark={false}
           selectedStatus={selectedStatus}
           setSelectedStatus={setSelectedStatus}
           viewMode={viewMode}
@@ -98,8 +85,8 @@ export const AppointmentDirector: React.FC = () => {
             value={activeTab}
             onChange={(_, v) => setActiveTab(v)}
             sx={{
-              '& .MuiTabs-indicator': { height: 4, borderRadius: '4px 4px 0 0', bgcolor: '#3b82f6', boxShadow: '0 -4px 12px rgba(59,130,246,0.5)' },
-              '& .MuiTab-root': { fontWeight: 800, textTransform: 'none', fontSize: '1rem', minWidth: 120, color: 'text.secondary', '&.Mui-selected': { color: 'text.primary' } }
+              '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0', bgcolor: '#3b82f6' },
+              '& .MuiTab-root': { fontWeight: 700, textTransform: 'none', fontSize: '1rem', minWidth: 120, color: 'text.secondary', '&.Mui-selected': { color: 'text.primary' } }
             }}>
             <Tab label="Upcoming" />
             <Tab label="History" />
@@ -110,15 +97,16 @@ export const AppointmentDirector: React.FC = () => {
             spacing={2}
             sx={{ alignItems: 'center' }}>
             {/* Month/Year Filter */}
-            <Stack direction="row" spacing={1} sx={{ bgcolor: subtle(0.04), p: 0.5, borderRadius: 2.5 }}>
+            <Stack direction="row" spacing={1} sx={{ bgcolor: '#f8fafc', p: 0.5, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
               <TextField
                 select
                 size="small"
+                label="Month"
                 value={filterMonth}
                 onChange={(e) => setFilterMonth(e.target.value === 'all' ? 'all' : Number(e.target.value))}
                 sx={{
                   minWidth: 120,
-                  '& .MuiOutlinedInput-root': { borderRadius: 2, fontWeight: 700, fontSize: '0.85rem' },
+                  '& .MuiOutlinedInput-root': { borderRadius: '6px', fontWeight: 700, fontSize: '0.85rem' },
                   '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
                 }}>
                 <MenuItem value="all">All Months</MenuItem>
@@ -129,11 +117,12 @@ export const AppointmentDirector: React.FC = () => {
               <TextField
                 select
                 size="small"
+                label="Year"
                 value={filterYear}
                 onChange={(e) => setFilterYear(Number(e.target.value))}
                 sx={{
                   minWidth: 80,
-                  '& .MuiOutlinedInput-root': { borderRadius: 2, fontWeight: 700, fontSize: '0.85rem' },
+                  '& .MuiOutlinedInput-root': { borderRadius: '6px', fontWeight: 700, fontSize: '0.85rem' },
                   '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
                 }}>
                 {[2024, 2025, 2026].map(y => (
@@ -142,17 +131,21 @@ export const AppointmentDirector: React.FC = () => {
               </TextField>
             </Stack>
 
-            <Box sx={{ display: 'flex', bgcolor: subtle(0.04), p: 0.5, borderRadius: 3 }}>
+            <Box sx={{ display: 'flex', bgcolor: '#f8fafc', p: 0.5, borderRadius: '6px', border: '1px solid #e2e8f0' }}>
               <IconButton
                 size="small"
+                aria-label="List view"
+                aria-pressed={viewMode === 'cards'}
                 onClick={() => setViewMode('cards')}
-                sx={{ borderRadius: 2.5, px: 2, bgcolor: viewMode === 'cards' ? (isDark ? 'rgba(255,255,255,0.1)' : '#fff') : 'transparent', color: viewMode === 'cards' ? 'primary.main' : 'text.secondary', boxShadow: viewMode === 'cards' ? '0 4px 12px rgba(0,0,0,0.05)' : 'none' }}>
+                sx={{ borderRadius: '6px', px: 2, bgcolor: viewMode === 'cards' ? '#fff' : 'transparent', color: viewMode === 'cards' ? 'primary.main' : 'text.secondary', border: viewMode === 'cards' ? '1px solid #e2e8f0' : '1px solid transparent' }}>
                 <LayoutGrid size={20} />
               </IconButton>
               <IconButton
                 size="small"
+                aria-label="Calendar view"
+                aria-pressed={viewMode === 'calendar'}
                 onClick={() => setViewMode('calendar')}
-                sx={{ borderRadius: 2.5, px: 2, bgcolor: viewMode === 'calendar' ? (isDark ? 'rgba(255,255,255,0.1)' : '#fff') : 'transparent', color: viewMode === 'calendar' ? 'primary.main' : 'text.secondary', boxShadow: viewMode === 'calendar' ? '0 4px 12px rgba(0,0,0,0.05)' : 'none' }}>
+                sx={{ borderRadius: '6px', px: 2, bgcolor: viewMode === 'calendar' ? '#fff' : 'transparent', color: viewMode === 'calendar' ? 'primary.main' : 'text.secondary', border: viewMode === 'calendar' ? '1px solid #e2e8f0' : '1px solid transparent' }}>
                 <CalendarDays size={20} />
               </IconButton>
             </Box>
@@ -162,13 +155,13 @@ export const AppointmentDirector: React.FC = () => {
         {viewMode === 'cards' ? (
           <AppointmentCardList
             appointments={filteredAppointments}
-            isDark={isDark}
+            isDark={false}
             onSelect={setSelectedAppointment}
           />
         ) : (
           <AppointmentCalendar
             currentDate={currentDate}
-            isDark={isDark}
+            isDark={false}
             appointments={filteredAppointments}
             setSelectedDayDetail={setSelectedDayDetail}
             onOpenDetail={setSelectedAppointment}
@@ -188,7 +181,7 @@ export const AppointmentDirector: React.FC = () => {
           previewDoctor={previewDoctor}
           setPreviewDoctor={setPreviewDoctor}
           onBook={handleBookAppointment}
-          isDark={isDark}
+          isDark={false}
           doctors={doctors}
           appointments={appointments}
           rescheduleId={rescheduleId}
@@ -198,7 +191,7 @@ export const AppointmentDirector: React.FC = () => {
         <DayDetailModal
           selectedDayDetail={selectedDayDetail}
           onClose={() => setSelectedDayDetail(null)}
-          isDark={isDark}
+          isDark={false}
           onSelect={setSelectedAppointment}
         />
 
@@ -206,7 +199,7 @@ export const AppointmentDirector: React.FC = () => {
         <AppointmentDetailModal
           appointment={selectedAppointment}
           onClose={() => setSelectedAppointment(null)}
-          isDark={isDark}
+          isDark={false}
           onReschedule={handleRescheduleInit}
           onCancel={handleCancelAppointment}
         />
@@ -220,7 +213,7 @@ export const AppointmentDirector: React.FC = () => {
           message={confirmDialog.message}
           confirmLabel="Yes, Withdraw"
           confirmColor="error"
-          isDark={isDark}
+          isDark={false}
         />
 
       </Box>
@@ -241,10 +234,10 @@ export const AppointmentDirector: React.FC = () => {
             sx={{
               width: '100%',
               minWidth: { sm: 420 },
-              borderRadius: 4,
-              fontWeight: 800,
+              borderRadius: '6px',
+              fontWeight: 700,
               fontSize: '0.95rem',
-              boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
+              boxShadow: 'none',
             }}
           >
             {toast.message}

@@ -25,16 +25,6 @@ export interface QueueEntry {
   };
 }
 
-export const STATUS_COLORS: Record<string, { color: string; bg: string; glow: string }> = {
-  WAITING:   { color: '#f59e0b', bg: 'rgba(245,158,11,0.08)',  glow: 'rgba(245,158,11,0.25)' },
-  ARRIVED:   { color: '#3b82f6', bg: 'rgba(59,130,246,0.08)',  glow: 'rgba(59,130,246,0.25)' },
-  CALLING:   { color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)',  glow: 'rgba(139,92,246,0.25)' },
-  SERVING:   { color: '#ef4444', bg: 'rgba(239,68,68,0.08)',   glow: 'rgba(239,68,68,0.25)' },
-  DONE:      { color: '#10b981', bg: 'rgba(16,185,129,0.08)',  glow: 'rgba(16,185,129,0.25)' },
-  SKIPPED:   { color: '#64748b', bg: 'rgba(100,116,139,0.08)', glow: 'rgba(100,116,139,0.15)' },
-  NO_SHOW:   { color: '#64748b', bg: 'rgba(100,116,139,0.08)', glow: 'rgba(100,116,139,0.15)' },
-  CANCELLED: { color: '#64748b', bg: 'rgba(100,116,139,0.08)', glow: 'rgba(100,116,139,0.15)' },
-};
-
-export const getStatusStyle = (status: string) =>
-  STATUS_COLORS[status?.toUpperCase()] || STATUS_COLORS.SKIPPED;
+// Status is plain text everywhere in the staff queue (spec §4.16): no
+// per-status colour, no glow. The old STATUS_COLORS map (including purple
+// for CALLING) is deleted, not re-coloured.

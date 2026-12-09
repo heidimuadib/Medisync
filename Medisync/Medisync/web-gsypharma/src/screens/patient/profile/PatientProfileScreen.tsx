@@ -30,7 +30,6 @@ import {
   Slide
 } from '@mui/material';
 import {
-  User as UserIcon,
   Edit2,
   ChevronRight,
   Users,
@@ -41,7 +40,6 @@ import {
   Baby,
   Smile,
   Lock,
-  ShieldCheck
 } from 'lucide-react';
 import api from '../../../api';
 import PhilippineAddressSelector from '../../shared_queueandappointment/PhilippineAddressSelector';
@@ -67,17 +65,16 @@ interface ActivityStats {
   nextAppointmentDate: string | null;
 }
 
-// --- Helpers ---
-const getGlassStyle = (isDark: boolean) => ({
-  background: isDark ? 'rgba(15, 23, 42, 0.6)' : 'rgba(255, 255, 255, 0.8)',
-  backdropFilter: 'blur(20px)',
-  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.2)'}`,
-  borderRadius: 6,
-  boxShadow: isDark
-    ? '0 10px 40px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.05)'
-    : '0 10px 40px rgba(148, 163, 184, 0.12), inset 0 1px 0 rgba(255,255,255,0.6)',
-  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-});
+/**
+ * Solid-white panel (spec §3). The old local getGlassStyle was a
+ * translucent blur panel; panels are now plain white with a 1px border.
+ */
+const panelSx = {
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '6px',
+  boxShadow: 'none',
+};
 
 
 const getAge = (dob?: string) => {
@@ -116,8 +113,6 @@ const parseAddressParts = (address: string) => {
 // --- Main Component ---
 export const PatientProfileScreen: React.FC = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const glassStyle = getGlassStyle(isDark);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -149,6 +144,10 @@ export const PatientProfileScreen: React.FC = () => {
   const [toast, setToast] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' | 'warning' }>({
     open: false, message: '', severity: 'info'
   });
+
+  // Avatar upload failure is an inline error next to the avatar —
+  // never a blocking window.alert (spec §4.8).
+  const [avatarError, setAvatarError] = useState('');
 
   const showToast = (message: string, severity: 'success' | 'error' | 'info' | 'warning' = 'info') => {
     setToast({ open: true, message, severity });
@@ -342,6 +341,7 @@ export const PatientProfileScreen: React.FC = () => {
     formDataUpload.append('avatar', file);
 
     try {
+      setAvatarError('');
       setLoading(true);
       const res = await api.post('/users/me/profile-picture', formDataUpload, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -357,7 +357,7 @@ export const PatientProfileScreen: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Avatar upload failed', err);
-      alert('Failed to upload profile picture');
+      setAvatarError("Couldn't upload your profile picture. Check the file and try again.");
     } finally {
       setLoading(false);
     }
@@ -436,7 +436,7 @@ export const PatientProfileScreen: React.FC = () => {
                 }
                 setIsEditing(false);
               }}
-              sx={{ borderRadius: 3, fontWeight: 800, px: 3, py: 1, border: '1px solid rgba(0,0,0,0.1)' }}
+              sx={{ borderRadius: '6px', fontWeight: 800, px: 3, py: 1, border: '1px solid rgba(0,0,0,0.1)' }}
             >
               Cancel
             </Button>
@@ -445,7 +445,7 @@ export const PatientProfileScreen: React.FC = () => {
             variant={isEditing ? "contained" : "outlined"}
             onClick={() => isEditing ? handleSave() : setIsEditing(true)}
             startIcon={isEditing ? <CheckCircle size={18} /> : <Edit2 size={18} />}
-            sx={{ borderRadius: 3, fontWeight: 800, px: 3, py: 1 }}
+            sx={{ borderRadius: '6px', fontWeight: 800, px: 3, py: 1 }}
           >
             {isEditing ? 'Save Profile' : 'Edit Profile'}
           </Button>
@@ -454,7 +454,7 @@ export const PatientProfileScreen: React.FC = () => {
             color="error"
             onClick={() => setShowLogoutConfirm(true)}
             startIcon={<LogOut size={18} />}
-            sx={{ borderRadius: 3, fontWeight: 800 }}
+            sx={{ borderRadius: '6px', fontWeight: 800 }}
           >
             Logout
           </Button>
@@ -468,18 +468,15 @@ export const PatientProfileScreen: React.FC = () => {
 
             {/* Completion Banner */}
             {completion < 100 && (
-              <Paper sx={{ p: 4, borderRadius: 5, background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', color: '#fff', position: 'relative', overflow: 'hidden' }}>
-                <Box sx={{ position: 'relative', zIndex: 1 }}>
-                  <Typography variant="h5" sx={{ fontWeight: 900, mb: 1 }}>Profile setup {completion}% complete</Typography>
-                  <Typography variant="body2" sx={{ mb: 3, opacity: 0.9 }}>Complete your profile to unlock verified status and faster bookings.</Typography>
-                  <LinearProgress variant="determinate" value={completion} sx={{ height: 8, borderRadius: 4, bgcolor: 'rgba(255,255,255,0.2)', '& .MuiLinearProgress-bar': { bgcolor: '#fff' } }} />
-                </Box>
-                <Users size={120} style={{ position: 'absolute', right: -20, bottom: -20, opacity: 0.1, color: '#fff' }} />
+              <Paper sx={{ ...panelSx, p: 4 }}>
+                <Typography variant="h5" sx={{ fontWeight: 700, color: '#0f172a', mb: 1 }}>Profile setup {completion}% complete</Typography>
+                <Typography variant="body2" sx={{ mb: 3, color: 'text.secondary' }}>Complete your profile so the clinic has your details up to date.</Typography>
+                <LinearProgress variant="determinate" value={completion} sx={{ height: 8, borderRadius: '6px', bgcolor: '#e2e8f0', '& .MuiLinearProgress-bar': { bgcolor: '#3b82f6' } }} />
               </Paper>
             )}
 
             {/* Profile Identity Card */}
-            <Box sx={{ ...glassStyle, p: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Box sx={{ ...panelSx, p: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
               <Box sx={{ position: 'relative' }}>
                 <input
                   type="file"
@@ -515,21 +512,23 @@ export const PatientProfileScreen: React.FC = () => {
                   Official Multi-sync Member
                 </Typography>
                 <Stack direction="row" spacing={1}>
-                  <Chip label="Primary Holder" size="small" icon={<Star size={12} />} sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', borderRadius: 2 }} />
+                  <Chip label="Primary Holder" size="small" icon={<Star size={12} />} sx={{ fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', borderRadius: '6px' }} />
                   {primaryPatient?.profile_completed && (
-                    <Chip label="Verified" size="small" icon={<CheckCircle size={12} />} sx={{ fontWeight: 800, bgcolor: 'rgba(16,185,129,0.1)', color: '#10b981', borderRadius: 2 }} />
+                    <Chip label="Verified" size="small" icon={<CheckCircle size={12} />} sx={{ fontWeight: 700, bgcolor: 'rgba(16,185,129,0.1)', color: '#10b981', borderRadius: '6px' }} />
                   )}
                 </Stack>
+                {avatarError && (
+                  <Typography role="alert" variant="body2" sx={{ color: 'error.main', fontWeight: 700, mt: 1.5 }}>
+                    {avatarError}
+                  </Typography>
+                )}
               </Box>
             </Box>
 
             {/* Personal Details Form */}
-            <Box sx={{ ...glassStyle, p: 4 }}>
-              <Typography variant="h6" sx={{ fontWeight: 900, mb: 4, display: 'flex', alignItems: 'center', gap: 1.5, letterSpacing: -0.5 }}>
-                <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
-                  <UserIcon size={20} />
-                </Box>
-                Personal Information
+            <Box sx={{ ...panelSx, p: 4 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', mb: 4 }}>
+                Your details
               </Typography>
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, sm: 4 }}>
@@ -669,10 +668,10 @@ export const PatientProfileScreen: React.FC = () => {
           <Stack spacing={4}>
 
             {/* Family Members Section */}
-            <Box sx={{ ...glassStyle, p: 4 }}>
+            <Box sx={{ ...panelSx, p: 4 }}>
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                <Typography variant="h6" sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                  <Users size={20} color={theme.palette.primary.main} /> Family Profiles
+                <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a' }}>
+                  Your family
                 </Typography>
                 <Button
                   startIcon={<Plus size={16} />}
@@ -684,7 +683,7 @@ export const PatientProfileScreen: React.FC = () => {
               </Stack>
 
               {familyMembers.length === 0 ? (
-                <Box sx={{ p: 4, textAlign: 'center', bgcolor: 'rgba(0,0,0,0.02)', borderRadius: 3, border: '2px dashed rgba(0,0,0,0.05)' }}>
+                <Box sx={{ p: 4, textAlign: 'center', bgcolor: '#ffffff', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                   <Users size={40} style={{ opacity: 0.2, marginBottom: 12 }} />
                   <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                     Add children, spouse, or parents to manage their records.
@@ -697,9 +696,9 @@ export const PatientProfileScreen: React.FC = () => {
                       key={member.id}
                       onClick={() => handleOpenViewModal(member)}
                       sx={{
-                        p: 2, mb: 1.5, borderRadius: 3, bgcolor: 'rgba(0,0,0,0.03)',
-                        border: '1px solid rgba(0,0,0,0.03)',
-                        '&:hover': { bgcolor: 'rgba(0,0,0,0.05)', cursor: 'pointer' }
+                        p: 2, mb: 1.5, borderRadius: '6px', bgcolor: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        '&:hover': { bgcolor: '#f8fafc', cursor: 'pointer' }
                       }}
                     >
                       <ListItemIcon>
@@ -727,15 +726,8 @@ export const PatientProfileScreen: React.FC = () => {
             </Box>
 
             {/* Security Section */}
-            <Box sx={{ ...glassStyle, p: 4, position: 'relative', overflow: 'hidden' }}>
-              <Box sx={{
-                position: 'absolute', top: -20, right: -20, width: 100, height: 100,
-                bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: '50%', zIndex: 0
-              }} />
-              <Typography variant="h6" sx={{ fontWeight: 900, mb: 3, display: 'flex', alignItems: 'center', gap: 1.5, letterSpacing: -0.5, position: 'relative' }}>
-                <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
-                  <ShieldCheck size={20} />
-                </Box>
+            <Box sx={{ ...panelSx, p: 4 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', mb: 3 }}>
                 Account Security
               </Typography>
               <Stack spacing={2} sx={{ position: 'relative' }}>
@@ -748,13 +740,13 @@ export const PatientProfileScreen: React.FC = () => {
                   startIcon={<Lock size={18} />}
                   onClick={() => setShowPasswordDialog(true)}
                   sx={{
-                    borderRadius: 3,
+                    borderRadius: '6px',
                     fontWeight: 900,
                     py: 1.5,
-                    background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    background: '#0f172a',
+                    boxShadow: 'none',
                     '&:hover': {
-                      background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
+                      background: '#1e293b',
                     }
                   }}
                 >
@@ -773,7 +765,7 @@ export const PatientProfileScreen: React.FC = () => {
         onClose={() => setShowLogoutConfirm(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '6px', p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <LogOut size={20} color={theme.palette.error.main} /> Sign Out
@@ -786,7 +778,7 @@ export const PatientProfileScreen: React.FC = () => {
         <DialogActions sx={{ p: 3, gap: 1 }}>
           <Button 
             onClick={() => setShowLogoutConfirm(false)} 
-            sx={{ fontWeight: 700, borderRadius: 2 }}
+            sx={{ fontWeight: 700, borderRadius: '6px' }}
           >
             Stay Logged In
           </Button>
@@ -794,7 +786,7 @@ export const PatientProfileScreen: React.FC = () => {
             variant="contained"
             color="error"
             onClick={handleLogout}
-            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+            sx={{ fontWeight: 800, borderRadius: '6px', px: 3 }}
           >
             Sign Out
           </Button>
@@ -802,7 +794,7 @@ export const PatientProfileScreen: React.FC = () => {
       </Dialog>
 
       {/* Add Dependant Dialog */}
-      <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} maxWidth="xs" fullWidth slotProps={{ paper: { sx: { borderRadius: 4 } } }}>
+      <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} maxWidth="xs" fullWidth slotProps={{ paper: { sx: { borderRadius: '6px' } } }}>
         <DialogTitle sx={{ fontWeight: 900, fontFamily: 'Outfit' }}>Add Family Member</DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ mt: 1 }}>
@@ -917,12 +909,12 @@ export const PatientProfileScreen: React.FC = () => {
         </DialogContent>
         <DialogActions sx={{ p: 3 }}>
           <Button onClick={() => setShowAddModal(false)} sx={{ fontWeight: 700 }}>Cancel</Button>
-          <Button variant="contained" onClick={handleAddDependent} sx={{ fontWeight: 800, borderRadius: 2 }}>Save Member</Button>
+          <Button variant="contained" onClick={handleAddDependent} sx={{ fontWeight: 800, borderRadius: '6px' }}>Save Member</Button>
         </DialogActions>
       </Dialog>
 
       {/* View/Edit Dependant Dialog */}
-      <Dialog open={showViewModal} onClose={() => setShowViewModal(false)} maxWidth="sm" fullWidth slotProps={{ paper: { sx: { borderRadius: 4 } } }}>
+      <Dialog open={showViewModal} onClose={() => setShowViewModal(false)} maxWidth="sm" fullWidth slotProps={{ paper: { sx: { borderRadius: '6px' } } }}>
         <DialogTitle sx={{ fontWeight: 900, fontFamily: 'Outfit', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           {isEditingDependent ? 'Edit Dependent Profile' : 'Dependent Details'}
           {!isEditingDependent && (
@@ -934,7 +926,7 @@ export const PatientProfileScreen: React.FC = () => {
         <DialogContent>
           {selectedDependent && (
             <Stack spacing={3} sx={{ mt: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 2, borderRadius: 3, bgcolor: 'rgba(59,130,246,0.05)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 2, borderRadius: '6px', bgcolor: '#f8fafc' }}>
                 <Avatar src={selectedDependent.profile_picture_url} sx={{ width: 64, height: 64, bgcolor: 'primary.main' }}>
                   {selectedDependent.relationship_to_user === 'SON' ? <Baby size={32} /> : <Smile size={32} />}
                 </Avatar>
@@ -1050,7 +1042,7 @@ export const PatientProfileScreen: React.FC = () => {
         <DialogActions sx={{ p: 3 }}>
           <Button onClick={() => setShowViewModal(false)} sx={{ fontWeight: 700 }}>Close</Button>
           {isEditingDependent && (
-            <Button variant="contained" onClick={handleUpdateDependent} sx={{ fontWeight: 800, borderRadius: 2 }}>
+            <Button variant="contained" onClick={handleUpdateDependent} sx={{ fontWeight: 800, borderRadius: '6px' }}>
               Save Changes
             </Button>
           )}
@@ -1063,7 +1055,7 @@ export const PatientProfileScreen: React.FC = () => {
         onClose={() => setShowPasswordDialog(false)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '6px', p: 1 } } }}
       >
         <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Lock size={20} /> Change Password
@@ -1103,7 +1095,7 @@ export const PatientProfileScreen: React.FC = () => {
             variant="contained"
             onClick={handleChangePassword}
             disabled={passwordLoading}
-            sx={{ fontWeight: 800, borderRadius: 2, px: 3 }}
+            sx={{ fontWeight: 800, borderRadius: '6px', px: 3 }}
           >
             {passwordLoading ? 'Updating...' : 'Update Password'}
           </Button>
@@ -1124,11 +1116,10 @@ export const PatientProfileScreen: React.FC = () => {
           severity={toast.severity}
           sx={{
             width: '100%',
-            borderRadius: 3,
+            borderRadius: '6px',
             fontWeight: 800,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            backdropFilter: 'blur(10px)',
-            bgcolor: alpha(theme.palette[toast.severity].main, 0.9),
+            boxShadow: 'none',
+            bgcolor: theme.palette[toast.severity].main,
             color: '#fff',
             '& .MuiAlert-icon': { color: '#fff' }
           }}
